@@ -76,12 +76,18 @@ export const SIDE_OFFSET: ReadonlyArray<readonly [number, number]> = [
 const KIND: Record<Exclude<ZoneType, "abbaye">, EdgeKind> = { ville: "V", route: "R", pre: "P" };
 
 /** Nature de chacun des 12 segments d'une tuile posée avec une rotation donnée. */
-export function edgeKinds(type: TileType, rot: number): EdgeKind[] {
+const kindsCache = new Map<string, EdgeKind[]>();
+
+export function edgeKinds(type: TileType, rot: number): readonly EdgeKind[] {
+  const key = `${type.id}/${rot}`;
+  const cached = kindsCache.get(key);
+  if (cached) return cached;
   const kinds: EdgeKind[] = new Array(12).fill("P");
   for (const z of type.zones) {
     if (z.type === "abbaye") continue;
     for (const s of z.segments) kinds[rotateSegment(s, rot)] = KIND[z.type];
   }
+  kindsCache.set(key, kinds);
   return kinds;
 }
 

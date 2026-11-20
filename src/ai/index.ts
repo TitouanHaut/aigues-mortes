@@ -1,0 +1,131 @@
+/**
+ * Joueurs IA. Ils n'utilisent que l'API du moteur et ne lisent jamais l'ordre de la pioche :
+ * avant de simuler, la pioche est remélangée (seul son contenu est connu).
+ */
+import {
+  type GameState,
+  type Placement,
+  apply,
+  applyInPlace,
+  cloneState,
+  createRng,
+  legalMeeples,
+  legalPlacements,
+  shuffle,
+} from "../engine";
+import { evaluate } from "./evaluate";
+
+export type AiLevel = "easy" | "medium" | "hard";
+
+export const AI_LABEL: Record<AiLevel, string> = { easy: "facile", medium: "moyenne", hard: "difficile" };
+
+/** Un tour complet : où poser la tuile, puis le pion (null = sans pion). */
+export interface Turn {
+  place: Placement;
+  meeple: number | null;
+}
+
+export interface ThinkOptions {
+  /** Graine du hasard de l'IA (par défaut, dérivée de l'état). */
+  seed?: number;
+  /** Temps de réflexion de l'IA difficile, en millisecondes. */
+  budgetMs?: number;
+}
+
+export function chooseTurn(state: GameState, level: AiLevel, opts: ThinkOptions = {}): Turn {
+  if (state.phase !== "tile" || !state.tile) throw new Error("L'IA ne joue qu'en début de tour.");
+  const rng = createRng(opts.seed ?? state.seed * 31 + state.turn * 7919);
+  switch (level) {
+    case "easy":
+      return easyTurn(state, rng);
+    case "medium":
+      return rankTurns(state)[0]!.turn;
+    case "hard":
+      return hardTurn(state, rng, opts.budgetMs ?? 900);
+  }
+}
+
+/** État où la pioche est remélangée et l'historique vidé : ce que l'IA a le droit de savoir. */
+export function determinize(state: GameState, rng: () => number): GameState {
+  return { ...cloneState({ ...state, log: [] }), deck: shuffle(state.deck, Math.floor(rng() * 2 ** 31)) };
+}
+
+// ---------- facile ----------
+
+function easyTurn(state: GameState, rng: () => number): Turn {
+  const legal = legalPlacements(state);
+  const place = legal[Math.floor(rng() * legal.length)]!;
+  const zones = legalMeeples(apply(state, { type: "place", ...place }));
+  // Légère préférence pour poser un pion.
+  const meeple = zones.length && rng() < 0.6 ? zones[Math.floor(rng() * zones.length)]! : null;
+  return { place, meeple };
+}
+
+// ---------- moyen ----------
+
+export interface RankedTurn {
+  turn: Turn;
+  score: number;
+}
+
+/** Tous les tours possibles, notés par l'heuristique, du meilleur au moins bon. */
+export function rankTurns(state: GameState, placements = legalPlacements(state)): RankedTurn[] {
+  const me = state.current;
+  const base: GameState = { ...state, log: [] };
+  const out: RankedTurn[] = [];
+  for (const place of placements) {
+    const placed = apply(base, { type: "place", ...place });
+    for (const meeple of [null, ...legalMeeples(placed)]) {
+      const after = applyInPlace(cloneState(placed), meeple === null ? { type: "pass" } : { type: "meeple", zone: meeple });
+      out.push({ turn: { place, meeple }, score: evaluate(after, me) });
+    }
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
+// ---------- difficile ----------
+
+const playTurn = (s: GameState, t: Turn): GameState => {
+  applyInPlace(s, { type: "place", ...t.place });
+  return applyInPlace(s, t.meeple === null ? { type: "pass" } : { type: "meeple", zone: t.meeple });
+};
+
+/** Politique rapide des simulations : la meilleure parmi quelques poses tirées au hasard. */
+function rolloutTurn(s: GameState, rng: () => number): Turn {
+  const legal = legalPlacements(s);
+  const sample: Placement[] = [];
+  for (let i = 0; i < Math.min(4, legal.length); i++) sample.push(legal[Math.floor(rng() * legal.length)]!);
+  return rankTurns(s, sample)[0]!.turn;
+}
+
+/**
+ * Recherche Monte-Carlo : les meilleurs tours selon l'heuristique sont comparés
+ * en simulant la suite de la partie sur environ un tour de table (pioche remélangée
+ * à chaque simulation, adversaires joués par une politique rapide), puis en évaluant
+ * la position atteinte. Tous les candidats sont simulés avec les mêmes tirages, ce qui
+ * rend la comparaison bien plus fiable ; les moins bons sont éliminés au fil des tours.
+ */
+function hardTurn(state: GameState, rng: () => number, budgetMs: number): Turn {
+  let alive = rankTurns(state).slice(0, 10).map((r) => ({ turn: r.turn, total: 0 }));
+  if (alive.length === 1) return alive[0]!.turn;
+  const me = state.current;
+  const depth = Math.min(state.players.length + 1, 6);
+  const deadline = performance.now() + budgetMs;
+  let rounds = 0;
+  let nextCut = 4;
+  while (rounds < 2 || (performance.now() < deadline && rounds < 400)) {
+    const seed = Math.floor(rng() * 2 ** 31);
+    for (const c of alive) {
+      const r = createRng(seed);
+      const s = playTurn(determinize(state, r), c.turn);
+      for (let d = 0; d < depth && s.phase === "tile"; d++) playTurn(s, rolloutTurn(s, r));
+      c.total += evaluate(s, me);
+    }
+    rounds++;
+    if (rounds === nextCut && alive.length > 2) {
+      alive = alive.sort((a, b) => b.total - a.total).slice(0, Math.ceil(alive.length / 2));
+      nextCut *= 2;
+    }
+  }
+  return alive.reduce((a, b) => (b.total > a.total ? b : a)).turn;
+}

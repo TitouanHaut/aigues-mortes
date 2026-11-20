@@ -132,7 +132,7 @@ La graine et la liste des actions de la partie en cours sont enregistrées dans 
 
 1. **Moteur** : tuiles, plateau, placement, zones, score, avec ses tests. Pas d'interface. ✅ Fait le 2026-11-19 dans `src/engine/` (18 tests Vitest : `npm test`).
 2. **Plateau jouable** : rendu SVG, pose de tuiles et de pions, partie à plusieurs humains sur le même écran pour tester. ✅ Fait le 2026-11-20 dans `src/ui/` (`npm run dev`). Sauvegarde locale incluse ; page de contrôle des emplacements de pions : `?ancres`.
-3. **IA** : facile et moyen, puis difficile dans un Web Worker.
+3. **IA** : facile et moyen, puis difficile dans un Web Worker. ✅ Fait le 2026-11-20 dans `src/ai/`. Chaque place se choisit dans « Nouvelle partie » (humain ou IA facile / moyenne / difficile), vitesse des IA réglable. Le niveau difficile compare les 10 meilleurs tours de l'heuristique en simulant environ un tour de table (mêmes tirages pour tous les candidats), ≈ 0,9 s par coup. Réglage : `npm run tournoi -- medium hard 16 400` (le 2026-11-20 : moyenne 6 victoires, difficile 10, +10 points par partie ; moyenne contre facile : 6–0).
 4. **Habillage** : écran d'accueil, nouvelle partie, fin de partie, sauvegarde, illustrations des tuiles.
 5. **En ligne** (plus tard) : serveur qui fait autorité et utilise le même moteur, salons de partie.
 

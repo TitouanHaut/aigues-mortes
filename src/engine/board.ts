@@ -83,6 +83,14 @@ export function legalPlacementsFor(board: Board, typeId: string): Placement[] {
   return out;
 }
 
+/** Vrai si le type de tuile peut être posé quelque part. */
+export function hasPlacement(board: Board, typeId: string): boolean {
+  for (const [x, y] of frontier(board)) {
+    for (let rot = 0; rot < 4; rot++) if (canPlace(board, typeId, { x, y, rot })) return true;
+  }
+  return false;
+}
+
 /** Côtés (0 à 3) touchés par une zone d'une tuile posée. */
 export function sidesOfZone(tile: PlacedTile, zone: number): number[] {
   const segs = tileType(tile.typeId).zones[zone]?.segments ?? [];

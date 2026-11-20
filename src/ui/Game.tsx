@@ -1,10 +1,12 @@
 /** Une partie à plusieurs sur le même écran : plateau + panneau latéral. */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AI_LABEL } from "../ai";
+import { askAi } from "../ai/client";
 import { type Action, type GameState, type ScoreEvent, apply, canPlace, ranking } from "../engine";
 import { Board, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { KIND_LABEL, playerColor } from "./players";
-import { type SavedGame, replay, storeGame } from "./save";
+import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { tileUrl } from "./tileArt";
 
 interface Props {
@@ -14,19 +16,46 @@ interface Props {
 
 let popupId = 0;
 
+/** Pause entre les gestes d'une IA, selon la vitesse choisie. */
+const SPEEDS = { lente: 1200, normale: 650, rapide: 150 } as const;
+type Speed = keyof typeof SPEEDS;
+const SPEED_KEY = "aigues-mortes:vitesse";
+
+function loadSpeed(): Speed {
+  try {
+    const v = localStorage.getItem(SPEED_KEY);
+    if (v && v in SPEEDS) return v as Speed;
+  } catch { /* stockage indisponible */ }
+  return "normale";
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export function Game({ saved, onQuit }: Props) {
+  const seats = seatsOf(saved);
   const [game, setGame] = useState(() => {
-    const state = replay(saved);
+    let actions = saved.actions;
+    let state = replay(saved);
+    // Rechargé entre la tuile et le pion d'une IA : elle rejouera son tour en entier.
+    if (state.phase === "meeple" && seats[state.current] !== "human") {
+      actions = actions.slice(0, -1);
+      state = replay({ ...saved, actions });
+    }
     // Après un rechargement en pleine pose de pion, on peut encore reprendre la tuile.
-    const prev = state.phase === "meeple" ? replay({ ...saved, actions: saved.actions.slice(0, -1) }) : null;
-    return { state, actions: saved.actions, prev };
+    const prev = state.phase === "meeple" ? replay({ ...saved, actions: actions.slice(0, -1) }) : null;
+    return { state, actions, prev };
   });
+  const [speed, setSpeed] = useState<Speed>(loadSpeed);
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
   const [rot, setRot] = useState(0);
   const [pending, setPending] = useState<Pending | null>(null);
   const [popups, setPopups] = useState<Popup[]>([]);
   const [showEnd, setShowEnd] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { state } = game;
+  const seat = state.phase === "end" ? "human" : seats[state.current]!;
+  const aiTurn = seat !== "human";
 
   const showScores = useCallback((events: ScoreEvent[]) => {
     const fresh = events.flatMap((ev) => {
@@ -67,6 +96,38 @@ export function Game({ saved, onQuit }: Props) {
     setPending(null);
   }, [commit, showScores]);
 
+  // Tour d'une IA : elle réfléchit (dans un worker), pose sa tuile, puis son pion.
+  // Clé du tour, et non de la phase : poser la tuile ne doit pas interrompre la suite.
+  const aiKey = aiTurn ? state.turn : null;
+  useEffect(() => {
+    if (aiKey === null || seat === "human" || live.current.state.phase !== "tile") return;
+    let cancelled = false;
+    const start = performance.now();
+    (async () => {
+      let turn;
+      try {
+        turn = await askAi(live.current.state, seat);
+      } catch (e) {
+        if (!cancelled) setError(`L'IA n'a pas pu jouer : ${(e as Error).message}`);
+        return;
+      }
+      await wait(Math.max(0, SPEEDS[speedRef.current] - (performance.now() - start)));
+      if (cancelled) return;
+      act({ type: "place", ...turn.place });
+      await wait(SPEEDS[speedRef.current]);
+      if (cancelled) return;
+      act(turn.meeple === null ? { type: "pass" } : { type: "meeple", zone: turn.meeple });
+    })();
+    return () => { cancelled = true; };
+    // `seat` et `act` sont stables pour un même tour.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiKey]);
+
+  const changeSpeed = (s: Speed) => {
+    setSpeed(s);
+    try { localStorage.setItem(SPEED_KEY, s); } catch { /* stockage indisponible */ }
+  };
+
   const undo = useCallback(() => {
     const g = live.current;
     if (g.prev) commit({ state: g.prev, actions: g.actions.slice(0, -1), prev: null });
@@ -97,7 +158,7 @@ export function Game({ saved, onQuit }: Props) {
   // Raccourcis clavier.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey) return;
+      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || aiTurn) return;
       if (e.key === "r" || e.key === "R") { if (state.phase === "tile") rotate(); }
       else if (e.key === "Enter") {
         if (state.phase === "tile") confirm();
@@ -109,7 +170,7 @@ export function Game({ saved, onQuit }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.phase, rotate, confirm, act, undo]);
+  }, [state.phase, rotate, confirm, act, undo, aiTurn]);
 
   const current = state.players[state.current]!;
   const color = playerColor(state.current);
@@ -127,6 +188,7 @@ export function Game({ saved, onQuit }: Props) {
         onConfirm={confirm}
         onMeeple={(zone) => act({ type: "meeple", zone })}
         onPass={() => act({ type: "pass" })}
+        interactive={!aiTurn}
       />
 
       <aside className="panel">
@@ -140,8 +202,18 @@ export function Game({ saved, onQuit }: Props) {
             <div className="turn-who">
               <MeepleIcon color={color} size={22} />
               <span>Au tour de <strong>{current.name}</strong></span>
+              {aiTurn && <span className="ai-tag">IA {AI_LABEL[seat]}</span>}
             </div>
-            {state.phase === "tile" && state.tile && (
+            {aiTurn && (
+              <div className="hand">
+                {state.tile && <span className="hand-tile"><img src={tileUrl(state.tile)} alt="" /></span>}
+                <p className="hint thinking">
+                  {state.phase === "tile" ? "Réfléchit" : "Choisit où poser un pion"}
+                  <span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+                </p>
+              </div>
+            )}
+            {!aiTurn && state.phase === "tile" && state.tile && (
               <>
                 <div className="hand">
                   <button className="hand-tile" onClick={rotate} title="Tourner (R ou clic droit)">
@@ -159,7 +231,7 @@ export function Game({ saved, onQuit }: Props) {
                 </div>
               </>
             )}
-            {state.phase === "meeple" && (
+            {!aiTurn && state.phase === "meeple" && (
               <>
                 <p className="hint">
                   {current.meeples > 0
@@ -189,7 +261,10 @@ export function Game({ saved, onQuit }: Props) {
             {state.players.map((p, i) => (
               <li key={i} className={i === state.current && state.phase !== "end" ? "current" : ""}>
                 <MeepleIcon color={playerColor(i)} size={20} />
-                <span className="name">{p.name}</span>
+                <span className="name">
+                  {p.name}
+                  {seats[i] !== "human" && <span className="ai-mini" title={`IA ${AI_LABEL[seats[i] as Exclude<typeof seats[number], "human">]}`}> · IA</span>}
+                </span>
                 <span className="reserve" title={`${p.meeples} pion${p.meeples > 1 ? "s" : ""} en réserve`}>
                   {p.meeples}<MeepleIcon color="var(--muted)" size={12} />
                 </span>
@@ -198,6 +273,14 @@ export function Game({ saved, onQuit }: Props) {
             ))}
           </ul>
           <p className="deck">{state.deck.length} tuile{state.deck.length > 1 ? "s" : ""} dans la pioche</p>
+          {seats.some((x) => x !== "human") && (
+            <div className="speed" role="group" aria-label="Vitesse des IA">
+              <span>Vitesse des IA</span>
+              {(Object.keys(SPEEDS) as Speed[]).map((k) => (
+                <button key={k} className={k === speed ? "on" : ""} aria-pressed={k === speed} onClick={() => changeSpeed(k)}>{k}</button>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="log">

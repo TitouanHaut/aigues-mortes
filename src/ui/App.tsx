@@ -14,8 +14,8 @@ function Main() {
   if (!saved) {
     return (
       <Setup
-        onStart={(names) => {
-          const g: SavedGame = { version: 1, names, seed: Math.floor(Math.random() * 2 ** 31), actions: [] };
+        onStart={(names, seats) => {
+          const g: SavedGame = { version: 1, names, seats, seed: Math.floor(Math.random() * 2 ** 31), actions: [] };
           storeGame(g);
           setSaved(g);
         }}

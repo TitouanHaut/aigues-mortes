@@ -2,7 +2,7 @@
  * Déroulement d'une partie. Le moteur est pur : `apply(état, action)` renvoie
  * un nouvel état sans modifier l'ancien. Même graine + mêmes actions = même partie.
  */
-import { type Board, type Placement, canPlace, legalPlacementsFor, posKey, surroundingCount } from "./board";
+import { type Board, type PlacedTile, type Placement, canPlace, hasPlacement, legalPlacementsFor, posKey, surroundingCount } from "./board";
 import { type Feature, type FeatureMeeple, type Features, addMeeple, addTile, featureOf, find, majority, nodeKey } from "./features";
 import { shuffle } from "./rng";
 import { START_TILE_ID, fullDeck, tileType, type ZoneType } from "./tiles";
@@ -102,19 +102,26 @@ export function legalPlacements(state: GameState): Placement[] {
 
 /** Zones de la dernière tuile posée où le joueur courant peut poser un pion. */
 export function legalMeeples(state: GameState): number[] {
+  return meepleZones({ ...state, features: shareData(state.features) });
+}
+
+/** Comme legalMeeples, mais peut compresser les chemins de l'union-find de `state`. */
+function meepleZones(state: GameState): number[] {
   if (state.phase !== "meeple" || !state.lastPlaced) return [];
   if ((state.players[state.current] as Player).meeples === 0) return [];
   const tile = state.board[state.lastPlaced];
   if (!tile) return [];
-  const f = structuredClone(state.features);
   return tileType(tile.typeId).zones.flatMap((_, i) =>
-    featureOf(f, nodeKey(tile.x, tile.y, i)).meeples.length === 0 ? [i] : [],
+    featureOf(state.features, nodeKey(tile.x, tile.y, i)).meeples.length === 0 ? [i] : [],
   );
 }
 
+/** Les lectures ne modifient que `parent` (compression des chemins) : on copie seulement celui-là. */
+const shareData = (f: Features): Features => ({ parent: { ...f.parent }, data: f.data });
+
 /** Zone (racine + données) d'une zone de tuile posée. */
 export function featureAt(state: GameState, x: number, y: number, zone: number): Feature {
-  return featureOf(structuredClone(state.features), nodeKey(x, y, zone));
+  return featureOf(shareData(state.features), nodeKey(x, y, zone));
 }
 
 export interface FeatureInfo {
@@ -140,7 +147,7 @@ export interface FeatureInfo {
 
 /** Résumé d'une zone pour l'interface (taille, pions, valeur actuelle). */
 export function featureInfo(state: GameState, x: number, y: number, zone: number): FeatureInfo {
-  const s: GameState = { ...state, features: structuredClone(state.features) };
+  const s: GameState = { ...state, features: shareData(state.features) };
   const root = find(s.features, nodeKey(x, y, zone));
   const f = s.features.data[root] as Feature;
   const [ax, ay] = root.split("#")[0]!.split(",").map(Number) as [number, number];
@@ -168,7 +175,37 @@ export function featureInfo(state: GameState, x: number, y: number, zone: number
 // ---------- actions ----------
 
 export function apply(prev: GameState, action: Action): GameState {
-  const state = structuredClone(prev);
+  return applyInPlace(cloneState(prev), action);
+}
+
+/** Copie profonde d'un état (bien plus rapide que structuredClone, appelée très souvent par l'IA). */
+export function cloneState(s: GameState): GameState {
+  const board: Board = {};
+  for (const k in s.board) {
+    const t = s.board[k] as PlacedTile;
+    board[k] = t.meeple ? { ...t, meeple: { ...t.meeple } } : { ...t };
+  }
+  const data: Features["data"] = {};
+  for (const k in s.features.data) {
+    const f = s.features.data[k] as Feature;
+    data[k] = { ...f, tiles: [...f.tiles], meeples: f.meeples.map((m) => ({ ...m })), cities: [...f.cities] };
+  }
+  return {
+    ...s,
+    players: s.players.map((p) => ({ ...p, breakdown: { ...p.breakdown } })),
+    board,
+    features: { parent: { ...s.features.parent }, data },
+    deck: [...s.deck],
+    discarded: [...s.discarded],
+    log: s.log.map((e) => ({ ...e, players: [...e.players], tiles: [...e.tiles] })),
+  };
+}
+
+/**
+ * Comme apply, mais modifie `state` au lieu d'en faire une copie (simulations de l'IA).
+ * En cas d'action invalide, l'état n'est pas modifié.
+ */
+export function applyInPlace(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "place": {
       if (state.phase !== "tile" || !state.tile) throw new Error("Ce n'est pas le moment de poser une tuile.");
@@ -183,7 +220,7 @@ export function apply(prev: GameState, action: Action): GameState {
       return state;
     }
     case "meeple": {
-      if (!legalMeeples(prev).includes(action.zone)) throw new Error("Impossible de poser un pion ici.");
+      if (!meepleZones(state).includes(action.zone)) throw new Error("Impossible de poser un pion ici.");
       const key = state.lastPlaced as string;
       const tile = state.board[key];
       if (!tile) throw new Error("Aucune tuile posée.");
@@ -292,7 +329,7 @@ function endTurn(state: GameState): void {
 function drawTile(state: GameState): void {
   while (state.deck.length) {
     const next = state.deck.shift() as string;
-    if (legalPlacementsFor(state.board, next).length) {
+    if (hasPlacement(state.board, next)) {
       state.tile = next;
       state.phase = "tile";
       return;

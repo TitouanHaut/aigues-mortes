@@ -1,9 +1,15 @@
 /** Sauvegarde locale : graine + noms + suite d'actions, rejouées au chargement. */
+import type { AiLevel } from "../ai";
 import { type Action, type GameState, apply, createGame } from "../engine";
+
+/** Qui joue à chaque place : un humain, ou une IA d'un niveau donné. */
+export type Seat = "human" | AiLevel;
 
 export interface SavedGame {
   version: 1;
   names: string[];
+  /** Absent dans les sauvegardes d'avant l'IA : tous humains. */
+  seats?: Seat[];
   seed: number;
   actions: Action[];
 }
@@ -31,6 +37,8 @@ export function storeGame(g: SavedGame | null): void {
     /* stockage indisponible : la partie continue sans sauvegarde */
   }
 }
+
+export const seatsOf = (g: SavedGame): Seat[] => g.names.map((_, i) => g.seats?.[i] ?? "human");
 
 export function replay(g: SavedGame): GameState {
   return g.actions.reduce(apply, createGame({ players: g.names, seed: g.seed }));

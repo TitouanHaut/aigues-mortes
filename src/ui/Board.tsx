@@ -35,6 +35,8 @@ interface Props {
   onConfirm: () => void;
   onMeeple: (zone: number) => void;
   onPass: () => void;
+  /** Faux pendant le tour d'une IA : rien n'est cliquable sur le plateau. */
+  interactive: boolean;
 }
 
 const T = 100;
@@ -67,7 +69,7 @@ function BoardButton({ x, y, label, title, primary, onClick }: {
   );
 }
 
-export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass }: Props) {
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
@@ -113,14 +115,15 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
 
   const legal = useMemo(() => {
     const m = new Map<string, number[]>();
+    if (!interactive) return m;
     for (const p of legalPlacements(state)) {
       const k = posKey(p.x, p.y);
       m.set(k, [...(m.get(k) ?? []), p.rot]);
     }
     return m;
-  }, [state]);
+  }, [state, interactive]);
 
-  const meepleZones = useMemo(() => legalMeeples(state), [state]);
+  const meepleZones = useMemo(() => (interactive ? legalMeeples(state) : []), [state, interactive]);
   const last = state.lastPlaced ? state.board[state.lastPlaced] : undefined;
 
   const cellAt = (clientX: number, clientY: number) => {
@@ -185,7 +188,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerLeave={() => setHover(null)}
-      onContextMenu={(e) => { e.preventDefault(); if (state.phase === "tile") onRotate(); }}
+      onContextMenu={(e) => { e.preventDefault(); if (interactive && state.phase === "tile") onRotate(); }}
     >
       <svg width={size.w} height={size.h} role="img" aria-label="Plateau de jeu">
         <defs>
@@ -259,7 +262,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
             </g>
           )}
 
-          {state.phase === "meeple" && last && (
+          {interactive && state.phase === "meeple" && last && (
             <BoardButton x={last.x * T + 50} y={(last.y + 1) * T + 16} label="✕" title="Ne pas poser de pion (Entrée)" onClick={onPass} />
           )}
 
