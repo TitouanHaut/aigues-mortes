@@ -9,6 +9,7 @@
  * placés en projetant les points 3D avec la même caméra que la scène.
  */
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
+import { playDraw, playFlip, playMeeple, playReturn, playTile } from "../sound";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { type GameState, type PlacedTile, featureInfo, legalMeeples, legalPlacements, posKey, tileType } from "../../engine";
@@ -481,6 +482,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         const p = seenPending.current;
         if (p && posKey(p.x, p.y) === k) continue; // déjà sur sa case
         tileFlights.current.set(k, t);
+        playDraw();
       }
     }
     if (!reduced && before.board !== state.board) {
@@ -635,7 +637,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         })}
         {[...tileFlights.current].map(([k, t]) => (
           <MovingTile key={`tf${k}`} typeId={t.typeId} rot={t.rot} x={t.x} y={t.y} from={handFrom} reduced={reduced}
-            onArrive={() => { tileFlights.current.delete(k); setFlightTick((n) => n + 1); }} />
+            onArrive={() => { tileFlights.current.delete(k); setFlightTick((n) => n + 1); playTile(); }} />
         ))}
 
         {last && <Outline x={last.x} y={last.y} color={color} />}
@@ -649,7 +651,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         {pending && state.tile && state.phase === "tile" && (
           <group>
             <MovingTile key={`p${state.turn}`} typeId={state.tile} rot={pending.rot} x={pending.x} y={pending.y} lift={0.02}
-              from={handFrom} reduced={reduced} />
+              from={handFrom} reduced={reduced} onArrive={() => playTile(true)} />
             <Outline x={pending.x} y={pending.y} color={color} lift={0.02} />
           </group>
         )}
@@ -1018,6 +1020,7 @@ function LapTile({ x, hundred, fresh, reduced }: { x: number; hundred: boolean; 
     side.current = to;
     if (reduced) { if (ref.current) ref.current.rotation.x = to; invalidate(); return; }
     anim.current = { kind: "flip", start: null, from, to };
+    if (to !== 0) playFlip();
     invalidate();
   }, [hundred, reduced, invalidate]);
 
@@ -1033,7 +1036,7 @@ function LapTile({ x, hundred, fresh, reduced }: { x: number; hundred: boolean; 
         // Chute, puis un petit rebond.
         const fall = p < 0.7 ? 1 - (p / 0.7) ** 2 : Math.sin(((p - 0.7) / 0.3) * Math.PI) * 0.12;
         m.position.y = H / 2 + fall * 0.7;
-        if (p >= 1) anim.current = null;
+        if (p >= 1) { anim.current = null; playTile(true); }
       } else {
         const p = Math.min(1, t / LAP_FLIP);
         const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
@@ -1095,6 +1098,8 @@ function FlyingMeeple({ flight, onLanded }: { flight: Flight; onLanded: () => vo
   const ref = useRef<THREE.Mesh>(null);
   const start = useRef<number | null>(null);
   const done = useRef(false);
+  /** Trajets déjà arrivés (et entendus). */
+  const arrived = useRef(0);
   const invalidate = useThree((st) => st.invalidate);
   const material = useMemo(() => new THREE.MeshStandardMaterial({ color: flight.color, roughness: 0.55 }), [flight.color]);
   useEffect(() => { invalidate(); }, [invalidate]);
@@ -1105,9 +1110,10 @@ function FlyingMeeple({ flight, onLanded }: { flight: Flight; onLanded: () => vo
     start.current ??= clock.elapsedTime;
     // Temps écoulé, découpé en : attente, puis chaque trajet suivi d'une pause sur la tuile.
     let t = clock.elapsedTime - start.current - flight.delay;
-    let leg = flight.legs[0]!, p = 0;
+    let leg = flight.legs[0]!, p = 0, at = 0;
     for (let i = 0; i < flight.legs.length; i++) {
       leg = flight.legs[i]!;
+      at = i;
       p = Math.min(1, Math.max(0, t / FLIGHT_TIME));
       if (t < FLIGHT_TIME || i === flight.legs.length - 1) break;
       t -= FLIGHT_TIME;
@@ -1122,6 +1128,11 @@ function FlyingMeeple({ flight, onLanded }: { flight: Flight; onLanded: () => vo
     const lie = (a.lying ? 1 - Math.min(1, e / 0.4) : 0) + (b.lying ? Math.max(0, (e - 0.6) / 0.4) : 0);
     const dRot = Math.atan2(Math.sin(b.rot - a.rot), Math.cos(b.rot - a.rot));
     m.rotation.set(-Math.PI / 2 * lie, a.rot + dRot * e, 0, "YXZ");
+    // Un « toc » à chaque arrivée : sur la tuile, ou dans la réserve.
+    if (p >= 1 && arrived.current <= at) {
+      arrived.current = at + 1;
+      if (leg.to.y > 0.05) playMeeple(); else playReturn();
+    }
     const last = leg === flight.legs[flight.legs.length - 1];
     if (last && p >= 1) { done.current = true; onLanded(); }
     else invalidate();

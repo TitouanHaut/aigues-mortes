@@ -156,7 +156,9 @@ button.big { font-size: 1.15rem; padding: .6em 1.4em; }
   overflow-y: auto;
 }
 .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.panel-close, .mini-open { width: 32px; height: 32px; padding: 0; font: 700 1.1rem/1 var(--body); flex: none; }
+.panel-close, .mini-open, .panel-sound, .mini-sound { width: 32px; height: 32px; padding: 0; font: 700 1.1rem/1 var(--body); flex: none; display: inline-grid; place-items: center; }
+.panel-sound { margin-left: auto; margin-right: -4px; }
+.panel-sound[aria-pressed="true"], .mini-sound[aria-pressed="true"] { color: var(--muted); }
 .panel-head h1 { font: 700 1.55rem/1 var(--display); letter-spacing: .02em; }
 .crenels { color: var(--wall); display: block; margin-top: 8px; }
 .panel h2 {

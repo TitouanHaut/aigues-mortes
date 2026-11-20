@@ -115,6 +115,7 @@ L'IA tourne dans un **Web Worker** pour ne pas bloquer l'interface. Elle ne voit
 - **Panneau des joueurs** : couleur, score, pions restants. Le joueur actif est mis en avant.
 - **Tour des IA** : leurs coups sont joués avec une courte animation, à une vitesse réglable.
 - **Fin de partie** : classement et détail des points par type de zone.
+- **Son** : bruits de table synthétisés dans le navigateur (Web Audio, aucun fichier) : « clac » de la tuile posée, frottement quand elle quitte la main, cliquetis à la rotation, « toc » du pion sur sa tuile et dans la réserve, cloche quand une zone rapporte (plus de notes pour plus de points), souffle et éclat doré quand la tuile 50 devient 100, fanfare à la fin. En 3D, chaque bruit sonne à l'arrivée de l'animation. Bouton haut-parleur dans le panneau et la barre réduite, touche `M` ; le choix est retenu.
 
 Direction artistique : on part de [DESIGN.md](DESIGN.md) (pierre, prés, blasons, Cinzel/Alegreya), adaptée à un écran de jeu. Les tuiles suivent le style **« Pierre et pré »** décrit dans DESIGN.md : aplats aux couleurs vives, volumes et ombres en aplat, arbres et fleurs en décor, détails assez gros pour rester lisibles à petite taille.
 

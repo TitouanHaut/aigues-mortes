@@ -13,6 +13,7 @@ import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
 import { tileUrl } from "./tileArt";
 import { type Finale, buildFinale, pendingMeeples, shownScore } from "./finale";
+import { playDraw, playFanfare, playMeeple, playReturn, playRotate, playScore, playTile, useMuted } from "./sound";
 
 interface Props {
   saved: SavedGame;
@@ -25,6 +26,26 @@ interface Props {
 }
 
 let popupId = 0;
+
+/** Couper ou remettre le son (touche M). */
+function SoundButton({ className }: { className: string }) {
+  const [muted, toggle] = useMuted();
+  return (
+    <button className={className} onClick={toggle} aria-pressed={muted}
+      title={muted ? "Remettre le son (M)" : "Couper le son (M)"} aria-label={muted ? "Remettre le son" : "Couper le son"}>
+      {muted ? <SpeakerIcon off /> : <SpeakerIcon />}
+    </button>
+  );
+}
+
+function SpeakerIcon({ off = false }: { off?: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.5 6h2.5l3.5-3v10l-3.5-3h-2.5z" fill="currentColor" />
+      {off ? <path d="M11 6l3.5 4M14.5 6L11 10" /> : <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.8 3.8a6 6 0 0 1 0 8.4" />}
+    </svg>
+  );
+}
 
 /** Pause entre les gestes d'une IA, selon la vitesse choisie. */
 const SPEEDS = { lente: 1200, normale: 650, rapide: 150 } as const;
@@ -99,6 +120,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function Game({ saved, onHome, onReplay, onNew }: Props) {
   const view = useView3d();
   const panel = usePanel();
+  const [, toggleSound] = useMuted();
   setPlayerColors(saved.colors);
   const seats = useMemo(() => seatsOf(saved), [saved]);
   const [game, setGame] = useState(() => {
@@ -138,6 +160,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
       return ev.players.map((p, i) => ({ id: ++popupId, x, y: y + i * 26, text: `+${ev.points}`, color: playerColor(p) }));
     });
     if (!fresh.length) return;
+    playScore(Math.max(...events.map((e) => e.points)), events.some((e) => e.final));
     setPopups((ps) => [...ps, ...fresh]);
     const ids = new Set(fresh.map((p) => p.id));
     setTimeout(() => setPopups((ps) => ps.filter((p) => !ids.has(p.id))), 2200);
@@ -165,6 +188,11 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     setError(null);
     commit({ state: next, actions: [...g.actions, a], prev: a.type === "place" ? g.state : null });
     const fresh = next.log.slice(g.state.log.length);
+    // En 3D, les bruits des pions (et des tuiles des IA) viennent de la table, à leur arrivée.
+    const flat = !view3dRef.current;
+    if (a.type === "place" && (flat || seats[g.state.current] === "human")) playTile();
+    if (a.type === "meeple" && flat) playMeeple();
+    if (flat && Object.entries(g.state.board).some(([k, t]) => t.meeple && !next.board[k]?.meeple)) setTimeout(playReturn, 350);
     // Fin de partie en 3D : le décompte final se joue pas à pas sur la table.
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (next.phase === "end" && g.state.phase !== "end" && view3dRef.current && !reduced) {
@@ -173,8 +201,11 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
         setFinale(f);
         setShowEnd(false);
         showScores(fresh.filter((e) => !e.final));
-      } else showScores(fresh);
-    } else showScores(fresh);
+      } else { showScores(fresh); setTimeout(playFanfare, 700); }
+    } else {
+      showScores(fresh);
+      if (next.phase === "end" && g.state.phase !== "end") setTimeout(playFanfare, 900);
+    }
     if (a.type !== "place") setRot(0);
     setPending(null);
     // Aucun pion possible (plus de réserve, ou aucune zone libre) : un joueur humain passe tout seul.
@@ -218,7 +249,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     const shown = finale.events[finale.step - 1];
     const delay = finale.step === 0 ? 1300 : shown?.kind === "pre" ? 2300 : 1600;
     const t = setTimeout(() => {
-      if (done) { setFinale(null); setShowEnd(true); return; }
+      if (done) { setFinale(null); setShowEnd(true); playFanfare(); return; }
       const ev = finale.events[finale.step];
       if (ev) showScores([ev]);
       setFinale((f) => f && { ...f, step: f.step + 1 });
@@ -239,6 +270,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
   }, [commit]);
 
   const rotate = useCallback(() => {
+    playRotate();
     if (pending) {
       // Seulement parmi les orientations valides à cet endroit.
       const rots = legalRots(state, pending.x, pending.y);
@@ -256,6 +288,9 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
   const onCell = useCallback((x: number, y: number, rots: number[]) => {
     if (pending && pending.x === x && pending.y === y) return rotate();
     const r = rots.includes(rot) ? rot : (rots[0] as number);
+    // En 2D la tuile se pose aussitôt ; en 3D elle quitte la main (et sonne en arrivant).
+    if (!view3dRef.current) playTile(true);
+    else if (!pending) playDraw();
     setPending({ x, y, rot: r });
     setRot(r);
   }, [pending, rot, rotate]);
@@ -265,10 +300,11 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "p" || e.key === "P") { e.preventDefault(); panel.toggle(); }
+      else if (e.key === "m" || e.key === "M") { e.preventDefault(); toggleSound(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel.toggle]);
+  }, [panel.toggle, toggleSound]);
 
   // Raccourcis clavier.
   useEffect(() => {
@@ -336,6 +372,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
             <h1>Aigues-Mortes</h1>
             <Crenels />
           </div>
+          <SoundButton className="panel-sound" />
           <button className="panel-close" onClick={panel.toggle} title="Masquer le panneau (P)" aria-label="Masquer le panneau">»</button>
         </header>
 
@@ -479,6 +516,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
               <li><kbd>⏎</kbd> : poser la tuile, ou passer le pion.</li>
               <li><kbd>Échap</kbd> : annuler la case choisie.</li>
               <li><kbd>P</kbd> : masquer ou afficher ce panneau.</li>
+              <li><kbd>M</kbd> : couper ou remettre le son.</li>
             </ul>
           </details>
           <div className="foot-links">
@@ -520,6 +558,7 @@ function MiniBar({ state, scores, rot, aiTurn, onRotate, onOpen }: {
           <li key={i} title={p.name}><MeepleIcon color={playerColor(i)} size={13} />{scores[i]}</li>
         ))}
       </ul>
+      <SoundButton className="mini-sound" />
       <button className="mini-open" onClick={onOpen} title="Afficher le panneau (P)" aria-label="Afficher le panneau">«</button>
     </div>
   );
