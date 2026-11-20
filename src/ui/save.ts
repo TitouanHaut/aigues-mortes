@@ -10,6 +10,8 @@ export interface SavedGame {
   names: string[];
   /** Absent dans les sauvegardes d'avant l'IA : tous humains. */
   seats?: Seat[];
+  /** Couleur de chaque joueur (index dans PLAYER_COLORS). Absent : couleurs dans l'ordre. */
+  colors?: number[];
   seed: number;
   actions: Action[];
 }

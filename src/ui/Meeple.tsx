@@ -26,7 +26,7 @@ export function MeepleMark({ x, y, size, color, lying, opacity = 1 }: Props) {
 export function MeepleIcon({ color, size = 18, lying }: { color: string; size?: number; lying?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ flex: "none" }}>
-      <path d={MEEPLE_PATH} fill={color} transform={lying ? "rotate(-90 50 50)" : undefined} />
+      <path className="meeple-icon" d={MEEPLE_PATH} fill={color} transform={lying ? "rotate(-90 50 50)" : undefined} />
     </svg>
   );
 }

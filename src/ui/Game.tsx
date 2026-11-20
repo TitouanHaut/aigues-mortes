@@ -5,13 +5,20 @@ import { askAi } from "../ai/client";
 import { type Action, type GameState, type ScoreEvent, apply, canPlace, ranking } from "../engine";
 import { Board, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
-import { KIND_LABEL, playerColor } from "./players";
+import { Crenels } from "./Crenels";
+import { KIND_LABEL, playerColor, setPlayerColors } from "./players";
+import { Rules } from "./Rules";
 import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { tileUrl } from "./tileArt";
 
 interface Props {
   saved: SavedGame;
-  onQuit: () => void;
+  /** Retour à l'accueil (la partie reste enregistrée). */
+  onHome: () => void;
+  /** Nouvelle partie avec les mêmes joueurs. */
+  onReplay: () => void;
+  /** Nouvelle partie à configurer. */
+  onNew: () => void;
 }
 
 let popupId = 0;
@@ -31,7 +38,8 @@ function loadSpeed(): Speed {
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function Game({ saved, onQuit }: Props) {
+export function Game({ saved, onHome, onReplay, onNew }: Props) {
+  setPlayerColors(saved.colors);
   const seats = seatsOf(saved);
   const [game, setGame] = useState(() => {
     let actions = saved.actions;
@@ -53,6 +61,7 @@ export function Game({ saved, onQuit }: Props) {
   const [popups, setPopups] = useState<Popup[]>([]);
   const [showEnd, setShowEnd] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rules, setRules] = useState(false);
   const { state } = game;
   const seat = state.phase === "end" ? "human" : seats[state.current]!;
   const aiTurn = seat !== "human";
@@ -250,7 +259,8 @@ export function Game({ saved, onQuit }: Props) {
           <section className="turn">
             <p><strong>Partie terminée.</strong></p>
             <div className="actions">
-              <button className="primary" onClick={() => setShowEnd(true)}>Voir le classement</button>
+              <button onClick={() => setShowEnd(true)}>Voir le classement</button>
+              <button className="primary" onClick={onReplay}>Rejouer</button>
             </div>
           </section>
         )}
@@ -308,56 +318,74 @@ export function Game({ saved, onQuit }: Props) {
             <summary>Commandes</summary>
             <ul>
               <li>Glisser : déplacer le plateau. Molette : zoomer.</li>
+              <li><kbd>C</kbd> : voir tout le plateau.</li>
               <li><kbd>R</kbd> ou clic droit : tourner la tuile.</li>
               <li><kbd>⏎</kbd> : poser la tuile, ou passer le pion.</li>
               <li><kbd>Échap</kbd> : annuler la case choisie.</li>
             </ul>
           </details>
-          <button className="link" onClick={() => { if (confirm_("Abandonner la partie en cours ?")) onQuit(); }}>Nouvelle partie</button>
+          <div className="foot-links">
+            <button className="link" onClick={() => setRules(true)}>Comment jouer</button>
+            <button className="link" onClick={onHome}>Menu</button>
+          </div>
         </footer>
       </aside>
 
-      {state.phase === "end" && showEnd && <EndScreen state={state} onClose={() => setShowEnd(false)} onQuit={onQuit} />}
+      {state.phase === "end" && showEnd && (
+        <EndScreen state={state} onClose={() => setShowEnd(false)} onHome={onHome} onReplay={onReplay} onNew={onNew} />
+      )}
+      {rules && <Rules onClose={() => setRules(false)} />}
     </div>
   );
 }
-
-const confirm_ = (msg: string) => window.confirm(msg);
 
 function legalRots(state: GameState, x: number, y: number): number[] {
   const tile = state.tile;
   return tile ? [0, 1, 2, 3].filter((rot) => canPlace(state.board, tile, { x, y, rot })) : [];
 }
 
-function Crenels() {
-  return (
-    <svg className="crenels" width="120" height="10" viewBox="0 0 120 10" aria-hidden="true">
-      <path d="M0 10V4h6V0h6v4h6V0h6v4h6V0h6v4h6V0h6v4h6V0h6v4h6V0h6v4h6V0h6v4h6V0h6v4h6V0h6v4h6v6z" fill="currentColor" />
-    </svg>
-  );
+interface EndProps {
+  state: GameState;
+  onClose: () => void;
+  onHome: () => void;
+  onReplay: () => void;
+  onNew: () => void;
 }
 
-function EndScreen({ state, onClose, onQuit }: { state: GameState; onClose: () => void; onQuit: () => void }) {
+function EndScreen({ state, onClose, onHome, onReplay, onNew }: EndProps) {
   const order = ranking(state);
-  const best = state.players[order[0]!]!.score;
+  const score = (i: number) => state.players[i]!.score;
+  const winners = order.filter((i) => score(i) === score(order[0]!));
+  // Rang avec ex aequo : même score, même rang.
+  const rank = (i: number) => 1 + order.filter((j) => score(j) > score(i)).length;
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="end-title">
-      <div className="dialog">
-        <h2 id="end-title">Fin de la partie</h2>
+      <div className="dialog end">
+        <header>
+          <h2 id="end-title">Fin de la partie</h2>
+          <Crenels width={144} />
+        </header>
         <p className="winner">
-          {order.filter((i) => state.players[i]!.score === best).map((i) => state.players[i]!.name).join(" et ")}
-          {" "}l'emporte{order.filter((i) => state.players[i]!.score === best).length > 1 ? "nt" : ""} avec {best} points.
+          <span className="winner-meeples">
+            {winners.map((i) => <MeepleIcon key={i} color={playerColor(i)} size={30} />)}
+          </span>
+          <span>
+            <strong>{winners.map((i) => state.players[i]!.name).join(" et ")}</strong>
+            {" "}l'emporte{winners.length > 1 ? "nt" : ""} avec {score(winners[0]!)} points.
+          </span>
         </p>
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Joueur</th><th>Routes</th><th>Villes</th><th>Abbayes</th><th>Prés</th><th>Total</th></tr>
+              <tr><th>Rang</th><th>Joueur</th><th>Routes</th><th>Villes</th><th>Abbayes</th><th>Prés</th><th>Total</th></tr>
             </thead>
             <tbody>
               {order.map((i) => {
                 const p = state.players[i]!;
+                const r = rank(i);
                 return (
-                  <tr key={i}>
+                  <tr key={i} className={r === 1 ? "first" : ""}>
+                    <td className="rank">{r}<sup>{r === 1 ? "er" : "e"}</sup></td>
                     <td><span className="cell-name"><MeepleIcon color={playerColor(i)} size={16} />{p.name}</span></td>
                     <td>{p.breakdown.route}</td>
                     <td>{p.breakdown.ville}</td>
@@ -370,9 +398,11 @@ function EndScreen({ state, onClose, onQuit }: { state: GameState; onClose: () =
             </tbody>
           </table>
         </div>
-        <div className="actions">
+        <div className="actions end-actions">
           <button onClick={onClose}>Voir le plateau</button>
-          <button className="primary" onClick={onQuit}>Nouvelle partie</button>
+          <button onClick={onHome}>Menu</button>
+          <button onClick={onNew}>Autres joueurs</button>
+          <button className="primary" onClick={onReplay} autoFocus>Rejouer</button>
         </div>
       </div>
     </div>

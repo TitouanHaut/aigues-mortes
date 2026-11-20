@@ -41,6 +41,16 @@ interface Props {
 
 const T = 100;
 
+/** Cadrage qui montre tout le plateau, avec une case de marge pour les emplacements libres. */
+function fitView(board: GameState["board"], w: number, h: number) {
+  const tiles = Object.values(board);
+  const xs = tiles.map((t) => t.x), ys = tiles.map((t) => t.y);
+  const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 2;
+  const y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 2;
+  const s = Math.min(1.3, Math.max(0.25, Math.min(w / ((x1 - x0) * T), h / ((y1 - y0) * T))));
+  return { s, tx: w / 2 - ((x0 + x1) / 2) * T * s, ty: h / 2 - ((y0 + y1) / 2) * T * s };
+}
+
 function TileImage({ typeId, rot, x, y, opacity }: { typeId: string; rot: number; x: number; y: number; opacity?: number }) {
   return (
     <g transform={`translate(${x * T} ${y * T}) rotate(${rot * 90} ${T / 2} ${T / 2})`} opacity={opacity}>
@@ -79,6 +89,26 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
   const [hoverMeeple, setHoverMeeple] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
   const centered = useRef(false);
+  const boardRef = useRef(state.board);
+  boardRef.current = state.board;
+
+  // C : recentrer sur tout le plateau.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key === "c" || e.key === "C") && !(e.target instanceof HTMLInputElement) && !e.metaKey && !e.ctrlKey) {
+        setView(fitView(boardRef.current, size.w, size.h));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [size]);
+
+  /** Zoom par bouton, centré sur le milieu du plateau. */
+  const zoomBy = (f: number) => setView((v) => {
+    const s = Math.min(3, Math.max(0.25, v.s * f));
+    const px = size.w / 2, py = size.h / 2;
+    return { s, tx: px - ((px - v.tx) * s) / v.s, ty: py - ((py - v.ty) * s) / v.s };
+  });
 
   useEffect(() => {
     const el = wrap.current;
@@ -89,7 +119,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
       setSize({ w, h });
       if (!centered.current && w > 0) {
         centered.current = true;
-        setView((v) => ({ ...v, tx: w / 2 - (T / 2) * v.s, ty: h / 2 - (T / 2) * v.s }));
+        setView(fitView(boardRef.current, w, h));
       }
     });
     ro.observe(el);
@@ -279,6 +309,12 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
         const top = Math.max(8, Math.min(sy - 20, size.h - 170));
         return <ZoneCard state={state} info={info} player={card.player} preview={card.preview} left={left} top={top} />;
       })()}
+
+      <div className="view-controls" onPointerDown={(e) => e.stopPropagation()}>
+        <button onClick={() => zoomBy(1.25)} title="Zoomer" aria-label="Zoomer">+</button>
+        <button onClick={() => zoomBy(0.8)} title="Dézoomer" aria-label="Dézoomer">−</button>
+        <button onClick={() => setView(fitView(state.board, size.w, size.h))} title="Voir tout le plateau (C)">Recentrer</button>
+      </div>
     </div>
   );
 }
