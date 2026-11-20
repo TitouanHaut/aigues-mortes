@@ -12,6 +12,7 @@ import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
 import { tileUrl } from "./tileArt";
+import { type Finale, buildFinale, pendingMeeples, shownScore } from "./finale";
 
 interface Props {
   saved: SavedGame;
@@ -119,6 +120,10 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [popups, setPopups] = useState<Popup[]>([]);
   const [showEnd, setShowEnd] = useState(true);
+  /** Décompte final en cours sur la table 3D (le classement s'affiche ensuite). */
+  const [finale, setFinale] = useState<Finale | null>(null);
+  const view3dRef = useRef(view.on);
+  view3dRef.current = view.on;
   const [error, setError] = useState<string | null>(null);
   const [rules, setRules] = useState(false);
   const { state } = game;
@@ -159,7 +164,17 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     }
     setError(null);
     commit({ state: next, actions: [...g.actions, a], prev: a.type === "place" ? g.state : null });
-    showScores(next.log.slice(g.state.log.length));
+    const fresh = next.log.slice(g.state.log.length);
+    // Fin de partie en 3D : le décompte final se joue pas à pas sur la table.
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    if (next.phase === "end" && g.state.phase !== "end" && view3dRef.current && !reduced) {
+      const f = buildFinale(g.state, a, next);
+      if (f.events.length || f.meeples.length) {
+        setFinale(f);
+        setShowEnd(false);
+        showScores(fresh.filter((e) => !e.final));
+      } else showScores(fresh);
+    } else showScores(fresh);
     if (a.type !== "place") setRot(0);
     setPending(null);
     // Aucun pion possible (plus de réserve, ou aucune zone libre) : un joueur humain passe tout seul.
@@ -195,6 +210,23 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     // `seat` et `act` sont stables pour un même tour.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aiKey]);
+
+  // Décompte : une étape après l'autre (les prés, plus longs à lire, restent un peu plus).
+  useEffect(() => {
+    if (!finale) return;
+    const done = finale.step >= finale.events.length;
+    const shown = finale.events[finale.step - 1];
+    const delay = finale.step === 0 ? 1300 : shown?.kind === "pre" ? 2300 : 1600;
+    const t = setTimeout(() => {
+      if (done) { setFinale(null); setShowEnd(true); return; }
+      const ev = finale.events[finale.step];
+      if (ev) showScores([ev]);
+      setFinale((f) => f && { ...f, step: f.step + 1 });
+    }, delay);
+    return () => clearTimeout(t);
+  }, [finale, showScores]);
+  const skipFinale = () => { setFinale(null); setShowEnd(true); };
+  const score = (i: number) => shownScore(state, finale, i);
 
   const changeSpeed = (s: Speed) => {
     setSpeed(s);
@@ -263,6 +295,8 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     <div className={`game${panel.open ? "" : " panel-hidden"}`}>
       <BoardView
         is3d={view.on}
+        finale={finale}
+        shownScores={finale ? state.players.map((_, i) => score(i)) : undefined}
         viewer={Math.max(0, seats.indexOf("human"))}
         lastAction={game.actions[game.actions.length - 1]}
         webgl={view.webgl}
@@ -279,7 +313,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
         interactive={!aiTurn}
       >
         <ScoreTrack
-          scores={state.players.map((p) => p.score)}
+          scores={state.players.map((_, i) => score(i))}
           colors={state.players.map((_, i) => playerColor(i))}
           names={state.players.map((p) => p.name)}
         />
@@ -288,6 +322,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
       {!panel.open && (
         <MiniBar
           state={state}
+          scores={state.players.map((_, i) => score(i))}
           rot={aiTurn ? 0 : shownRot}
           aiTurn={aiTurn}
           onRotate={!aiTurn && state.phase === "tile" ? rotate : undefined}
@@ -356,13 +391,32 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
             {error && <p className="error" role="alert">{error}</p>}
           </section>
         ) : (
-          <section className="turn">
-            <p><strong>Partie terminée.</strong></p>
-            <div className="actions">
-              <button onClick={() => setShowEnd(true)}>Voir le classement</button>
-              <button className="primary" onClick={onReplay}>Rejouer</button>
-            </div>
-          </section>
+          finale ? (
+            <section className="turn finale-card">
+              <p><strong>Décompte final</strong> <span className="muted">{Math.min(finale.step, finale.events.length)} / {finale.events.length}</span></p>
+              {(() => {
+                const ev = finale.events[finale.step - 1];
+                if (!ev) return <p className="hint">Les zones inachevées et les prés rapportent leurs derniers points.</p>;
+                return (
+                  <p className="finale-now" aria-live="polite">
+                    {ev.players.map((p) => <MeepleIcon key={p} color={playerColor(p)} size={18} />)}
+                    <span>{KIND_LABEL[ev.kind]} : <strong>+{ev.points}</strong> pour {ev.players.map((p) => state.players[p]!.name).join(" et ")}</span>
+                  </p>
+                );
+              })()}
+              <div className="actions">
+                <button className="primary" onClick={skipFinale}>Voir le classement</button>
+              </div>
+            </section>
+          ) : (
+            <section className="turn">
+              <p><strong>Partie terminée.</strong></p>
+              <div className="actions">
+                <button onClick={() => setShowEnd(true)}>Voir le classement</button>
+                <button className="primary" onClick={onReplay}>Rejouer</button>
+              </div>
+            </section>
+          )
         )}
 
         <section>
@@ -375,10 +429,11 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
                   {p.name}
                   {seats[i] !== "human" && <span className="ai-mini" title={`IA ${AI_LABEL[seats[i] as Exclude<typeof seats[number], "human">]}`}> · IA</span>}
                 </span>
-                <span className="reserve" title={`${p.meeples} pion${p.meeples > 1 ? "s" : ""} en réserve`}>
-                  {p.meeples}<MeepleIcon color="var(--muted)" size={12} />
+                {/* Pendant le décompte, les pions encore sur le plateau ne sont pas rentrés. */}
+                <span className="reserve" title={`${p.meeples - pendingMeeples(finale, i)} pion${p.meeples - pendingMeeples(finale, i) > 1 ? "s" : ""} en réserve`}>
+                  {p.meeples - pendingMeeples(finale, i)}<MeepleIcon color="var(--muted)" size={12} />
                 </span>
-                <span className="score">{p.score}</span>
+                <span className="score">{score(i)}</span>
               </li>
             ))}
           </ul>
@@ -399,7 +454,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
             <p className="muted">Aucun pour l'instant.</p>
           ) : (
             <ol>
-              {[...state.log].reverse().slice(0, 12).map((ev, i) => (
+              {[...state.log].filter((ev) => !finale || !finale.events.slice(finale.step).includes(ev)).reverse().slice(0, 12).map((ev, i) => (
                 <li key={i}>
                   <span className="who">
                     {ev.players.map((p) => <MeepleIcon key={p} color={playerColor(p)} size={14} />)}
@@ -442,8 +497,8 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
 }
 
 /** Quand le panneau est masqué : à qui le tour, la tuile en main, les scores, et de quoi le rouvrir. */
-function MiniBar({ state, rot, aiTurn, onRotate, onOpen }: {
-  state: GameState; rot: number; aiTurn: boolean; onRotate?: () => void; onOpen: () => void;
+function MiniBar({ state, scores, rot, aiTurn, onRotate, onOpen }: {
+  state: GameState; scores: number[]; rot: number; aiTurn: boolean; onRotate?: () => void; onOpen: () => void;
 }) {
   const tile = state.phase === "tile" ? state.tile : null;
   const img = tile && <img src={tileUrl(tile)} alt="" style={{ transform: `rotate(${rot * 90}deg)` }} />;
@@ -462,7 +517,7 @@ function MiniBar({ state, rot, aiTurn, onRotate, onOpen }: {
       <span className="mini-deck" title="Tuiles dans la pioche">{state.deck.length} tuile{state.deck.length > 1 ? "s" : ""}</span>
       <ul className="mini-scores" aria-label="Scores">
         {state.players.map((p, i) => (
-          <li key={i} title={p.name}><MeepleIcon color={playerColor(i)} size={13} />{p.score}</li>
+          <li key={i} title={p.name}><MeepleIcon color={playerColor(i)} size={13} />{scores[i]}</li>
         ))}
       </ul>
       <button className="mini-open" onClick={onOpen} title="Afficher le panneau (P)" aria-label="Afficher le panneau">«</button>

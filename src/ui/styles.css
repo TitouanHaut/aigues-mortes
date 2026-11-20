@@ -474,3 +474,8 @@ td.rank sup { font: 700 .6em var(--body); margin-left: 1px; }
 }
 .view-controls .compass { min-width: 36px; padding: 0; font: 700 .85rem var(--label); }
 .view-controls .compass span { display: inline-block; color: #c4302b; }
+
+/* ---------- décompte final (3D) ---------- */
+.finale-card p:first-child { display: flex; justify-content: space-between; align-items: baseline; }
+.finale-now { display: flex; align-items: center; gap: 8px; font-size: 1.02rem; min-height: 2.6em; }
+.finale-now span { flex: 1; }

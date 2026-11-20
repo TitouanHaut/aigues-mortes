@@ -9,6 +9,7 @@ import { MeepleMark } from "./Meeple";
 import { playerColor } from "./players";
 import { tileUrl } from "./tileArt";
 import { ZoneCard } from "./ZoneCard";
+import type { Finale } from "./finale";
 
 export interface Pending {
   x: number;
@@ -45,6 +46,10 @@ export interface BoardProps {
   viewer?: number;
   /** En 3D : la dernière action jouée (pour voir partir un pion rendu aussitôt posé). */
   lastAction?: Action;
+  /** En 3D : décompte final en cours (zones comptées une à une, pions rendus au fur et à mesure). */
+  finale?: Finale | null;
+  /** Scores à montrer à la place des scores réels (pendant le décompte). */
+  shownScores?: number[];
 }
 
 const T = 100;

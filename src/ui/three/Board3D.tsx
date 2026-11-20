@@ -16,6 +16,7 @@ import { zoneAnchor } from "../anchors";
 import type { BoardProps, Pending } from "../Board";
 import { playerColor } from "../players";
 import { ZoneCard } from "../ZoneCard";
+import { pendingMeeples } from "../finale";
 import { meepleGeometry } from "./meeple";
 import { PileScene } from "./Pile3D";
 import { CELLS, TRACK_SIZE, TrackScene } from "./ScoreTrack3D";
@@ -25,7 +26,7 @@ const TH = 0.06; // épaisseur d'une tuile
 const MEEPLE = 0.3; // hauteur d'un pion
 const FOV = 34;
 const ELEVATION = THREE.MathUtils.degToRad(58); // inclinaison de la caméra
-const DIST_MIN = 2.2, DIST_MAX = 40;
+const DIST_MIN = 2.2, DIST_MAX = 90;
 
 /** Point visé (tx, tz), distance, et angle de la caméra autour du plateau (0 : le nord en haut). */
 interface View { tx: number; tz: number; dist: number; yaw: number }
@@ -138,7 +139,19 @@ function fitView(board: GameState["board"], players: number, viewer: number, w: 
   const dd = ((u1 - u0) / 2) * Math.sin(ELEVATION) / Math.tan(half) + (u1 - u0) * 0.25;
   const dist = THREE.MathUtils.clamp(Math.max(dw, dd) * 1.1, 3, DIST_MAX);
   // Léger décalage vers le bas de l'écran, comme avant.
-  return n ? { tx: tx - up[0] * 0.15, tz: tz - up[1] * 0.15, dist, yaw } : { tx: 0.5, tz: 0.5, dist: 10, yaw };
+  const view: View = n ? { tx: tx - up[0] * 0.15, tz: tz - up[1] * 0.15, dist, yaw } : { tx: 0.5, tz: 0.5, dist: 10, yaw };
+  // La perspective grossit ce qui est près de la caméra : on recule tant qu'un coin dépasse de l'image.
+  const corners = tableLayout(board, players, viewer).rects.flatMap(([ax, az, bx, bz]) => [[ax, az], [bx, az], [ax, bz], [bx, bz]]);
+  for (let i = 0; i < 30 && view.dist < DIST_MAX; i++) {
+    const cam = makeCamera(view, w, h);
+    const out = corners.some(([x, z]) => {
+      const p = new THREE.Vector3(x, 0.3, z).project(cam);
+      return Math.abs(p.x) > 0.94 || Math.abs(p.y) > 0.92;
+    });
+    if (!out) break;
+    view.dist = Math.min(DIST_MAX, view.dist * 1.06);
+  }
+  return view;
 }
 
 // ---------- matériaux partagés ----------
@@ -260,7 +273,7 @@ const spotTexture = (() => {
 
 // ---------- composant ----------
 
-export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0, lastAction }: BoardProps) {
+export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0, lastAction, finale, shownScores }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ tx: 0.5, tz: 0.5, dist: 6, yaw: 0 });
@@ -472,11 +485,13 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
     }
     if (!reduced && before.board !== state.board) {
       const slot = (player: number, n: number, i: number) => reserveSlot(layout.seats[player], n, i);
+      // Pions gardés pour le décompte final : ils restent sur le plateau jusqu'à leur étape.
+      const kept = (k: string) => Boolean(finale?.meeples.some((m) => m.key === k));
       // Les pions qui rentrent, par joueur : ils prendront les dernières places du rang.
       const back: Array<{ key: string; player: number; out: Pose | null; at: Pose }> = [];
       for (const [k, t] of Object.entries(before.board)) {
         const now = state.board[k];
-        if (t.meeple && now && !now.meeple) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone) });
+        if (t.meeple && now && !now.meeple && !kept(k)) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone) });
       }
       // Posé puis rendu dans la même action : on le voit quand même partir et revenir.
       if (lastAction?.type === "meeple" && before.phase === "meeple" && before.lastPlaced) {
@@ -484,14 +499,17 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         if (now && !now.meeple && !back.some((b) => b.key === k)) {
           // Il partait de la dernière place, la réserve comptant un pion de plus qu'avant le vol.
           const from = slot(before.current, (before.players[before.current]?.meeples ?? 1), (before.players[before.current]?.meeples ?? 1) - 1);
-          if (from) back.push({ key: k, player: before.current, out: from, at: tilePose(now, lastAction.zone) });
+          if (from && kept(k)) {
+            // Dernier pion de la partie : il va sur sa tuile et y attend le décompte.
+            flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(now, lastAction.zone) }], color: playerColor(before.current), player: before.current, returning: false, delay: 0 });
+          } else if (from) back.push({ key: k, player: before.current, out: from, at: tilePose(now, lastAction.zone) });
         }
       }
       const counts = new Map<number, number>();
       for (const b of back) counts.set(b.player, (counts.get(b.player) ?? 0) + 1);
       const used = new Map<number, number>();
       for (const b of back) {
-        const n = state.players[b.player]?.meeples ?? 0;
+        const n = (state.players[b.player]?.meeples ?? 0) - pendingMeeples(finale, b.player);
         const r = counts.get(b.player) ?? 0, u = used.get(b.player) ?? 0;
         used.set(b.player, u + 1);
         const home = slot(b.player, n, n - r + u);
@@ -503,13 +521,37 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       for (const t of Object.values(state.board)) {
         const k = posKey(t.x, t.y);
         if (!t.meeple || before.board[k]?.meeple) continue;
-        const n = (state.players[t.meeple.player]?.meeples ?? 0) + 1;
+        const n = (state.players[t.meeple.player]?.meeples ?? 0) - pendingMeeples(finale, t.meeple.player) + 1;
         const from = slot(t.meeple.player, n, n - 1);
         if (!from) continue;
         flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(t, t.meeple.zone) }], color: playerColor(t.meeple.player), player: t.meeple.player, returning: false, delay: 0 });
       }
     }
   }
+  // Décompte final : à chaque étape, les pions de la zone comptée rentrent dans leur réserve.
+  const seenStep = useRef(finale?.step ?? 0);
+  if (finale && finale.step !== seenStep.current) {
+    const prev = seenStep.current;
+    seenStep.current = finale.step;
+    if (!reduced && finale.step > prev) {
+      const going = finale.meeples.filter((m) => m.step >= prev && m.step < finale.step);
+      const used = new Map<number, number>();
+      for (const m of going) {
+        const t = state.board[m.key];
+        if (!t) continue;
+        const n = (state.players[m.player]?.meeples ?? 0) - pendingMeeples(finale, m.player);
+        const r = going.filter((g) => g.player === m.player).length, u = used.get(m.player) ?? 0;
+        used.set(m.player, u + 1);
+        const home = reserveSlot(layout.seats[m.player], n, n - r + u);
+        if (!home) continue;
+        flights.current.delete(`o:${m.key}`);
+        flights.current.set(`r:${m.key}`, { legs: [{ from: tilePose(t, m.zone), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5 });
+      }
+    }
+  } else if (!finale) seenStep.current = 0;
+  /** Zone comptée à l'étape en cours du décompte. */
+  const finaleEvent = finale && finale.step > 0 ? finale.events[finale.step - 1] : undefined;
+  const scoreOf = (i: number) => shownScores?.[i] ?? state.players[i]?.score ?? 0;
   /** Pions en route vers la réserve de chaque joueur (encore absents de son rang). */
   seenPending.current = pending;
   /** La tuile en main, sur la table (devant la pioche) : point de départ vers le plateau. */
@@ -570,7 +612,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           const seat = layout.seats[i]!;
           return (
             <Glide key={`r${i}`} x={seat.x} z={seat.z} reduced={reduced}>
-              <Reserve rot={seat.rot} left={p.meeples} away={incoming(i)} score={p.score} reduced={reduced} color={playerColor(i)} current={i === state.current && state.phase !== "end"} />
+              <Reserve rot={seat.rot} left={p.meeples - pendingMeeples(finale, i)} away={incoming(i)} score={scoreOf(i)} reduced={reduced} color={playerColor(i)} current={i === state.current && state.phase !== "end"} />
             </Glide>
           );
         })}
@@ -580,7 +622,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           <group scale={TRACK_SCALE}>
             <TrackScene
               lapTokens={false}
-              scores={state.players.map((p) => p.score)}
+              scores={state.players.map((_, i) => scoreOf(i))}
               colors={state.players.map((_, i) => playerColor(i))}
               reduced={reduced}
             />
@@ -629,6 +671,23 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           );
         })}
 
+        {/* Décompte : les pions qui attendent leur étape, et la zone comptée en ce moment. */}
+        {finale?.meeples.filter((m) => m.step >= finale.step && !flights.current.has(`o:${m.key}`)).map((m) => {
+          const t = state.board[m.key];
+          if (!t) return null;
+          const { x, z, lying } = meeplePose(t, m.zone);
+          return <MeepleBody key={`fm${m.key}`} x={x} z={z} lying={lying} color={playerColor(m.player)} />;
+        })}
+        {finaleEvent && finaleEvent.tiles.map((k) => {
+          const [x, y] = k.split(",").map(Number) as [number, number];
+          return (
+            <mesh key={`fz${k}`} rotation={[-Math.PI / 2, 0, 0]} position={[x + 0.5, TH + 0.005, y + 0.5]} raycast={() => null}>
+              <planeGeometry args={[1, 1]} />
+              <meshBasicMaterial color={playerColor(finaleEvent.players[0] ?? 0)} transparent opacity={0.32} depthWrite={false} />
+            </mesh>
+          );
+        })}
+
         {[...flights.current].map(([k, f]) => <FlyingMeeple key={`f${k}`} flight={f} onLanded={() => landed(k)} />)}
 
         {Object.values(state.board).filter((t) => t.meeple).map((t) => {
@@ -668,7 +727,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       })()}
 
       {/* Tuiles restantes, au-dessus de la pioche. */}
-      {(() => {
+      {state.phase !== "end" && (() => {
         const n = state.deck.length;
         const [sx, sy] = toScreen(layout.pile[0], layout.pile[1], n * PILE_LAYER + 0.25);
         return (
