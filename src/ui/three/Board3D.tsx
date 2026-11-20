@@ -18,8 +18,8 @@ import { playerColor } from "../players";
 import { ZoneCard } from "../ZoneCard";
 import { meepleGeometry } from "./meeple";
 import { PileScene } from "./Pile3D";
-import { TRACK_SIZE, TrackScene } from "./ScoreTrack3D";
-import { backTexture, edgeTexture, faceTexture } from "./textures";
+import { CELLS, TRACK_SIZE, TrackScene } from "./ScoreTrack3D";
+import { backTexture, edgeTexture, faceTexture, lapTexture } from "./textures";
 
 const TH = 0.06; // épaisseur d'une tuile
 const MEEPLE = 0.3; // hauteur d'un pion
@@ -59,6 +59,8 @@ const GAP = 0.9;
 
 /** Réserve de pions de chaque joueur : un plateau de bois, les pions debout en rang. */
 const RESERVE_STEP = 0.31, RESERVE_W = 2.35, RESERVE_D = 0.55;
+/** Tuiles 50 / 100, posées à droite de la réserve : taille, écart, et place prévue sur la table. */
+const LAP_SIZE = 0.6, LAP_STEP = 0.7, LAP_ROOM = 0.9;
 
 /** Place d'une réserve : son centre, et l'angle qui tourne son liseré vers son joueur. */
 interface Seat { x: number; z: number; rot: number }
@@ -109,7 +111,8 @@ function tableLayout(board: GameState["board"], players: number, viewer: number)
   });
   for (const st of seats) {
     const side = Math.abs(Math.sin(st.rot)) > 0.5;
-    const hw = (side ? RESERVE_D : RESERVE_W) / 2 + 0.15, hd = (side ? RESERVE_W : RESERVE_D) / 2 + 0.15;
+    // La largeur du plateau de pions, plus la place des tuiles 50 / 100 à côté.
+    const hw = (side ? RESERVE_D : RESERVE_W + 2 * LAP_ROOM) / 2 + 0.15, hd = (side ? RESERVE_W + 2 * LAP_ROOM : RESERVE_D) / 2 + 0.15;
     rects.push([st.x - hw, st.z - hd, st.x + hw, st.z + hd]);
   }
   return { pile, track, seats, rects };
@@ -450,11 +453,23 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
   // zone est évaluée, ou les deux d'affilée quand la tuile même termine la zone (il est rendu aussitôt).
   // Pendant le vol, le pion est caché sur le plateau (aller) ou dans la réserve (retour).
   const flights = useRef(new Map<string, Flight>());
+  const tileFlights = useRef(new Map<string, PlacedTile>());
+  /** La case choisie au rendu précédent : la tuile qu'on y pose est déjà en place. */
+  const seenPending = useRef<Pending | null>(null);
   const seen = useRef(state);
   const [, setFlightTick] = useState(0);
   if (seen.current !== state) {
     const before = seen.current;
     seen.current = state;
+    // Tuile posée par une IA (ou sans passer par la case choisie) : elle vole de la main au plateau.
+    if (!reduced && before.board !== state.board) {
+      for (const [k, t] of Object.entries(state.board)) {
+        if (before.board[k]) continue;
+        const p = seenPending.current;
+        if (p && posKey(p.x, p.y) === k) continue; // déjà sur sa case
+        tileFlights.current.set(k, t);
+      }
+    }
     if (!reduced && before.board !== state.board) {
       const slot = (player: number, n: number, i: number) => reserveSlot(layout.seats[player], n, i);
       // Les pions qui rentrent, par joueur : ils prendront les dernières places du rang.
@@ -496,6 +511,9 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
     }
   }
   /** Pions en route vers la réserve de chaque joueur (encore absents de son rang). */
+  seenPending.current = pending;
+  /** La tuile en main, sur la table (devant la pioche) : point de départ vers le plateau. */
+  const handFrom: [number, number, number] = [layout.pile[0], 0.045, layout.pile[1] + 1.5];
   const incoming = (player: number) => [...flights.current.values()].filter((f) => f.returning && f.player === player).length;
   const landed = (k: string) => { flights.current.delete(k); setFlightTick((n) => n + 1); };
   const canRotate = interactive && state.phase === "tile";
@@ -542,7 +560,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
             onRotate={canRotate ? () => { if (!dragged.current) onRotate(); } : undefined}
             reduced={reduced}
             hand={{ dx: 0, dz: 1.5, tilt: 0 }}
-            layer={0.006}
+            layer={PILE_LAYER}
             hidden={Boolean(pending)}
           />
         </Glide>
@@ -552,7 +570,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           const seat = layout.seats[i]!;
           return (
             <Glide key={`r${i}`} x={seat.x} z={seat.z} reduced={reduced}>
-              <Reserve rot={seat.rot} left={p.meeples} away={incoming(i)} color={playerColor(i)} current={i === state.current && state.phase !== "end"} />
+              <Reserve rot={seat.rot} left={p.meeples} away={incoming(i)} score={p.score} reduced={reduced} color={playerColor(i)} current={i === state.current && state.phase !== "end"} />
             </Glide>
           );
         })}
@@ -561,6 +579,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         <Glide x={layout.track[0]} z={layout.track[1]} reduced={reduced}>
           <group scale={TRACK_SCALE}>
             <TrackScene
+              lapTokens={false}
               scores={state.players.map((p) => p.score)}
               colors={state.players.map((_, i) => playerColor(i))}
               reduced={reduced}
@@ -568,7 +587,14 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           </group>
         </Glide>
 
-        {Object.values(state.board).map((t) => <Tile3D key={posKey(t.x, t.y)} tile={t} />)}
+        {Object.values(state.board).map((t) => {
+          const k = posKey(t.x, t.y);
+          return tileFlights.current.has(k) ? null : <Tile3D key={k} tile={t} />;
+        })}
+        {[...tileFlights.current].map(([k, t]) => (
+          <MovingTile key={`tf${k}`} typeId={t.typeId} rot={t.rot} x={t.x} y={t.y} from={handFrom} reduced={reduced}
+            onArrive={() => { tileFlights.current.delete(k); setFlightTick((n) => n + 1); }} />
+        ))}
 
         {last && <Outline x={last.x} y={last.y} color={color} />}
 
@@ -577,10 +603,19 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           return <Spot key={k} x={x} y={y} hover={hover === k} />;
         })}
 
-        {ghost && state.tile && (
+        {/* Case choisie : la tuile quitte la main et vole jusqu'à elle (puis d'une case à l'autre). */}
+        {pending && state.tile && state.phase === "tile" && (
           <group>
-            <Tile3D tile={{ typeId: state.tile, rot: ghost.rot, x: ghost.x, y: ghost.y }} lift={pending ? 0.02 : 0.05} opacity={pending ? 1 : 0.8} />
-            <Outline x={ghost.x} y={ghost.y} color={color} lift={pending ? 0.02 : 0.05} />
+            <MovingTile key={`p${state.turn}`} typeId={state.tile} rot={pending.rot} x={pending.x} y={pending.y} lift={0.02}
+              from={handFrom} reduced={reduced} />
+            <Outline x={pending.x} y={pending.y} color={color} lift={0.02} />
+          </group>
+        )}
+        {/* Survol : la tuile en transparence. */}
+        {ghost && !pending && state.tile && (
+          <group>
+            <Tile3D tile={{ typeId: state.tile, rot: ghost.rot, x: ghost.x, y: ghost.y }} lift={0.05} opacity={0.8} />
+            <Outline x={ghost.x} y={ghost.y} color={color} lift={0.05} />
           </group>
         )}
 
@@ -628,6 +663,17 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         return (
           <div className="board-btns-html" style={{ left: sx, top: sy }}>
             <button className="board-btn-html" onClick={onPass} title="Ne pas poser de pion (Entrée)" aria-label="Ne pas poser de pion">✕</button>
+          </div>
+        );
+      })()}
+
+      {/* Tuiles restantes, au-dessus de la pioche. */}
+      {(() => {
+        const n = state.deck.length;
+        const [sx, sy] = toScreen(layout.pile[0], layout.pile[1], n * PILE_LAYER + 0.25);
+        return (
+          <div className="pile-label" style={{ left: sx, top: sy }} aria-label={`${n} tuile${n > 1 ? "s" : ""} dans la pioche`}>
+            {n > 0 ? n : "vide"}
           </div>
         );
       })()}
@@ -711,6 +757,69 @@ function Tile3D({ tile, lift = 0, opacity = 1 }: { tile: Pick<PlacedTile, "typeI
   );
 }
 
+const TILE_FLIGHT = 0.55;
+/** Épaisseur d'une tuile dans la pioche, sur la table. */
+const PILE_LAYER = 0.006;
+
+/**
+ * Une tuile qui se déplace en arc vers sa case : de la main au plateau, puis d'une case à l'autre
+ * si l'on change d'avis. Elle tourne toujours dans le sens horaire quand on la fait pivoter.
+ */
+function MovingTile({ typeId, rot, x, y, lift = 0, from, reduced, onArrive }: {
+  typeId: string; rot: number; x: number; y: number; lift?: number;
+  from: [number, number, number]; reduced: boolean; onArrive?: () => void;
+}) {
+  const ref = useRef<THREE.Mesh>(null);
+  const invalidate = useThree((st) => st.invalidate);
+  const materials = useMemo(() => tileMaterials(typeId, invalidate), [typeId, invalidate]);
+  const move = useRef<{ a: THREE.Vector3; b: THREE.Vector3; start: number | null; done: boolean } | null>(null);
+  const spin = useRef({ yaw: -rot * (Math.PI / 2), last: rot });
+  const tx = x + 0.5, ty = TH / 2 + lift, tz = y + 0.5;
+
+  // Départ : la main (une seule fois, au montage).
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    m.position.set(...from);
+    m.rotation.y = spin.current.yaw;
+  }, []);
+  // Nouvelle case visée : on repart d'où l'on est.
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    move.current = { a: m.position.clone(), b: new THREE.Vector3(tx, ty, tz), start: null, done: false };
+    invalidate();
+  }, [tx, ty, tz, invalidate]);
+  useEffect(() => { invalidate(); }, [rot, invalidate]);
+
+  useFrame(({ clock }, dt) => {
+    const m = ref.current, mv = move.current;
+    if (!m || !mv) return;
+    const sp = spin.current;
+    if (rot !== sp.last) {
+      sp.yaw -= ((((rot - sp.last) % 4) + 4) % 4) * (Math.PI / 2);
+      sp.last = rot;
+    }
+    m.rotation.y = reduced ? sp.yaw : THREE.MathUtils.damp(m.rotation.y, sp.yaw, 14, dt);
+    let busy = Math.abs(m.rotation.y - sp.yaw) > 1e-3;
+    if (!mv.done) {
+      mv.start ??= clock.elapsedTime;
+      const p = reduced ? 1 : Math.min(1, (clock.elapsedTime - mv.start) / TILE_FLIGHT);
+      const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      const dist = Math.hypot(mv.b.x - mv.a.x, mv.b.z - mv.a.z);
+      m.position.lerpVectors(mv.a, mv.b, e);
+      m.position.y += Math.sin(Math.PI * e) * Math.min(1.4, 0.25 + dist * 0.1);
+      if (p >= 1) { mv.done = true; onArrive?.(); } else busy = true;
+    }
+    if (busy) invalidate();
+  });
+  return (
+    <mesh ref={ref} material={materials} castShadow receiveShadow>
+      <boxGeometry args={[0.995, TH, 0.995]} />
+    </mesh>
+  );
+}
+
 function Outline({ x, y, color, lift = 0 }: { x: number; y: number; color: string; lift?: number }) {
   const h = TH + lift + 0.006, w = 0.04;
   const bars: Array<[number, number, number, number]> = [
@@ -777,7 +886,11 @@ function Meeple3D({ tile, zone, color, onOver, onOut }: {
 }
 
 /** La réserve d'un joueur : son plateau de bois, liseré à sa couleur, et ses pions debout. */
-function Reserve({ rot, left, away = 0, color, current }: { rot: number; left: number; away?: number; color: string; current: boolean }) {
+function Reserve({ rot, left, away = 0, score, reduced, color, current }: {
+  rot: number; left: number; away?: number; score: number; reduced: boolean; color: string; current: boolean;
+}) {
+  // Un tour de piste : une tuile « 50 ». Deux tours : on la retourne, « 100 ». Trois : une nouvelle « 50 », etc.
+  const laps = Math.floor(score / CELLS);
   const tray = useMemo(() => new THREE.MeshStandardMaterial({ color: "#d9b77e", roughness: 0.85 }), []);
   const band = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }), [color]);
   const pawn = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.55 }), [color]);
@@ -796,6 +909,9 @@ function Reserve({ rot, left, away = 0, color, current }: { rot: number; left: n
         <mesh key={k} geometry={meepleGeometry()} material={pawn} scale={MEEPLE}
           position={[(k - (n - 1) / 2) * RESERVE_STEP, 0.04, -0.06]} castShadow />
       ))}
+      {Array.from({ length: Math.ceil(laps / 2) }, (_, k) => (
+        <LapTile key={k} x={RESERVE_W / 2 + 0.15 + LAP_SIZE / 2 + k * LAP_STEP} hundred={laps >= 2 * k + 2} reduced={reduced} />
+      ))}
     </group>
   );
 }
@@ -803,6 +919,36 @@ function Reserve({ rot, left, away = 0, color, current }: { rot: number; left: n
 /** Où se tient un pion : position, orientation, et couché ou non. */
 interface Pose { x: number; y: number; z: number; rot: number; lying: boolean }
 interface Leg { from: Pose; to: Pose }
+/** Une tuile 50 / 100 : elle apparaît en se posant, et se retourne quand on passe de 50 à 100. */
+function LapTile({ x, hundred, reduced }: { x: number; hundred: boolean; reduced: boolean }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const invalidate = useThree((st) => st.invalidate);
+  const materials = useMemo(() => {
+    const side = new THREE.MeshStandardMaterial({ color: "#b8954f", roughness: 0.8 });
+    const fifty = new THREE.MeshStandardMaterial({ map: lapTexture(50), roughness: 0.7 });
+    const hundredM = new THREE.MeshStandardMaterial({ map: lapTexture(100), roughness: 0.6, metalness: 0.15 });
+    return [side, side, fifty, hundredM, side, side];
+  }, []);
+  const H = 0.04;
+  useEffect(() => { invalidate(); }, [hundred, invalidate]);
+  useFrame((_, dt) => {
+    const m = ref.current;
+    if (!m) return;
+    const target = hundred ? Math.PI : 0;
+    const s = reduced ? 1 : THREE.MathUtils.damp(m.scale.x, 1, 9, dt);
+    m.scale.setScalar(s);
+    m.rotation.x = reduced ? target : THREE.MathUtils.damp(m.rotation.x, target, 7, dt);
+    // Soulevée pendant qu'elle se retourne, pour ne pas traverser la table.
+    m.position.y = H / 2 + Math.sin(m.rotation.x) * (LAP_SIZE / 2 + 0.05) + (1 - s) * 0.4;
+    if (Math.abs(m.rotation.x - target) > 1e-3 || Math.abs(1 - s) > 1e-3) invalidate();
+  });
+  return (
+    <mesh ref={ref} material={materials} position={[x, H / 2, 0]} scale={reduced ? 1 : 0.01} castShadow receiveShadow>
+      <boxGeometry args={[LAP_SIZE, H, LAP_SIZE]} />
+    </mesh>
+  );
+}
+
 interface Flight {
   legs: Leg[];
   color: string;

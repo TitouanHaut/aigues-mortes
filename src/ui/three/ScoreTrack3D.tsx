@@ -57,6 +57,8 @@ export interface ScoreTrack3DProps {
   scores: number[];
   colors: string[];
   reduced: boolean;
+  /** Jetons dorés sous le pion, un par tour de piste (sur la table, ce sont les tuiles 50 / 100). */
+  lapTokens?: boolean;
 }
 
 export default function ScoreTrack3D(props: ScoreTrack3DProps) {
@@ -80,12 +82,12 @@ export default function ScoreTrack3D(props: ScoreTrack3DProps) {
 }
 
 /** La piste et ses pions, sans scène autour : sert aussi sur la table du plateau 3D. */
-export function TrackScene({ scores, colors, reduced }: ScoreTrack3DProps) {
+export function TrackScene({ scores, colors, reduced, lapTokens = true }: ScoreTrack3DProps) {
   return (
     <group>
       <Track />
       {scores.map((s, i) => (
-        <Pawn key={i} index={i} score={s} color={colors[i] ?? "#888"} scores={scores} reduced={reduced} />
+        <Pawn key={i} index={i} score={s} color={colors[i] ?? "#888"} scores={scores} reduced={reduced} lapTokens={lapTokens} />
       ))}
     </group>
   );
@@ -215,7 +217,7 @@ function Track() {
 /** Décalage dans une case quand plusieurs pions s'y trouvent. */
 const SLOTS: Array<[number, number]> = [[0, 0], [-0.2, -0.16], [0.2, -0.16], [-0.2, 0.18], [0.2, 0.18], [0, 0.02]];
 
-function Pawn({ index, score, color, scores, reduced }: { index: number; score: number; color: string; scores: number[]; reduced: boolean }) {
+function Pawn({ index, score, color, scores, reduced, lapTokens }: { index: number; score: number; color: string; scores: number[]; reduced: boolean; lapTokens: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const shown = useRef(score);
   const invalidate = useThree((st) => st.invalidate);
@@ -225,7 +227,7 @@ function Pawn({ index, score, color, scores, reduced }: { index: number; score: 
   // Place dans la case : rang parmi les joueurs qui finiront sur la même case.
   const same = scores.map((s, i) => [s % CELLS, i] as const).filter(([c]) => c === score % CELLS).map(([, i]) => i);
   const slot = same.length > 1 ? SLOTS[same.indexOf(index) % SLOTS.length]! : SLOTS[0]!;
-  const laps = Math.floor(score / CELLS);
+  const laps = lapTokens ? Math.floor(score / CELLS) : 0;
   // La pioche n'est redessinée qu'à la demande : un nouveau score relance l'animation.
   useEffect(() => { invalidate(); }, [score, slot, invalidate]);
 

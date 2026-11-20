@@ -2,7 +2,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AI_LABEL } from "../ai";
 import { askAi } from "../ai/client";
-import { type Action, type GameState, type ScoreEvent, apply, canPlace, isRiverTile, ranking } from "../engine";
+import { type Action, type GameState, type ScoreEvent, apply, canPlace, isRiverTile, legalMeeples, ranking } from "../engine";
 import { Board, type BoardProps, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { Crenels } from "./Crenels";
@@ -99,7 +99,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
   const view = useView3d();
   const panel = usePanel();
   setPlayerColors(saved.colors);
-  const seats = seatsOf(saved);
+  const seats = useMemo(() => seatsOf(saved), [saved]);
   const [game, setGame] = useState(() => {
     let actions = saved.actions;
     let state = replay(saved);
@@ -148,7 +148,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     storeGame({ ...saved, actions: g.actions });
   }, [saved]);
 
-  const act = useCallback((a: Action) => {
+  const act = useCallback(function act(a: Action) {
     const g = live.current;
     let next: GameState;
     try {
@@ -162,7 +162,12 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     showScores(next.log.slice(g.state.log.length));
     if (a.type !== "place") setRot(0);
     setPending(null);
-  }, [commit, showScores]);
+    // Aucun pion possible (plus de réserve, ou aucune zone libre) : un joueur humain passe tout seul.
+    // Les IA, elles, passent d'elles-mêmes.
+    if (a.type === "place" && next.phase === "meeple" && seats[next.current] === "human" && legalMeeples(next).length === 0) {
+      act({ type: "pass" });
+    }
+  }, [commit, showScores, seats]);
 
   // Tour d'une IA : elle réfléchit (dans un worker), pose sa tuile, puis son pion.
   // Clé du tour, et non de la phase : poser la tuile ne doit pas interrompre la suite.
@@ -454,6 +459,7 @@ function MiniBar({ state, rot, aiTurn, onRotate, onOpen }: {
       {img && (onRotate
         ? <button className="mini-tile" onClick={onRotate} title="Tourner (R)" aria-label="Tourner la tuile">{img}</button>
         : <span className="mini-tile">{img}</span>)}
+      <span className="mini-deck" title="Tuiles dans la pioche">{state.deck.length} tuile{state.deck.length > 1 ? "s" : ""}</span>
       <ul className="mini-scores" aria-label="Scores">
         {state.players.map((p, i) => (
           <li key={i} title={p.name}><MeepleIcon color={playerColor(i)} size={13} />{p.score}</li>

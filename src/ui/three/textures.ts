@@ -100,3 +100,41 @@ export function edgeTexture(n: number): THREE.Texture {
   edges.set(key, t);
   return t;
 }
+
+const laps = new Map<number, THREE.Texture>();
+
+/**
+ * Tuile de tour de piste : « 50 » d'un côté, « 100 » de l'autre (fond doré).
+ * Une plaque de pierre avec un rempart crénelé en haut et en bas, et le nombre au centre.
+ */
+export function lapTexture(value: 50 | 100): THREE.Texture {
+  const done = laps.get(value);
+  if (done) return done;
+  const [c, g] = canvas(256, 256);
+  const gold = value === 100;
+  g.fillStyle = gold ? "#e2b04a" : "#ecd6a2";
+  g.fillRect(0, 0, 256, 256);
+  // Léger grain de pierre.
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = i % 2 ? "rgba(255,255,255,.07)" : "rgba(90,60,20,.06)";
+    g.fillRect((i * 71) % 256, (i * 37 + (i >> 2) * 11) % 256, 5, 3);
+  }
+  const ink = gold ? "#5a3a0c" : "#6b4a1e";
+  g.strokeStyle = ink;
+  g.lineWidth = 5;
+  g.strokeRect(12, 12, 232, 232);
+  // Remparts : une rangée de créneaux en haut et en bas.
+  g.fillStyle = ink;
+  for (const y of [26, 206]) {
+    g.fillRect(30, y + 12, 196, 10);
+    for (let x = 30; x < 226; x += 28) g.fillRect(x, y, 16, 14);
+  }
+  g.fillStyle = ink;
+  g.font = `700 ${gold ? 92 : 104}px Cinzel, Georgia, serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(value), 128, 134);
+  const t = toTexture(c);
+  laps.set(value, t);
+  return t;
+}
