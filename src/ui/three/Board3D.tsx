@@ -1,11 +1,14 @@
 /**
- * Plateau en 3D : mêmes props et mêmes gestes que le plateau 2D (Board.tsx).
+ * Plateau en 3D, sur une table en bois : les tuiles au centre, la pioche à droite
+ * et la piste de score devant, qui s'écartent quand le plateau grandit.
+ * Mêmes props et mêmes gestes que le plateau 2D (Board.tsx).
  * Une tuile mesure 1 unité ; la tuile (x, y) occupe x..x+1 et z = y..y+1 (le nord vers -z).
  * Glisser pour se déplacer, molette pour zoomer, C pour tout voir.
+ * Tourner autour du plateau : Maj + glisser, clic molette + glisser, Q / E, ou les boutons ⟲ ⟳.
  * Les boutons, la bulle d'information et les points marqués sont en HTML par-dessus,
  * placés en projetant les points 3D avec la même caméra que la scène.
  */
-import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
+import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { type GameState, type PlacedTile, featureInfo, legalMeeples, legalPlacements, posKey, tileType } from "../../engine";
@@ -14,6 +17,8 @@ import type { BoardProps, Pending } from "../Board";
 import { playerColor } from "../players";
 import { ZoneCard } from "../ZoneCard";
 import { meepleGeometry } from "./meeple";
+import { PileScene } from "./Pile3D";
+import { TRACK_SIZE, TrackScene } from "./ScoreTrack3D";
 import { backTexture, edgeTexture, faceTexture } from "./textures";
 
 const TH = 0.06; // épaisseur d'une tuile
@@ -22,12 +27,20 @@ const FOV = 34;
 const ELEVATION = THREE.MathUtils.degToRad(58); // inclinaison de la caméra
 const DIST_MIN = 2.2, DIST_MAX = 40;
 
-interface View { tx: number; tz: number; dist: number }
+/** Point visé (tx, tz), distance, et angle de la caméra autour du plateau (0 : le nord en haut). */
+interface View { tx: number; tz: number; dist: number; yaw: number }
+
+/** Vecteurs « droite » et « vers le haut de l'écran » sur la table, pour un angle donné. */
+const axes = (yaw: number) => ({
+  right: [Math.cos(yaw), -Math.sin(yaw)] as const,
+  up: [-Math.sin(yaw), -Math.cos(yaw)] as const,
+});
 
 /** La caméra de la scène, recalculée à partir de la vue (sert aussi à placer le HTML). */
 function makeCamera(v: View, w: number, h: number): THREE.PerspectiveCamera {
   const cam = new THREE.PerspectiveCamera(FOV, w / Math.max(h, 1), 0.1, 200);
-  cam.position.set(v.tx, Math.sin(ELEVATION) * v.dist, v.tz + Math.cos(ELEVATION) * v.dist);
+  const flat = Math.cos(ELEVATION) * v.dist;
+  cam.position.set(v.tx + Math.sin(v.yaw) * flat, Math.sin(ELEVATION) * v.dist, v.tz + Math.cos(v.yaw) * flat);
   cam.lookAt(v.tx, 0, v.tz);
   cam.updateMatrixWorld();
   cam.updateProjectionMatrix();
@@ -39,17 +52,90 @@ function project(cam: THREE.Camera, x: number, y: number, z: number, w: number, 
   return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h];
 }
 
-function fitView(board: GameState["board"], w: number, h: number): View {
-  const tiles = Object.values(board);
-  const xs = tiles.map((t) => t.x), ys = tiles.map((t) => t.y);
-  const x0 = Math.min(...xs) - 1, x1 = Math.max(...xs) + 2;
-  const z0 = Math.min(...ys) - 1, z1 = Math.max(...ys) + 2;
+/** La piste est à demi-échelle : ses cases sont plus petites qu'une tuile, comme sur une vraie table. */
+const TRACK_SCALE = 0.42;
+/** Écart entre le bord du plateau (cases libres comprises) et les objets posés à côté. */
+const GAP = 0.9;
+
+/** Réserve de pions de chaque joueur : un plateau de bois, les pions debout en rang. */
+const RESERVE_STEP = 0.31, RESERVE_W = 2.35, RESERVE_D = 0.55;
+
+/** Place d'une réserve : son centre, et l'angle qui tourne son liseré vers son joueur. */
+interface Seat { x: number; z: number; rot: number }
+
+/**
+ * Disposition de la table : la piste de score à gauche du plateau, la pioche à droite
+ * avec la tuile piochée juste devant elle. Les joueurs sont assis autour : le mien devant
+ * (vers la caméra au départ), puis les suivants dans l'ordre du tour, en tournant vers la gauche
+ * (à 2, l'adversaire en face). Tout se décale quand le plateau s'agrandit.
+ */
+function tableLayout(board: GameState["board"], players: number, viewer: number) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const t of Object.values(board)) {
+    x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x + 1); z0 = Math.min(z0, t.y); z1 = Math.max(z1, t.y + 1);
+  }
+  if (x0 === Infinity) { x0 = z0 = 0; x1 = z1 = 1; }
+  // Une case de plus de chaque côté : là où l'on peut encore poser.
+  x0 -= 1; x1 += 1; z0 -= 1; z1 += 1;
+  const cz = (z0 + z1) / 2;
+  const pile: [number, number] = [x1 + GAP + 0.5, Math.min(cz, z1 - 1.5) - 0.8];
+  const tw = TRACK_SIZE.w * TRACK_SCALE, td = TRACK_SIZE.d * TRACK_SCALE;
+  const track: [number, number] = [x0 - GAP - tw / 2, cz];
+  /** Rectangles occupés [x0, z0, x1, z1] : plateau, pioche avec la tuile en main, piste. */
+  const rects: Array<[number, number, number, number]> = [
+    [x0, z0, x1, z1],
+    [pile[0] - 0.6, pile[1] - 0.6, pile[0] + 0.6, pile[1] + 2.4],
+    [track[0] - tw / 2, track[1] - td / 2, track[0] + tw / 2, track[1] + td / 2],
+  ];
+  // Le tour de la table : le rectangle qui contient tout, avec un peu de marge.
+  const ox0 = Math.min(...rects.map((r) => r[0])) - GAP * 0.6, ox1 = Math.max(...rects.map((r) => r[2])) + GAP * 0.6;
+  const oz0 = Math.min(...rects.map((r) => r[1])) - GAP * 0.6, oz1 = Math.max(...rects.map((r) => r[3])) + GAP * 0.6;
+  const mx = (ox0 + ox1) / 2, mz = (oz0 + oz1) / 2, hx = (ox1 - ox0) / 2, hz = (oz1 - oz0) / 2;
+  const seats: Seat[] = Array.from({ length: players }, (_, i) => {
+    // Angle autour de la table : 0 devant, puis vers la gauche (ouest), le fond, la droite.
+    const a = ((((i - viewer) % players) + players) % players) * (2 * Math.PI / players);
+    const dx = -Math.sin(a), dz = Math.cos(a);
+    const tx = Math.abs(dx) > 1e-6 ? hx / Math.abs(dx) : Infinity;
+    const tz = Math.abs(dz) > 1e-6 ? hz / Math.abs(dz) : Infinity;
+    const out = RESERVE_D / 2;
+    if (tz <= tx) {
+      // Bord devant ou au fond.
+      const x = THREE.MathUtils.clamp(mx + dx * tz, ox0 + RESERVE_W / 2, ox1 - RESERVE_W / 2);
+      return dz > 0 ? { x, z: oz1 + out, rot: 0 } : { x, z: oz0 - out, rot: Math.PI };
+    }
+    // Bord gauche ou droit.
+    const z = THREE.MathUtils.clamp(mz + dz * tx, oz0 + RESERVE_W / 2, oz1 - RESERVE_W / 2);
+    return dx < 0 ? { x: ox0 - out, z, rot: -Math.PI / 2 } : { x: ox1 + out, z, rot: Math.PI / 2 };
+  });
+  for (const st of seats) {
+    const side = Math.abs(Math.sin(st.rot)) > 0.5;
+    const hw = (side ? RESERVE_D : RESERVE_W) / 2 + 0.15, hd = (side ? RESERVE_W : RESERVE_D) / 2 + 0.15;
+    rects.push([st.x - hw, st.z - hd, st.x + hw, st.z + hd]);
+  }
+  return { pile, track, seats, rects };
+}
+
+function fitView(board: GameState["board"], players: number, viewer: number, w: number, h: number, yaw = 0): View {
+  // Étendue de la table (plateau, pioche, piste) mesurée dans le repère de l'écran.
+  const { right, up } = axes(yaw);
+  let r0 = Infinity, r1 = -Infinity, u0 = Infinity, u1 = -Infinity;
+  const n = Object.keys(board).length;
+  for (const [ax, az, bx, bz] of tableLayout(board, players, viewer).rects) {
+    for (const [x, z] of [[ax, az], [bx, az], [ax, bz], [bx, bz]] as const) {
+      const r = x * right[0] + z * right[1], u = x * up[0] + z * up[1];
+      r0 = Math.min(r0, r); r1 = Math.max(r1, r); u0 = Math.min(u0, u); u1 = Math.max(u1, u);
+    }
+  }
+  // Centre de l'étendue, ramené sur la table.
+  const rm = (r0 + r1) / 2, um = (u0 + u1) / 2;
+  const tx = rm * right[0] + um * up[0], tz = rm * right[1] + um * up[1];
   const half = THREE.MathUtils.degToRad(FOV / 2);
   const aspect = w / Math.max(h, 1);
-  const dw = (x1 - x0) / 2 / (Math.tan(half) * aspect);
-  const dd = ((z1 - z0) / 2) * Math.sin(ELEVATION) / Math.tan(half) + (z1 - z0) * 0.25;
-  const dist = THREE.MathUtils.clamp(Math.max(dw, dd) * 1.05, 3, DIST_MAX);
-  return { tx: (x0 + x1) / 2, tz: (z0 + z1) / 2 + 0.15, dist };
+  const dw = (r1 - r0) / 2 / (Math.tan(half) * aspect);
+  const dd = ((u1 - u0) / 2) * Math.sin(ELEVATION) / Math.tan(half) + (u1 - u0) * 0.25;
+  const dist = THREE.MathUtils.clamp(Math.max(dw, dd) * 1.1, 3, DIST_MAX);
+  // Léger décalage vers le bas de l'écran, comme avant.
+  return n ? { tx: tx - up[0] * 0.15, tz: tz - up[1] * 0.15, dist, yaw } : { tx: 0.5, tz: 0.5, dist: 10, yaw };
 }
 
 // ---------- matériaux partagés ----------
@@ -91,6 +177,65 @@ function tileMaterials(typeId: string, onReady: () => void, opacity = 1): THREE.
   return [sideMat, sideMat, face, backMat, sideMat, sideMat];
 }
 
+/** Bois de la table : des lattes avec leur veinage, répétées. */
+const woodTexture = (() => {
+  let t: THREE.Texture | null = null;
+  return () => {
+    if (t) return t;
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const g = c.getContext("2d") as CanvasRenderingContext2D;
+    const planks = 4, ph = 512 / planks;
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let k = 0; k < planks; k++) {
+      const y = k * ph;
+      const l = 40 + rnd() * 8;
+      g.fillStyle = `hsl(28, 42%, ${l}%)`;
+      g.fillRect(0, y, 512, ph);
+      // Veinage : de longues ondulations.
+      for (let v = 0; v < 26; v++) {
+        const vy = y + rnd() * ph, amp = 1 + rnd() * 3, f = 0.006 + rnd() * 0.01, ph0 = rnd() * 6;
+        g.strokeStyle = `hsla(24, 45%, ${l - 10 - rnd() * 8}%, ${0.25 + rnd() * 0.35})`;
+        g.lineWidth = 0.8 + rnd() * 1.6;
+        g.beginPath();
+        for (let x = 0; x <= 512; x += 8) {
+          const yy = vy + Math.sin(x * f + ph0) * amp;
+          if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+        }
+        g.stroke();
+      }
+      // Joint entre deux lattes.
+      g.fillStyle = "rgba(40, 22, 10, .55)";
+      g.fillRect(0, y, 512, 2);
+    }
+    t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(TABLE / 6, TABLE / 6);
+    t.anisotropy = 8;
+    return t;
+  };
+})();
+const TABLE = 400;
+
+/** Groupe qui glisse en douceur vers sa place (la pioche et la piste s'écartent). */
+function Glide({ x, z, reduced, children }: { x: number; z: number; reduced: boolean; children: React.ReactNode }) {
+  const ref = useRef<THREE.Group>(null);
+  const placed = useRef(false);
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => { invalidate(); }, [x, z, invalidate]);
+  useFrame((_, dt) => {
+    const g = ref.current;
+    if (!g) return;
+    if (!placed.current || reduced) { g.position.set(x, 0, z); placed.current = true; return; }
+    g.position.x = THREE.MathUtils.damp(g.position.x, x, 4, dt);
+    g.position.z = THREE.MathUtils.damp(g.position.z, z, 4, dt);
+    if (Math.abs(g.position.x - x) + Math.abs(g.position.z - z) > 1e-3) invalidate();
+  });
+  return <group ref={ref}>{children}</group>;
+}
+
 const spotTexture = (() => {
   let t: THREE.Texture | null = null;
   return () => {
@@ -112,18 +257,66 @@ const spotTexture = (() => {
 
 // ---------- composant ----------
 
-export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView }: BoardProps) {
+export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0 }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
-  const [view, setView] = useState<View>({ tx: 0.5, tz: 0.5, dist: 6 });
+  const [view, setView] = useState<View>({ tx: 0.5, tz: 0.5, dist: 6, yaw: 0 });
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const spin = useRef(0);
+
+  /** Amène la caméra vers une vue, en douceur (instantané si « réduire les animations »). */
+  const animateTo = (to: View, ms = 280) => {
+    cancelAnimationFrame(spin.current);
+    const from = viewRef.current;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      setView(to);
+      return;
+    }
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / ms);
+      const e = 1 - (1 - t) ** 3;
+      const mix = (a: number, b: number) => a + (b - a) * e;
+      setView({ tx: mix(from.tx, to.tx), tz: mix(from.tz, to.tz), dist: mix(from.dist, to.dist), yaw: mix(from.yaw, to.yaw) });
+      if (t < 1) spin.current = requestAnimationFrame(step);
+    };
+    spin.current = requestAnimationFrame(step);
+  };
+  /** Tourne la caméra d'un angle. */
+  const rotateBy = (delta: number) => {
+    const v = viewRef.current;
+    animateTo({ ...v, yaw: v.yaw + delta });
+  };
+  /**
+   * Tant que le joueur n'a ni déplacé ni zoomé la vue, elle suit la table quand elle grandit.
+   * « Recentrer » (ou C) remet ce suivi.
+   */
+  const follow = useRef(true);
+  const refit = (ms = 280) => {
+    follow.current = true;
+    const v = viewRef.current;
+    animateTo(fitView(boardRef.current, playersRef.current, viewerRef.current, sizeRef.current.w, sizeRef.current.h, v.yaw), ms);
+  };
+  useEffect(() => () => cancelAnimationFrame(spin.current), []);
   const [hover, setHover] = useState<string | null>(null);
   const [hoverZone, setHoverZone] = useState<number | null>(null);
   const [hoverMeeple, setHoverMeeple] = useState<string | null>(null);
-  const drag = useRef<{ x: number; y: number; view: View; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; view: View; moved: boolean; orbit: boolean } | null>(null);
   const dragged = useRef(false);
   const centered = useRef(false);
   const boardRef = useRef(state.board);
   boardRef.current = state.board;
+  const playersRef = useRef(state.players.length);
+  playersRef.current = state.players.length;
+  const viewerRef = useRef(viewer);
+  viewerRef.current = viewer;
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const tileCount = Object.keys(state.board).length;
+  useEffect(() => {
+    if (follow.current && centered.current) refit(700);
+  }, [tileCount]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -134,7 +327,11 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       setSize({ w, h });
       if (!centered.current && w > 0) {
         centered.current = true;
-        setView(fitView(boardRef.current, w, h));
+        setView(fitView(boardRef.current, playersRef.current, viewerRef.current, w, h));
+      } else if (follow.current && w > 0) {
+        // Place gagnée ou perdue (panneau masqué, fenêtre redimensionnée) : on recadre.
+        cancelAnimationFrame(spin.current);
+        setView((v) => fitView(boardRef.current, playersRef.current, viewerRef.current, w, h, v.yaw));
       }
     });
     ro.observe(el);
@@ -144,9 +341,11 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
   // C : tout le plateau.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.key === "c" || e.key === "C") && !(e.target instanceof HTMLInputElement) && !e.metaKey && !e.ctrlKey) {
-        setView(fitView(boardRef.current, size.w, size.h));
-      }
+      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "c") refit();
+      else if (k === "q") rotateBy(Math.PI / 4);
+      else if (k === "e") rotateBy(-Math.PI / 4);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -159,6 +358,8 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
     const onWheel = (e: WheelEvent) => {
       if ((e.target as Element).closest?.(".score-track")) return;
       e.preventDefault();
+      follow.current = false;
+      cancelAnimationFrame(spin.current);
       setView((v) => ({ ...v, dist: THREE.MathUtils.clamp(v.dist * Math.exp(e.deltaY * 0.0015), DIST_MIN, DIST_MAX) }));
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -167,17 +368,30 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
 
   // Glisser pour se déplacer (sans capturer le pointeur, pour que la scène reçoive ses clics).
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || (e.target as Element).closest?.(".score-track, .view-controls, .board-btn-html")) return;
-    drag.current = { x: e.clientX, y: e.clientY, view, moved: false };
+    if ((e.button !== 0 && e.button !== 1) || (e.target as Element).closest?.(".score-track, .view-controls, .board-btn-html")) return;
+    if (e.button === 1) e.preventDefault(); // pas de défilement automatique au clic molette
+    drag.current = { x: e.clientX, y: e.clientY, view, moved: false, orbit: e.button === 1 || e.shiftKey };
     dragged.current = false;
     const move = (ev: PointerEvent) => {
       const d = drag.current;
       if (!d) return;
       const dx = ev.clientX - d.x, dy = ev.clientY - d.y;
-      if (!d.moved && Math.hypot(dx, dy) > 4) d.moved = dragged.current = true;
+      if (!d.moved && Math.hypot(dx, dy) > 4) {
+        d.moved = dragged.current = true;
+        cancelAnimationFrame(spin.current);
+        if (!d.orbit) follow.current = false;
+      }
       if (!d.moved) return;
+      if (d.orbit) {
+        // Tourner autour du point visé : un demi-tour pour la largeur du plateau.
+        setView({ ...d.view, yaw: d.view.yaw - (dx / Math.max(size.w, 1)) * Math.PI });
+        return;
+      }
+      // Déplacer : le plateau suit le pointeur, quel que soit l'angle de la caméra.
       const k = (2 * d.view.dist * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / Math.max(size.h, 1);
-      setView({ ...d.view, tx: d.view.tx - dx * k, tz: d.view.tz - (dy * k) / Math.sin(ELEVATION) });
+      const { right, up } = axes(d.view.yaw);
+      const mr = -dx * k, mu = (dy * k) / Math.sin(ELEVATION);
+      setView({ ...d.view, tx: d.view.tx + right[0] * mr + up[0] * mu, tz: d.view.tz + right[1] * mr + up[1] * mu });
     };
     const up = () => {
       drag.current = null;
@@ -222,6 +436,16 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
 
   const cam = makeCamera(view, size.w, size.h);
   const toScreen = (x: number, z: number, y = TH) => project(cam, x, y, z, size.w, size.h);
+  /** Sous une tuile à l'écran, quel que soit l'angle : sous son coin le plus bas. */
+  const belowTile = (x: number, y: number): [number, number] => {
+    const pts = [[x, y], [x + 1, y], [x, y + 1], [x + 1, y + 1]].map(([a, b]) => toScreen(a!, b!));
+    const [cx] = toScreen(x + 0.5, y + 0.5);
+    return [cx, Math.max(...pts.map((p) => p[1])) + 18];
+  };
+
+  const layout = useMemo(() => tableLayout(state.board, state.players.length, viewer), [state.board, state.players.length, viewer]);
+  const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
+  const canRotate = interactive && state.phase === "tile";
 
   const pickCell = (e: ThreeEvent<PointerEvent | MouseEvent>) => posKey(Math.floor(e.point.x), Math.floor(e.point.z));
 
@@ -230,6 +454,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       ref={wrap}
       className="board board-3d"
       onPointerDown={onPointerDown}
+      onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
       onPointerLeave={() => setHover(null)}
       onContextMenu={(e) => { e.preventDefault(); if (interactive && state.phase === "tile") onRotate(); }}
     >
@@ -241,7 +466,6 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         {/* Table : reçoit les ombres et les clics (case visée). */}
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[view.tx, 0, view.tz]}
           receiveShadow
           onPointerMove={(e) => { const k = pickCell(e); setHover(legal.has(k) ? k : null); }}
           onClick={(e) => {
@@ -251,9 +475,45 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
             if (rots) { const [x, y] = k.split(",").map(Number) as [number, number]; onCell(x, y, rots); }
           }}
         >
-          <planeGeometry args={[400, 400]} />
-          <shadowMaterial opacity={0.2} />
+          <planeGeometry args={[TABLE, TABLE]} />
+          <meshStandardMaterial map={woodTexture()} roughness={0.8} />
         </mesh>
+
+        {/* La pioche, avec la tuile piochée devant elle (elle quitte la main une fois sur le plateau). */}
+        <Glide x={layout.pile[0]} z={layout.pile[1]} reduced={reduced}>
+          <PileScene
+            count={state.deck.length}
+            tile={state.phase === "tile" ? state.tile : null}
+            rot={pending?.rot ?? rot}
+            drawKey={String(state.turn)}
+            onRotate={canRotate ? () => { if (!dragged.current) onRotate(); } : undefined}
+            reduced={reduced}
+            hand={{ dx: 0, dz: 1.5, tilt: 0 }}
+            layer={0.006}
+            hidden={Boolean(pending)}
+          />
+        </Glide>
+
+        {/* Autour de la table : les pions qui restent à chaque joueur, devant sa place. */}
+        {state.players.map((p, i) => {
+          const seat = layout.seats[i]!;
+          return (
+            <Glide key={`r${i}`} x={seat.x} z={seat.z} reduced={reduced}>
+              <Reserve rot={seat.rot} left={p.meeples} color={playerColor(i)} current={i === state.current && state.phase !== "end"} />
+            </Glide>
+          );
+        })}
+
+        {/* La piste de score, à gauche du plateau. */}
+        <Glide x={layout.track[0]} z={layout.track[1]} reduced={reduced}>
+          <group scale={TRACK_SCALE}>
+            <TrackScene
+              scores={state.players.map((p) => p.score)}
+              colors={state.players.map((_, i) => playerColor(i))}
+              reduced={reduced}
+            />
+          </group>
+        </Glide>
 
         {Object.values(state.board).map((t) => <Tile3D key={posKey(t.x, t.y)} tile={t} />)}
 
@@ -297,7 +557,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
 
       {/* Boutons posés sous la tuile, comme en 2D. */}
       {pending && state.phase === "tile" && (() => {
-        const [sx, sy] = toScreen(pending.x + 0.5, pending.y + 1.12);
+        const [sx, sy] = belowTile(pending.x, pending.y);
         return (
           <div className="board-btns-html" style={{ left: sx, top: sy }}>
             {(legal.get(posKey(pending.x, pending.y))?.length ?? 0) > 1 && (
@@ -308,7 +568,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         );
       })()}
       {interactive && state.phase === "meeple" && last && (() => {
-        const [sx, sy] = toScreen(last.x + 0.5, last.y + 1.12);
+        const [sx, sy] = belowTile(last.x, last.y);
         return (
           <div className="board-btns-html" style={{ left: sx, top: sy }}>
             <button className="board-btn-html" onClick={onPass} title="Ne pas poser de pion (Entrée)" aria-label="Ne pas poser de pion">✕</button>
@@ -328,12 +588,18 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         return <ZoneCard state={state} info={info} player={card.player} preview={card.preview} left={left} top={top} />;
       })()}
 
-      {children}
-
       <div className="view-controls" onPointerDown={(e) => e.stopPropagation()}>
-        <button onClick={() => setView((v) => ({ ...v, dist: Math.max(DIST_MIN, v.dist * 0.8) }))} title="Zoomer" aria-label="Zoomer">+</button>
-        <button onClick={() => setView((v) => ({ ...v, dist: Math.min(DIST_MAX, v.dist * 1.25) }))} title="Dézoomer" aria-label="Dézoomer">−</button>
-        <button onClick={() => setView(fitView(state.board, size.w, size.h))} title="Voir tout le plateau (C)">Recentrer</button>
+        <button onClick={() => { follow.current = false; setView((v) => ({ ...v, dist: Math.max(DIST_MIN, v.dist * 0.8) })); }} title="Zoomer" aria-label="Zoomer">+</button>
+        <button onClick={() => { follow.current = false; setView((v) => ({ ...v, dist: Math.min(DIST_MAX, v.dist * 1.25) })); }} title="Dézoomer" aria-label="Dézoomer">−</button>
+        <button onClick={() => refit()} title="Voir toute la table (C)">Recentrer</button>
+        <button onClick={() => rotateBy(Math.PI / 4)} title="Tourner la caméra vers la gauche (Q, ou Maj + glisser)" aria-label="Tourner la caméra vers la gauche">⟲</button>
+        <button onClick={() => rotateBy(-Math.PI / 4)} title="Tourner la caméra vers la droite (E, ou Maj + glisser)" aria-label="Tourner la caméra vers la droite">⟳</button>
+        {Math.abs(Math.sin(view.yaw / 2)) > 0.01 && (
+          <button className="compass" onClick={() => rotateBy(-Math.atan2(Math.sin(view.yaw), Math.cos(view.yaw)))}
+            title="Remettre le nord en haut" aria-label="Remettre le nord en haut">
+            <span style={{ transform: `rotate(${view.yaw}rad)` }}>N</span>
+          </button>
+        )}
         {onToggleView && <button onClick={onToggleView} title="Revenir au plateau vu de dessus">2D</button>}
       </div>
     </div>
@@ -450,6 +716,29 @@ function Meeple3D({ tile, zone, color, onOver, onOut }: {
         <boxGeometry args={[0.24, 0.3, lying ? 0.36 : 0.16]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
+    </group>
+  );
+}
+
+/** La réserve d'un joueur : son plateau de bois, liseré à sa couleur, et ses pions debout. */
+function Reserve({ rot, left, color, current }: { rot: number; left: number; color: string; current: boolean }) {
+  const tray = useMemo(() => new THREE.MeshStandardMaterial({ color: "#d9b77e", roughness: 0.85 }), []);
+  const band = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }), [color]);
+  const pawn = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.55 }), [color]);
+  const n = Math.max(0, left);
+  return (
+    <group rotation={[0, rot, 0]}>
+      <mesh position={[0, 0.02, 0]} material={tray} receiveShadow castShadow>
+        <boxGeometry args={[RESERVE_W, 0.04, RESERVE_D]} />
+      </mesh>
+      {/* Liseré devant, plus épais pour le joueur dont c'est le tour. */}
+      <mesh position={[0, 0.045, RESERVE_D / 2 - (current ? 0.05 : 0.025)]} material={band}>
+        <boxGeometry args={[RESERVE_W, 0.012, current ? 0.1 : 0.05]} />
+      </mesh>
+      {Array.from({ length: n }, (_, k) => (
+        <mesh key={k} geometry={meepleGeometry()} material={pawn} scale={MEEPLE}
+          position={[(k - (n - 1) / 2) * RESERVE_STEP, 0.04, -0.06]} castShadow />
+      ))}
     </group>
   );
 }

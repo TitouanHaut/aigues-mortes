@@ -13,8 +13,11 @@ const TILE_H = 0.05;
 const PILE_X = -0.78;
 /** Tuile en main : redressée vers le joueur, et surélevée d'autant pour ne pas toucher la table. */
 const HAND_TILT = 0.62; // ≈ 35°
-const HAND: [number, number, number] = [0.6, TILE_H / 2 + 0.5 * Math.sin(HAND_TILT) + 0.02, 0.4];
 const DRAW_TIME = 0.75;
+
+/** Où se pose la tuile piochée, par rapport à la pile, et de combien elle est redressée. */
+export interface HandPlace { dx: number; dz: number; tilt: number }
+const PANEL_HAND: HandPlace = { dx: 1.38, dz: 0.4, tilt: HAND_TILT };
 
 /** Cadrage : point visé, et demi-largeur de scène qui doit toujours tenir dans l'image. */
 const TARGET = new THREE.Vector3(-0.08, 0.22, 0.1);
@@ -57,8 +60,9 @@ export default function Pile3D(props: Pile3DProps) {
         <planeGeometry args={[8, 8]} />
         <shadowMaterial opacity={0.22} />
       </mesh>
-      <Stack count={props.count} />
-      {props.tile && <HandTile {...props} tile={props.tile} />}
+      <group position={[PILE_X, 0, 0]}>
+        <PileScene {...props} />
+      </group>
     </Canvas>
   );
 }
@@ -79,8 +83,26 @@ function Framing() {
   return null;
 }
 
-function Stack({ count }: { count: number }) {
-  const h = Math.max(count, 0) * LAYER;
+/**
+ * La pile (centrée en x = z = 0, posée en y = 0) et la tuile piochée, sans scène autour :
+ * sert aussi sur la table du plateau 3D. `hidden` : la tuile a quitté la main (posée sur le plateau).
+ */
+export function PileScene(props: Pile3DProps & { hand?: HandPlace; hidden?: boolean; layer?: number }) {
+  const layer = props.layer ?? LAYER;
+  return (
+    <group>
+      <Stack count={props.count} layer={layer} />
+      {props.tile && (
+        <group visible={!props.hidden}>
+          <HandTile {...props} tile={props.tile} hand={props.hand ?? PANEL_HAND} layer={layer} />
+        </group>
+      )}
+    </group>
+  );
+}
+
+function Stack({ count, layer }: { count: number; layer: number }) {
+  const h = Math.max(count, 0) * layer;
   const materials = useMemo(() => {
     const side = new THREE.MeshStandardMaterial({ map: edgeTexture(count), roughness: 0.9 });
     const top = new THREE.MeshStandardMaterial({ map: backTexture(), roughness: 0.75 });
@@ -88,7 +110,7 @@ function Stack({ count }: { count: number }) {
   }, [count]);
   if (count <= 0) return null;
   return (
-    <mesh position={[PILE_X, h / 2, 0]} material={materials} castShadow receiveShadow>
+    <mesh position={[0, h / 2, 0]} material={materials} castShadow receiveShadow>
       <boxGeometry args={[1, h, 1]} />
     </mesh>
   );
@@ -96,7 +118,9 @@ function Stack({ count }: { count: number }) {
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-function HandTile({ count, tile, rot, drawKey, onRotate, reduced }: Pile3DProps & { tile: string }) {
+function HandTile({ count, tile, rot, drawKey, onRotate, reduced, hand, layer }: Pile3DProps & { tile: string; hand: HandPlace; layer: number }) {
+  const invalidate = useThree((st) => st.invalidate);
+  const handY = TILE_H / 2 + 0.5 * Math.sin(hand.tilt) + 0.02;
   const outer = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Mesh>(null);
   const [face, setFace] = useState<THREE.Texture | null>(null);
@@ -135,20 +159,23 @@ function HandTile({ count, tile, rot, drawKey, onRotate, reduced }: Pile3DProps 
     }
     const t = reduced ? 1 : Math.min(1, (now - a.start) / DRAW_TIME);
     const e = ease(t);
-    const fromY = Math.max(count, 0) * LAYER + TILE_H / 2 + 0.01;
+    const fromY = Math.max(count, 0) * layer + TILE_H / 2 + 0.01;
     g.position.set(
-      PILE_X + (HAND[0] - PILE_X) * e,
-      fromY + (HAND[1] - fromY) * e + Math.sin(Math.PI * e) * 0.55,
-      HAND[2] * e,
+      hand.dx * e,
+      fromY + (handY - fromY) * e + Math.sin(Math.PI * e) * 0.55,
+      hand.dz * e,
     );
     m.rotation.z = Math.PI * (1 - e); // face cachée au départ
-    g.rotation.x = HAND_TILT * e; // se redresse en arrivant
+    g.rotation.x = hand.tilt * e; // se redresse en arrivant
     const target = a.yaw;
     g.rotation.y = reduced || t < 1 ? target : THREE.MathUtils.damp(g.rotation.y, target, 14, dt);
     const s = hover && onRotate ? 1.04 : 1;
     g.scale.setScalar(THREE.MathUtils.damp(g.scale.x, s, 12, dt));
+    // Scène redessinée à la demande : on continue tant que quelque chose bouge.
+    if (t < 1 || Math.abs(g.rotation.y - target) > 1e-3 || Math.abs(g.scale.x - s) > 1e-3) invalidate();
   });
 
+  useEffect(() => { invalidate(); }, [rot, drawKey, hover, face, invalidate]);
   useEffect(() => () => { document.body.style.cursor = ""; }, []);
 
   return (

@@ -41,6 +41,8 @@ export interface BoardProps {
   children?: React.ReactNode;
   /** Bascule vers l'autre vue (2D / 3D), si elle est disponible. */
   onToggleView?: () => void;
+  /** En 3D : le joueur assis devant (sa réserve de pions face à la caméra). */
+  viewer?: number;
 }
 
 const T = 100;

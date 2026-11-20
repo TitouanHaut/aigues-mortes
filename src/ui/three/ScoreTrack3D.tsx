@@ -24,6 +24,8 @@ const SPEED = 9;
 
 const WIDTH = COLS;
 const DEPTH = (ROWS - 1) * ROW_GAP + 1;
+/** Encombrement du socle sur la table (pour la poser à côté du plateau). */
+export const TRACK_SIZE = { w: WIDTH + 1.1, d: DEPTH + 1 };
 
 /**
  * Case (colonne, rangée) d'un numéro. La rangée 0 est devant : on part de la droite,
@@ -72,11 +74,20 @@ export default function ScoreTrack3D(props: ScoreTrack3DProps) {
         shadow-camera-top={6}
         shadow-camera-bottom={-6}
       />
-      <Track />
-      {props.scores.map((s, i) => (
-        <Pawn key={i} index={i} score={s} color={props.colors[i] ?? "#888"} scores={props.scores} reduced={props.reduced} />
-      ))}
+      <TrackScene {...props} />
     </Canvas>
+  );
+}
+
+/** La piste et ses pions, sans scène autour : sert aussi sur la table du plateau 3D. */
+export function TrackScene({ scores, colors, reduced }: ScoreTrack3DProps) {
+  return (
+    <group>
+      <Track />
+      {scores.map((s, i) => (
+        <Pawn key={i} index={i} score={s} color={colors[i] ?? "#888"} scores={scores} reduced={reduced} />
+      ))}
+    </group>
   );
 }
 

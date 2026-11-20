@@ -11,6 +11,7 @@ import { Rules } from "./Rules";
 import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
+import { tileUrl } from "./tileArt";
 
 interface Props {
   saved: SavedGame;
@@ -37,6 +38,22 @@ function loadSpeed(): Speed {
   return "normale";
 }
 
+const PANEL_KEY = "aigues-mortes:panneau";
+
+/** Panneau de droite affiché ou masqué (choix retenu), touche P. */
+function usePanel() {
+  const [open, setOpen] = useState(() => {
+    try { return localStorage.getItem(PANEL_KEY) !== "masque"; } catch { return true; }
+  });
+  const toggle = useCallback(() => {
+    setOpen((o) => {
+      try { localStorage.setItem(PANEL_KEY, o ? "masque" : "affiche"); } catch { /* stockage indisponible */ }
+      return !o;
+    });
+  }, []);
+  return { open, toggle };
+}
+
 const Board3D = lazy(() => import("./three/Board3D"));
 const VIEW_KEY = "aigues-mortes:vue";
 
@@ -49,8 +66,8 @@ function hasWebGL(): boolean {
   }
 }
 
-/** Plateau 2D ou 3D selon le choix du joueur (retenu), en 2D si la 3D n'est pas possible. */
-function BoardView(props: BoardProps) {
+/** Vue 2D ou 3D selon le choix du joueur (retenu), en 2D si la 3D n'est pas possible. */
+function useView3d() {
   const webgl = useMemo(hasWebGL, []);
   const [view3d, setView3d] = useState(() => {
     try { return localStorage.getItem(VIEW_KEY) === "3d"; } catch { return false; }
@@ -59,8 +76,16 @@ function BoardView(props: BoardProps) {
     setView3d(!view3d);
     try { localStorage.setItem(VIEW_KEY, view3d ? "2d" : "3d"); } catch { /* stockage indisponible */ }
   };
+  return { webgl, on: webgl && view3d, toggle };
+}
+
+/**
+ * Le plateau 2D, ou la table 3D. En 3D, la pioche et la piste de score sont sur la table :
+ * la piste du plateau 2D (children) n'est pas affichée.
+ */
+function BoardView({ is3d, webgl, toggle, ...props }: BoardProps & { is3d: boolean; webgl: boolean; toggle: () => void }) {
   const flat = <Board {...props} onToggleView={webgl ? toggle : undefined} />;
-  if (!webgl || !view3d) return flat;
+  if (!is3d) return flat;
   return (
     <Suspense fallback={flat}>
       <Board3D {...props} onToggleView={toggle} />
@@ -71,6 +96,8 @@ function BoardView(props: BoardProps) {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function Game({ saved, onHome, onReplay, onNew }: Props) {
+  const view = useView3d();
+  const panel = usePanel();
   setPlayerColors(saved.colors);
   const seats = seatsOf(saved);
   const [game, setGame] = useState(() => {
@@ -196,6 +223,16 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     setRot(r);
   }, [pending, rot, rotate]);
 
+  // P : masquer ou afficher le panneau (aussi pendant le tour d'une IA).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "p" || e.key === "P") { e.preventDefault(); panel.toggle(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel.toggle]);
+
   // Raccourcis clavier.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -218,8 +255,12 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
   const shownRot = pending?.rot ?? rot;
 
   return (
-    <div className="game">
+    <div className={`game${panel.open ? "" : " panel-hidden"}`}>
       <BoardView
+        is3d={view.on}
+        viewer={Math.max(0, seats.indexOf("human"))}
+        webgl={view.webgl}
+        toggle={view.toggle}
         state={state}
         rot={rot}
         pending={pending}
@@ -238,10 +279,23 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
         />
       </BoardView>
 
-      <aside className="panel">
+      {!panel.open && (
+        <MiniBar
+          state={state}
+          rot={aiTurn ? 0 : shownRot}
+          aiTurn={aiTurn}
+          onRotate={!aiTurn && state.phase === "tile" ? rotate : undefined}
+          onOpen={panel.toggle}
+        />
+      )}
+
+      <aside className="panel" hidden={!panel.open}>
         <header className="panel-head">
-          <h1>Aigues-Mortes</h1>
-          <Crenels />
+          <div>
+            <h1>Aigues-Mortes</h1>
+            <Crenels />
+          </div>
+          <button className="panel-close" onClick={panel.toggle} title="Masquer le panneau (P)" aria-label="Masquer le panneau">»</button>
         </header>
 
         {state.phase !== "end" ? (
@@ -257,6 +311,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
               rot={aiTurn ? 0 : shownRot}
               drawKey={String(state.turn)}
               onRotate={!aiTurn && state.phase === "tile" ? rotate : undefined}
+              flat={view.on}
             />
             {aiTurn && (
               <p className="hint thinking">
@@ -358,9 +413,11 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
             <ul>
               <li>Glisser : déplacer le plateau. Molette : zoomer.</li>
               <li><kbd>C</kbd> : voir tout le plateau.</li>
+              <li>En 3D : <kbd>Q</kbd> / <kbd>E</kbd>, ou Maj + glisser : tourner autour du plateau.</li>
               <li><kbd>R</kbd> ou clic droit : tourner la tuile.</li>
               <li><kbd>⏎</kbd> : poser la tuile, ou passer le pion.</li>
               <li><kbd>Échap</kbd> : annuler la case choisie.</li>
+              <li><kbd>P</kbd> : masquer ou afficher ce panneau.</li>
             </ul>
           </details>
           <div className="foot-links">
@@ -374,6 +431,34 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
         <EndScreen state={state} onClose={() => setShowEnd(false)} onHome={onHome} onReplay={onReplay} onNew={onNew} />
       )}
       {rules && <Rules onClose={() => setRules(false)} />}
+    </div>
+  );
+}
+
+/** Quand le panneau est masqué : à qui le tour, la tuile en main, les scores, et de quoi le rouvrir. */
+function MiniBar({ state, rot, aiTurn, onRotate, onOpen }: {
+  state: GameState; rot: number; aiTurn: boolean; onRotate?: () => void; onOpen: () => void;
+}) {
+  const tile = state.phase === "tile" ? state.tile : null;
+  const img = tile && <img src={tileUrl(tile)} alt="" style={{ transform: `rotate(${rot * 90}deg)` }} />;
+  return (
+    <div className="mini-bar" onPointerDown={(e) => e.stopPropagation()}>
+      {state.phase !== "end" && (
+        <span className={`mini-turn${aiTurn ? " thinking" : ""}`} style={{ "--player": playerColor(state.current) } as React.CSSProperties}>
+          <MeepleIcon color={playerColor(state.current)} size={18} />
+          <strong>{state.players[state.current]!.name}</strong>
+          {aiTurn && <span className="dots" aria-label="réfléchit"><i>.</i><i>.</i><i>.</i></span>}
+        </span>
+      )}
+      {img && (onRotate
+        ? <button className="mini-tile" onClick={onRotate} title="Tourner (R)" aria-label="Tourner la tuile">{img}</button>
+        : <span className="mini-tile">{img}</span>)}
+      <ul className="mini-scores" aria-label="Scores">
+        {state.players.map((p, i) => (
+          <li key={i} title={p.name}><MeepleIcon color={playerColor(i)} size={13} />{p.score}</li>
+        ))}
+      </ul>
+      <button className="mini-open" onClick={onOpen} title="Afficher le panneau (P)" aria-label="Afficher le panneau">«</button>
     </div>
   );
 }

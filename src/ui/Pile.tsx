@@ -13,6 +13,8 @@ interface Props {
   rot: number;
   drawKey: string;
   onRotate?: () => void;
+  /** Sur la table 3D, la pioche est déjà dans la scène : ici, seulement la tuile en image. */
+  flat?: boolean;
 }
 
 function hasWebGL(): boolean {
@@ -33,7 +35,7 @@ export function Pile(props: Props) {
   const label = `${props.count} tuile${props.count > 1 ? "s" : ""} dans la pioche`;
   return (
     <div className="pile" role="group" aria-label={label}>
-      {webgl ? (
+      {webgl && !props.flat ? (
         <Fallback to={flat}>
           <Suspense fallback={flat}>
             <div className="pile-3d">
