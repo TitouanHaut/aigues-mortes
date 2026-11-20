@@ -1,6 +1,6 @@
 # DESIGN.md — Direction artistique « Aigues-Mortes »
 
-Référence : [regles-carcassonne.html](regles-carcassonne.html), la première page faite dans cette direction. Le jeu et toute nouvelle page du projet reprennent ces choix.
+Référence : la page de règles en HTML gardée en local dans `origine/` (non publiée), première page faite dans cette direction. Le jeu et toute nouvelle page du projet reprennent ces choix.
 
 ## Intention
 

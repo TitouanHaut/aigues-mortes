@@ -6,7 +6,7 @@
 
 Un jeu web original de pose de tuiles dans un univers médiéval, avec les mêmes mécaniques qu'un classique du genre : on pose des tuiles pour construire routes, cités, abbayes et prés, puis on y place des pions pour marquer des points.
 
-Le jeu a **son propre nom, ses propres illustrations et sa propre identité visuelle**. Les mécaniques suivent [regles-carcassonne.md](regles-carcassonne.md) (jeu de base + paysans), qui sert de référence de règles, pas de modèle visuel.
+Le jeu a **son propre nom, ses propres illustrations et sa propre identité visuelle**. Les mécaniques suivent le livret du jeu d'origine (jeu de base + paysans), qui sert de référence de règles, pas de modèle visuel.
 
 ## 2. Décisions prises
 
@@ -32,7 +32,7 @@ Le jeu a **son propre nom, ses propres illustrations et sa propre identité visu
 
 L'univers reste centré sur les remparts, les tours et la campagne autour, sans décor régional particulier.
 
-`regles-carcassonne.md` et `regles-carcassonne.html` restent la transcription du livret d'origine : c'est la référence des règles, elle garde son nom.
+La transcription du livret d'origine, son scan et les scans des tuiles d'origine sont gardés en local dans `origine/`, ignoré par git : ils ne doivent jamais être publiés. La règle en bref du jeu (`src/ui/Rules.tsx`) est rédigée avec nos propres mots.
 
 ## 4. Périmètre
 
