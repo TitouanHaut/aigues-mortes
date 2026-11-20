@@ -1,6 +1,7 @@
 """Générateur des tuiles d'Aigues-Mortes, style « Pierre et pré » (voir DESIGN.md).
 
-Usage : python3 -I design/tiles/generateur.py design/tiles/base
+Usage : python3 -I design/tiles/generateur.py
+  (écrit design/tiles/base et design/tiles/riviere)
 
 Chaque tuile est décrite par ses villes, ses routes, son village éventuel et
 ses zones (pour le moteur). Le dessin respecte les règles de DESIGN.md :
@@ -10,6 +11,8 @@ côtés sur toute la longueur, maisons alignées, blason dessiné en dernier.
 Segments de bord (sens horaire, 3 par côté) :
   N : 0 gauche, 1 centre, 2 droite      E : 3 haut, 4 centre, 5 bas
   S : 6 droite, 7 centre, 8 gauche      O : 9 bas, 10 centre, 11 haut
+
+Code des bords dans le nom des fichiers : V ville, R route, P pré, A eau (rivière).
 """
 import json, os, random, re, sys, zlib
 
@@ -23,6 +26,7 @@ C = dict(
     arbre="#3F9A48", arbre_o="#2F7D3A", roc="#C9C0AE", roc_o="#B0A691",
     chemin="#FFF5DC", orn="#F0E0B6", bord="#DDBE7C", gravier="#E6CF98",
     rp_o="#B08F52", rp="#E8CB8A", rp_top="#F6E3B4", blason="#2B5797",
+    rive="#D9C389", eau="#3F8FD0", eau2="#5BA7E0", eau_c="#A9D3F2", roseau="#4E8A2E",
 )
 
 # ---------- géométrie ----------
@@ -92,6 +96,7 @@ SHAPES = {
     "cap_b":  dict(walls=[((0, 0), (40, 74), (110, 64), (200, 0))], close=[]),   # cap qui s'écarte du coin droit
     "angle":  dict(walls=[((200, 0), (140, 40), (40, 140), (0, 200))], close=[(0, 0)]),  # nord + ouest
     "trois":  dict(walls=[((0, 200), (40, 128), (160, 128), (200, 200))], close=[(200, 0), (0, 0)]),
+    "cap_r":  dict(walls=[((0, 0), (40, 56), (160, 56), (200, 0))], close=[]),   # cap étroit (à côté d'une rivière)
     "bande":  dict(walls=[((0, 0), (60, 62), (140, 62), (200, 0)), ((200, 200), (140, 138), (60, 138), (0, 200))], close=[]),
 }
 
@@ -236,6 +241,38 @@ def rocks(x, y):
             f'<path d="M{x} {y}l7-11 9 3 4 8z" fill="{C["roc"]}"/><path d="M{x+7} {y-11}l9 3 4 8h-11z" fill="{C["roc_o"]}"/>'
             f'<path d="M{x+20} {y+4}l4-6 6 2 2 5z" fill="{C["roc"]}"/>')
 
+def river_svg(d):
+    """Rivière : berge sablée, eau, reflets clairs (plus large qu'une route)."""
+    return (f'<g fill="none" stroke-linecap="round">'
+            f'<path d="{d}" stroke="{C["ombre"]}" stroke-width="40"/>'
+            f'<path d="{d}" stroke="{C["rive"]}" stroke-width="36"/>'
+            f'<path d="{d}" stroke="{C["eau"]}" stroke-width="28"/>'
+            f'<path d="{d}" stroke="{C["eau2"]}" stroke-width="16"/>'
+            f'<path d="{d}" stroke="{C["eau_c"]}" stroke-width="2.4" stroke-dasharray="7 15" stroke-dashoffset="3"/>'
+            f'</g>')
+
+def water_body(cx, cy, rx, ry):
+    """Étendue d'eau (source ou lac) avec sa berge."""
+    return (f'<ellipse cx="{cx}" cy="{cy+3}" rx="{rx+6}" ry="{ry+6}" fill="{C["ombre"]}"/>'
+            f'<ellipse cx="{cx}" cy="{cy}" rx="{rx+5}" ry="{ry+5}" fill="{C["rive"]}"/>'
+            f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{C["eau"]}"/>'
+            f'<ellipse cx="{cx-rx*.12:.0f}" cy="{cy-ry*.1:.0f}" rx="{rx*.7:.0f}" ry="{ry*.62:.0f}" fill="{C["eau2"]}"/>'
+            f'<path d="M{cx-rx*.45:.0f} {cy-ry*.2:.0f}h{rx*.3:.0f}M{cx+rx*.05:.0f} {cy+ry*.25:.0f}h{rx*.35:.0f}" stroke="{C["eau_c"]}" stroke-width="2.4" stroke-linecap="round"/>')
+
+def reeds(x, y):
+    return (f'<g stroke="{C["roseau"]}" stroke-width="2.2" stroke-linecap="round" fill="none">'
+            f'<path d="M{x} {y}v-14M{x+5} {y}l2-12M{x-5} {y}l-2-11"/></g>'
+            f'<g fill="{C["bois"]}"><ellipse cx="{x}" cy="{y-15}" rx="1.8" ry="4"/><ellipse cx="{x+7}" cy="{y-13}" rx="1.8" ry="4"/></g>')
+
+def bridge():
+    """Pont de pierre de la route ouest-est sur la rivière nord-sud."""
+    s = f'<rect x="74" y="84" width="52" height="32" fill="{C["ombre"]}" opacity=".35"/>'
+    s += f'<rect x="76" y="86" width="48" height="28" fill="{C["rp"]}"/>'
+    s += f'<rect x="76" y="91" width="48" height="18" fill="{C["chemin"]}"/>'
+    for y in (84, 112):
+        s += f'<rect x="72" y="{y}" width="56" height="6" fill="{C["rp_o"]}"/><rect x="72" y="{y}" width="56" height="3" fill="{C["rp_top"]}"/>'
+    return s
+
 # ---------- tuiles ----------
 # routes : chemins SVG (prolongés au-delà du bord, coupés par le cadre)
 R_E_S = "M215 100H190C150 100 100 150 100 190V215"
@@ -309,6 +346,39 @@ TILES = [
          zones=[R([1]), R([4]), R([7]), R([10]), P([2, 3]), P([5, 6]), P([8, 9]), P([11, 0])]),
 ]
 
+# ---------- extension : la rivière ----------
+def A(seg): return dict(type="riviere", segments=seg)
+
+RV_N_S = "M100 -15V10C100 50 78 70 80 100S100 150 100 190V215"   # rivière droite, un peu sinueuse
+RV_O_S = "M-15 100H8C52 98 98 142 100 192V215"                     # rivière courbe ouest-sud
+RV_DROIT = "M100 -15V215"
+
+RIVIERE = [
+    dict(id="riviere-source_PPAP", nom="Source de la rivière (tuile de départ)", n=1, depart=True,
+         rivieres=["M100 104V215"], eaux=[(100, 90, 26, 20)], roseaux=[(66, 104), (136, 100)],
+         zones=[A([7]), P([8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6])]),
+    dict(id="riviere-lac_APPP", nom="Lac (fin de la rivière)", n=1,
+         rivieres=["M100 -15V82"], eaux=[(100, 122, 58, 40)], roseaux=[(40, 140), (162, 136), (60, 176)],
+         zones=[A([1]), P([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0])]),
+    dict(id="riviere-droite_APAP", nom="Rivière droite", n=2, rivieres=[RV_N_S],
+         zones=[A([1, 7]), P([2, 3, 4, 5, 6]), P([8, 9, 10, 11, 0])]),
+    dict(id="riviere-courbe_PPAA", nom="Rivière courbe", n=2, rivieres=[RV_O_S],
+         zones=[A([10, 7]), P([8, 9]), P([11, 0, 1, 2, 3, 4, 5, 6])]),
+    dict(id="riviere-pont_ARAR", nom="Rivière et route sur un pont", n=1, rivieres=[RV_DROIT], routes=["M-15 100H215"], pont=True,
+         zones=[A([1, 7]), R([4, 10]), P([2, 3]), P([5, 6]), P([8, 9]), P([11, 0])]),
+    dict(id="riviere-ville_AVAP", nom="Rivière et ville sur une rive", n=1, rivieres=[RV_N_S], villes=[("cap_r", 1)],
+         zones=[A([1, 7]), V([3, 4, 5]), P([2, 6], [0]), P([8, 9, 10, 11, 0])]),
+    dict(id="riviere-courbe-ville_VPAA", nom="Rivière courbe et ville", n=1, rivieres=[RV_O_S], villes=[("cap_s", 0)],
+         zones=[V([0, 1, 2]), A([10, 7]), P([8, 9]), P([3, 4, 5, 6, 11], [0])]),
+    dict(id="riviere-abbaye_PPAA", nom="Rivière courbe et abbaye", n=1, rivieres=[RV_O_S], abbaye=True, abbaye_pos=(53, 9, .75),
+         zones=[dict(type="abbaye", segments=[]), A([10, 7]), P([8, 9]), P([11, 0, 1, 2, 3, 4, 5, 6])]),
+    dict(id="riviere-courbe-route_RRAA", nom="Rivière courbe et route courbe", n=1, rivieres=[RV_O_S],
+         routes=["M100 -15V10C100 50 150 100 190 100H215"],
+         zones=[A([10, 7]), R([1, 4]), P([2, 3]), P([8, 9]), P([11, 0, 5, 6])]),
+    dict(id="riviere-2-villes_AVAV", nom="Rivière entre deux villes", n=1, rivieres=[RV_DROIT], villes=[("cap_r", 1), ("cap_r", 3)],
+         zones=[A([1, 7]), V([3, 4, 5]), V([9, 10, 11]), P([2, 6], [0]), P([8, 0], [1])]),
+]
+
 def edges_of(code):
     return list(code.split("_")[-1])
 
@@ -321,10 +391,18 @@ def draw(t):
         cx, cy, dirs = vil
         routes += [TO_CENTER[d](cx, cy) for d in dirs]
     road_pts = [p for d in routes for p in path_points(d)]
+    rivers = list(t.get("rivieres", []))
+    river_pts = [p for d in rivers for p in path_points(d)]
+    waters = list(t.get("eaux", []))
+    ab = t.get("abbaye_pos", (0, 0, 1))
     def near_road(x, y, r):
         if dist_min((x, y), road_pts) < r + 13: return True
+        if dist_min((x, y), river_pts) < r + 22: return True
+        if any(((x - cx) ** 2 / (rx + r + 8) ** 2 + (y - cy) ** 2 / (ry + r + 8) ** 2) < 1 for cx, cy, rx, ry in waters): return True
         if vil and ((x - vil[0]) ** 2 / 44 ** 2 + (y - vil[1]) ** 2 / 34 ** 2) < 1: return True
-        if t.get("abbaye") and ((x - 100) ** 2 / 66 ** 2 + (y - 92) ** 2 / 56 ** 2) < 1: return True
+        if t.get("abbaye"):
+            ax, ay = 100 * ab[2] + ab[0], 92 * ab[2] + ab[1]
+            if ((x - ax) ** 2 / (66 * ab[2]) ** 2 + (y - ay) ** 2 / (56 * ab[2]) ** 2) < 1: return True
         return False
     wall_pts = [p for poly, walls in cities for w in walls for p in sample(w, 40)]
     def free(x, y, r):
@@ -354,8 +432,16 @@ def draw(t):
             col = rng.choice([C["fl1"], C["fl2"], C["fl1"], C["fl3"]])
             deco += f'<g fill="{col}"><circle cx="{x:.0f}" cy="{y:.0f}" r="2.2"/><circle cx="{x+5:.0f}" cy="{y+4:.0f}" r="2.2"/></g>'
     b += f'<path d="{tufts}" stroke="{C["touffe"]}" stroke-width="2" stroke-linecap="round" fill="none"/>' + deco
+    for d in rivers:
+        b += river_svg(d)
+    for cx, cy, rx, ry in waters:
+        b += water_body(cx, cy, rx, ry)
+    for x, y in t.get("roseaux", []):
+        b += reeds(x, y)
     for d in routes:
         b += road_svg(d)
+    if t.get("pont"):
+        b += bridge()
     # villes
     defs = ""
     for i, (poly, walls) in enumerate(cities):
@@ -379,7 +465,7 @@ def draw(t):
     if t.get("place"):
         b += tower(100, 100)
     if t.get("abbaye"):
-        b += abbey()
+        b += f'<g transform="translate({ab[0]} {ab[1]}) scale({ab[2]})">{abbey()}</g>' if t.get("abbaye_pos") else abbey()
     if t.get("blason"):
         poly = cities[0][0]
         for sx, sy in ((12, 10), (162, 10), (12, 84), (162, 84), (87, 84)):
@@ -393,33 +479,42 @@ def draw(t):
             f'<!-- {t["nom"]}. Aigues-Mortes, style « Pierre et pré », voir DESIGN.md. -->\n'
             f'<defs>{defs}</defs>\n{b}\n</svg>\n')
 
-def main(out):
+SETS = {
+    "base": (TILES, "Tuiles du jeu de base"),
+    "riviere": (RIVIERE, "Extension : la rivière"),
+}
+
+def main(name, out):
+    tiles, titre = SETS[name]
     os.makedirs(out, exist_ok=True)
     manifest = []
-    for t in TILES:
+    for t in tiles:
         open(f"{out}/{t['id']}.svg", "w").write(draw(t))
         manifest.append(dict(id=t["id"], nom=t["nom"], fichier=f"{t['id']}.svg", exemplaires=t["n"],
                              bords=dict(zip("NESO", edges_of(t["id"]))), blason=bool(t.get("blason")), **({"tuile_de_depart": "1 des exemplaires est la tuile de départ (verso foncé)"} if t.get("depart") else {}),
                              zones=t["zones"]))
     data = dict(
-        description="Types de tuiles d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+        description=f"{titre} d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
         segments="12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). "
-                 "Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans.",
-        total_exemplaires=sum(t["n"] for t in TILES),
+                 "Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. "
+                 "Bords : V ville, R route, P pré, A eau.",
+        total_exemplaires=sum(t["n"] for t in tiles),
         tuiles=manifest,
     )
     json.dump(data, open(f"{out}/tuiles.json", "w"), ensure_ascii=False, indent=2)
     cards = "".join(
         f'<figure><img src="{t["id"]}.svg" alt="{t["nom"]}"><figcaption><b>×{t["n"]}</b> {t["nom"]}<code>{t["id"]}</code></figcaption></figure>'
-        for t in TILES)
+        for t in tiles)
     open(f"{out}/apercu.html", "w").write(
-        '<!doctype html><meta charset="utf-8"><title>Tuiles Aigues-Mortes</title>'
+        f'<!doctype html><meta charset="utf-8"><title>{titre}, Aigues-Mortes</title>'
         '<style>body{margin:0;padding:24px;background:#eceee7;color:#1f2a22;font-family:Georgia,serif}'
         '.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:20px}'
         'figure{margin:0}img{width:100%;display:block;border-radius:4px}figcaption{font-size:14px;margin-top:6px}'
         'code{display:block;font-size:11px;color:#586459;word-break:break-all}</style>'
-        f'<h1>Tuiles du jeu de base ({sum(t["n"] for t in TILES)} exemplaires, {len(TILES)} types)</h1><div class="g">{cards}</div>')
-    print(f"{len(TILES)} types, {data['total_exemplaires']} exemplaires")
+        f'<h1>{titre} ({sum(t["n"] for t in tiles)} exemplaires, {len(tiles)} types)</h1><div class="g">{cards}</div>')
+    print(f"{name} : {len(tiles)} types, {data['total_exemplaires']} exemplaires")
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "design/tiles/base")
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name in SETS:
+        main(name, os.path.join(here, name))

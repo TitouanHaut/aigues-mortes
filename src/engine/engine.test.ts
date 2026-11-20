@@ -10,6 +10,7 @@ import {
   legalMeeples,
   legalPlacements,
   posKey,
+  riverDeck,
 } from "./index";
 
 // Index des zones utiles (voir design/tiles/base/tuiles.json)
@@ -24,9 +25,10 @@ const pass: Action = { type: "pass" };
 const play = (s: GameState, ...actions: Action[]) => actions.reduce(apply, s);
 
 describe("tuiles", () => {
-  it("72 tuiles et 24 types", () => {
+  it("72 tuiles et 24 types dans le jeu de base, 12 tuiles et 10 types dans la rivière", () => {
     expect(fullDeck()).toHaveLength(72);
-    expect(TILE_TYPES.size).toBe(24);
+    expect(riverDeck()).toHaveLength(12);
+    expect(TILE_TYPES.size).toBe(24 + 10);
   });
 
   it("chaque segment de bord appartient à exactement une zone", () => {

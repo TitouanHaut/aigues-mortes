@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AI_LABEL } from "../ai";
 import { askAi } from "../ai/client";
-import { type Action, type GameState, type ScoreEvent, apply, canPlace, ranking } from "../engine";
+import { type Action, type GameState, type ScoreEvent, apply, canPlace, isRiverTile, ranking } from "../engine";
 import { Board, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { Crenels } from "./Crenels";
@@ -231,7 +231,9 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
                   <p className="hint">
                     {pending
                       ? "Tournez la tuile si besoin, puis validez."
-                      : "Choisissez une case en pointillés."}
+                      : isRiverTile(state.tile)
+                        ? "Prolongez la rivière. Elle ne tourne jamais deux fois de suite du même côté."
+                        : "Choisissez une case en pointillés."}
                   </p>
                 </div>
                 <div className="actions">
@@ -341,7 +343,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
 
 function legalRots(state: GameState, x: number, y: number): number[] {
   const tile = state.tile;
-  return tile ? [0, 1, 2, 3].filter((rot) => canPlace(state.board, tile, { x, y, rot })) : [];
+  return tile ? [0, 1, 2, 3].filter((rot) => canPlace(state.board, tile, { x, y, rot }, state.riverTurn)) : [];
 }
 
 interface EndProps {

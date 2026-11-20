@@ -21,6 +21,8 @@ export function expectedValue(state: GameState, root: string, f: Feature): numbe
   const left = state.deck.length;
   const supply = clamp01(left / 20);
   switch (f.type) {
+    case "riviere":
+      return 0;
     case "route": {
       // Une route ouverte peut encore s'allonger un peu.
       const growth = f.open > 0 ? 0.4 * f.open * supply : 0;

@@ -383,3 +383,8 @@ tr.first td.rank { color: var(--meadow); }
 .dialog.end th:nth-child(2), .dialog.end td:nth-child(2) { text-align: left; }
 td.rank sup { font: 700 .6em var(--body); margin-left: 1px; }
 .meeple-icon { stroke: var(--meeple-outline, transparent); stroke-width: 5; paint-order: stroke; }
+.extension { display: flex; align-items: center; gap: 12px; cursor: pointer; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+.extension:hover { background: var(--meadow-soft); }
+.extension input { width: 18px; height: 18px; accent-color: var(--meadow); flex: none; margin: 0; }
+.extension img { border-radius: 4px; flex: none; }
+.extension > span { display: grid; gap: 2px; line-height: 1.35; }

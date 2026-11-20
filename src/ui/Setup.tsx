@@ -1,6 +1,8 @@
 /** Écran de nouvelle partie : nombre de joueurs, puis pour chacun son nom et qui le joue (humain ou IA). */
 import { useState } from "react";
 import { AI_LABEL } from "../ai";
+import type { Extension } from "../engine";
+import { tileUrl } from "./tileArt";
 import { MeepleIcon } from "./Meeple";
 import { Crenels } from "./Crenels";
 import { PLAYER_COLOR_NAMES, colorHex } from "./players";
@@ -20,7 +22,7 @@ interface Row {
 }
 
 interface Props {
-  onStart: (names: string[], seats: Seat[], colors: number[]) => void;
+  onStart: (names: string[], seats: Seat[], colors: number[], extensions: Extension[]) => void;
   onBack: () => void;
 }
 
@@ -33,6 +35,7 @@ export function Setup({ onStart, onBack }: Props) {
     }),
   );
   const shown = rows.slice(0, count);
+  const [river, setRiver] = useState(false);
 
   const update = (i: number, change: Partial<Row>) =>
     setRows(rows.map((r, j) => {
@@ -68,7 +71,7 @@ export function Setup({ onStart, onBack }: Props) {
 
   const start = (e: React.FormEvent) => {
     e.preventDefault();
-    onStart(shown.map((r, i) => r.name.trim() || defaultName(r.seat, i)), shown.map((r) => r.seat), shown.map((r) => r.color));
+    onStart(shown.map((r, i) => r.name.trim() || defaultName(r.seat, i)), shown.map((r) => r.seat), shown.map((r) => r.color), river ? ["riviere"] : []);
   };
 
   return (
@@ -120,6 +123,18 @@ export function Setup({ onStart, onBack }: Props) {
         </fieldset>
 
         <p className="hint small">Cliquez sur un pion pour changer sa couleur.</p>
+
+        <fieldset>
+          <legend>Extensions</legend>
+          <label className="extension">
+            <input type="checkbox" checked={river} onChange={(e) => setRiver(e.target.checked)} />
+            <img src={tileUrl("riviere-courbe_PPAA")} alt="" width={44} height={44} />
+            <span>
+              <strong>La rivière</strong>
+              <span className="muted small">La partie commence par 12 tuiles de rivière, de la source au lac, posées à la suite.</span>
+            </span>
+          </label>
+        </fieldset>
 
         <div className="setup-actions">
           <button type="button" onClick={onBack}>Retour</button>

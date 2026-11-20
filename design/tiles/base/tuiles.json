@@ -1,6 +1,6 @@
 {
-  "description": "Types de tuiles d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
-  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans.",
+  "description": "Tuiles du jeu de base d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
   "total_exemplaires": 72,
   "tuiles": [
     {

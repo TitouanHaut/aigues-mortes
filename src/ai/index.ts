@@ -11,7 +11,7 @@ import {
   createRng,
   legalMeeples,
   legalPlacements,
-  shuffle,
+  reshuffleDeck,
 } from "../engine";
 import { evaluate } from "./evaluate";
 
@@ -47,7 +47,7 @@ export function chooseTurn(state: GameState, level: AiLevel, opts: ThinkOptions 
 
 /** État où la pioche est remélangée et l'historique vidé : ce que l'IA a le droit de savoir. */
 export function determinize(state: GameState, rng: () => number): GameState {
-  return { ...cloneState({ ...state, log: [] }), deck: shuffle(state.deck, Math.floor(rng() * 2 ** 31)) };
+  return { ...cloneState({ ...state, log: [] }), deck: reshuffleDeck(state.deck, Math.floor(rng() * 2 ** 31)) };
 }
 
 // ---------- facile ----------

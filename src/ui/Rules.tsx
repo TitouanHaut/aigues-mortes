@@ -50,6 +50,16 @@ export function Rules({ onClose }: { onClose: () => void }) {
         </section>
 
         <section>
+          <h3>Extension : la rivière</h3>
+          <p>
+            La partie commence par la source au lieu de la tuile de départ. On pose d'abord les tuiles
+            de rivière, chacune dans le prolongement de la précédente, jusqu'au lac ; la rivière ne tourne
+            jamais deux fois de suite du même côté. On peut y placer des pions comme d'habitude, sauf sur
+            l'eau, qui ne rapporte rien et sépare les prés.
+          </p>
+        </section>
+
+        <section>
           <h3>Fin de partie</h3>
           <p>Quand la pioche est vide, les zones inachevées et les prés sont comptés. Le plus haut score l'emporte.</p>
         </section>

@@ -32,7 +32,10 @@ const avg = (pts: Point[]): Point => [
 const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** Corrections manuelles : `id de tuile` → { index de zone: point }. */
-const OVERRIDES: Record<string, Record<number, Point>> = {};
+const OVERRIDES: Record<string, Record<number, Point>> = {
+  // L'abbaye est décalée vers le haut à droite pour laisser passer la rivière.
+  "riviere-abbaye_PPAA": { 0: [65, 38] },
+};
 
 const FIELDS = fieldData as unknown as Record<string, Record<string, [number, number]>>;
 
@@ -44,7 +47,7 @@ export function nonFieldAnchors(t: TileType): Point[] {
 function computeAnchors(t: TileType): Point[] {
   const out: Point[] = t.zones.map((z) => {
     if (z.type === "abbaye") return [50, 50];
-    if (z.type === "route") {
+    if (z.type === "route" || z.type === "riviere") {
       const exits = z.segments.filter((s) => s % 3 === 1);
       if (exits.length === 2) {
         const [a, b] = exits as [number, number];

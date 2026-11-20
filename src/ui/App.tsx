@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Extension } from "../engine";
 import { AnchorsDebug } from "./AnchorsDebug";
 import { Game } from "./Game";
 import { Home } from "./Home";
@@ -17,8 +18,8 @@ function Main() {
   const [saved, setSaved] = useState<SavedGame | null>(() => loadGame());
   const [screen, setScreen] = useState<Screen>("home");
 
-  const start = (names: string[], seats: Seat[], colors: number[] | undefined) => {
-    const g: SavedGame = { version: 1, names, seats, colors, seed: newSeed(), actions: [] };
+  const start = (names: string[], seats: Seat[], colors: number[] | undefined, extensions: Extension[] | undefined) => {
+    const g: SavedGame = { version: 1, names, seats, colors, extensions, seed: newSeed(), actions: [] };
     storeGame(g);
     setSaved(g);
     setScreen("game");
@@ -32,7 +33,7 @@ function Main() {
         saved={saved}
         // La partie est enregistrée à chaque coup : on la retrouve dans l'accueil.
         onHome={() => { setSaved(loadGame()); setScreen("home"); }}
-        onReplay={() => start(saved.names, saved.seats ?? saved.names.map(() => "human"), saved.colors)}
+        onReplay={() => start(saved.names, saved.seats ?? saved.names.map(() => "human"), saved.colors, saved.extensions)}
         onNew={() => setScreen("setup")}
       />
     );

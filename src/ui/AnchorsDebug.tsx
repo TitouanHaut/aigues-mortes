@@ -6,7 +6,7 @@ import { type FieldAnchors, computeFieldAnchors } from "./computeFieldAnchors";
 import { MeepleMark } from "./Meeple";
 import { tileUrl } from "./tileArt";
 
-const COLORS = { route: "#c4302b", ville: "#2f5fb8", pre: "#e8c22e", abbaye: "#c77fc4" } as const;
+const COLORS = { route: "#c4302b", ville: "#2f5fb8", pre: "#e8c22e", abbaye: "#c77fc4", riviere: "#3f8fd0" } as const;
 
 export function AnchorsDebug() {
   const [fresh, setFresh] = useState<FieldAnchors | null>(null);

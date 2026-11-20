@@ -7,9 +7,13 @@
  *   S : 6 droite, 7 centre, 8 gauche      O : 9 bas, 10 centre, 11 haut
  */
 import data from "../../design/tiles/base/tuiles.json";
+import riverData from "../../design/tiles/riviere/tuiles.json";
 
-export type ZoneType = "ville" | "route" | "pre" | "abbaye";
-export type EdgeKind = "V" | "R" | "P";
+export type ZoneType = "ville" | "route" | "pre" | "abbaye" | "riviere";
+/** Zones qui rapportent des points (la rivière n'en rapporte pas). */
+export type ScoreKind = Exclude<ZoneType, "riviere">;
+/** Nature d'un segment de bord : ville, route, pré, eau. */
+export type EdgeKind = "V" | "R" | "P" | "A";
 
 export interface Zone {
   type: ZoneType;
@@ -32,6 +36,12 @@ export interface TileType {
 
 export const START_TILE_ID = "ville-route-droite_VRPR";
 
+/** Extension « la rivière » : la source remplace la tuile de départ, le lac termine la rivière. */
+export const RIVER_START_ID = "riviere-source_PPAP";
+export const RIVER_END_ID = "riviere-lac_APPP";
+
+export type Extension = "riviere";
+
 interface RawTile {
   id: string;
   nom: string;
@@ -41,7 +51,7 @@ interface RawTile {
 }
 
 export const TILE_TYPES: ReadonlyMap<string, TileType> = new Map(
-  (data.tuiles as RawTile[]).map((t) => {
+  [...(data.tuiles as RawTile[]), ...(riverData.tuiles as RawTile[])].map((t) => {
     const cityZoneIndex = t.zones.flatMap((z, i) => (z.type === "ville" ? [i] : []));
     return [t.id, { id: t.id, nom: t.nom, exemplaires: t.exemplaires, blason: t.blason, zones: t.zones, cityZoneIndex }];
   }),
@@ -73,7 +83,7 @@ export const SIDE_OFFSET: ReadonlyArray<readonly [number, number]> = [
   [-1, 0],
 ];
 
-const KIND: Record<Exclude<ZoneType, "abbaye">, EdgeKind> = { ville: "V", route: "R", pre: "P" };
+const KIND: Record<Exclude<ZoneType, "abbaye">, EdgeKind> = { ville: "V", route: "R", pre: "P", riviere: "A" };
 
 /** Nature de chacun des 12 segments d'une tuile posée avec une rotation donnée. */
 const kindsCache = new Map<string, EdgeKind[]>();
@@ -91,7 +101,20 @@ export function edgeKinds(type: TileType, rot: number): readonly EdgeKind[] {
   return kinds;
 }
 
-/** Pioche complète : chaque type répété selon son nombre d'exemplaires. */
+const BASE_IDS = new Set((data.tuiles as RawTile[]).map((t) => t.id));
+const RIVER_IDS = new Set((riverData.tuiles as RawTile[]).map((t) => t.id));
+
+const copies = (ids: Set<string>) =>
+  [...TILE_TYPES.values()].filter((t) => ids.has(t.id)).flatMap((t) => new Array<string>(t.exemplaires).fill(t.id));
+
+/** Pioche complète du jeu de base : chaque type répété selon son nombre d'exemplaires. */
 export function fullDeck(): string[] {
-  return [...TILE_TYPES.values()].flatMap((t) => new Array<string>(t.exemplaires).fill(t.id));
+  return copies(BASE_IDS);
 }
+
+/** Les tuiles de l'extension rivière (source et lac compris). */
+export function riverDeck(): string[] {
+  return copies(RIVER_IDS);
+}
+
+export const isRiverTile = (id: string): boolean => RIVER_IDS.has(id);

@@ -2,14 +2,12 @@
  * Déroulement d'une partie. Le moteur est pur : `apply(état, action)` renvoie
  * un nouvel état sans modifier l'ancien. Même graine + mêmes actions = même partie.
  */
-import { type Board, type PlacedTile, type Placement, canPlace, hasPlacement, legalPlacementsFor, posKey, surroundingCount } from "./board";
+import { type Board, type PlacedTile, type Placement, canPlace, hasPlacement, legalPlacementsFor, posKey, riverTurnOf, surroundingCount } from "./board";
 import { type Feature, type FeatureMeeple, type Features, addMeeple, addTile, featureOf, find, majority, nodeKey } from "./features";
 import { shuffle } from "./rng";
-import { START_TILE_ID, fullDeck, tileType, type ZoneType } from "./tiles";
+import { type Extension, RIVER_END_ID, RIVER_START_ID, START_TILE_ID, type ScoreKind, type ZoneType, fullDeck, isRiverTile, riverDeck, tileType } from "./tiles";
 
 export const MEEPLES_PER_PLAYER = 7;
-
-export type ScoreKind = ZoneType;
 
 export interface Player {
   name: string;
@@ -49,6 +47,8 @@ export interface GameState {
   lastPlaced: string | null;
   /** Tuiles impossibles à poser, retirées du jeu. */
   discarded: string[];
+  /** Dernier virage de la rivière (1 droite, 3 gauche, 0 aucun) : elle ne tourne pas deux fois du même côté. */
+  riverTurn: number;
   log: ScoreEvent[];
 }
 
@@ -62,12 +62,13 @@ export interface NewGameOptions {
   seed: number;
   /** Ordre imposé de la pioche (tests). Par défaut, pioche complète mélangée sans la tuile de départ. */
   deck?: string[];
+  extensions?: Extension[];
 }
 
-export function createGame({ players, seed, deck }: NewGameOptions): GameState {
+export function createGame({ players, seed, deck, extensions = [] }: NewGameOptions): GameState {
   if (players.length < 2 || players.length > 6) throw new Error("Il faut entre 2 et 6 joueurs.");
-  const pool = fullDeck();
-  pool.splice(pool.indexOf(START_TILE_ID), 1);
+  const river = extensions.includes("riviere");
+  const startId = river ? RIVER_START_ID : START_TILE_ID;
   const state: GameState = {
     seed,
     turn: 1,
@@ -81,23 +82,49 @@ export function createGame({ players, seed, deck }: NewGameOptions): GameState {
     phase: "tile",
     board: {},
     features: { parent: {}, data: {} },
-    deck: deck ? [...deck] : shuffle(pool, seed),
+    deck: deck ? [...deck] : river ? riverGameDeck(seed) : baseDeckWithoutStart(seed),
     tile: null,
     lastPlaced: null,
     discarded: [],
+    riverTurn: 0,
     log: [],
   };
-  const start = { typeId: START_TILE_ID, rot: 0, x: 0, y: 0 };
+  const start = { typeId: startId, rot: 0, x: 0, y: 0 };
   state.board[posKey(0, 0)] = start;
   addTile(state.features, state.board, start);
   drawTile(state);
   return state;
 }
 
+function baseDeckWithoutStart(seed: number): string[] {
+  const pool = fullDeck();
+  pool.splice(pool.indexOf(START_TILE_ID), 1);
+  return shuffle(pool, seed);
+}
+
+/** Rivière : ses tuiles mélangées, le lac en dernier, puis tout le jeu de base (tuile de départ comprise). */
+function riverGameDeck(seed: number): string[] {
+  const middle = riverDeck().filter((id) => id !== RIVER_START_ID && id !== RIVER_END_ID);
+  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(fullDeck(), seed + 1)];
+}
+
+/**
+ * Remélange une pioche en gardant ce que tout le monde sait de son ordre :
+ * les tuiles de rivière d'abord, le lac à la fin de la rivière, puis les autres.
+ * Sert à l'IA, qui connaît le contenu de la pioche mais pas son ordre.
+ */
+export function reshuffleDeck(deck: readonly string[], seed: number): string[] {
+  let n = 0;
+  while (n < deck.length && isRiverTile(deck[n] as string)) n++;
+  const river = deck.slice(0, n);
+  const lake = river.at(-1) === RIVER_END_ID ? [river.pop() as string] : [];
+  return [...shuffle(river, seed), ...lake, ...shuffle(deck.slice(n), seed + 1)];
+}
+
 // ---------- requêtes ----------
 
 export function legalPlacements(state: GameState): Placement[] {
-  return state.phase === "tile" && state.tile ? legalPlacementsFor(state.board, state.tile) : [];
+  return state.phase === "tile" && state.tile ? legalPlacementsFor(state.board, state.tile, state.riverTurn) : [];
 }
 
 /** Zones de la dernière tuile posée où le joueur courant peut poser un pion. */
@@ -111,8 +138,8 @@ function meepleZones(state: GameState): number[] {
   if ((state.players[state.current] as Player).meeples === 0) return [];
   const tile = state.board[state.lastPlaced];
   if (!tile) return [];
-  return tileType(tile.typeId).zones.flatMap((_, i) =>
-    featureOf(state.features, nodeKey(tile.x, tile.y, i)).meeples.length === 0 ? [i] : [],
+  return tileType(tile.typeId).zones.flatMap((z, i) =>
+    z.type !== "riviere" && featureOf(state.features, nodeKey(tile.x, tile.y, i)).meeples.length === 0 ? [i] : [],
   );
 }
 
@@ -210,7 +237,9 @@ export function applyInPlace(state: GameState, action: Action): GameState {
     case "place": {
       if (state.phase !== "tile" || !state.tile) throw new Error("Ce n'est pas le moment de poser une tuile.");
       const p = { x: action.x, y: action.y, rot: ((action.rot % 4) + 4) % 4 };
-      if (!canPlace(state.board, state.tile, p)) throw new Error("Placement invalide.");
+      if (!canPlace(state.board, state.tile, p, state.riverTurn)) throw new Error("Placement invalide.");
+      const turn = riverTurnOf(state.board, state.tile, p);
+      if (turn) state.riverTurn = turn;
       const placed = { typeId: state.tile, ...p };
       state.board[posKey(p.x, p.y)] = placed;
       addTile(state.features, state.board, placed);
@@ -243,6 +272,8 @@ export function applyInPlace(state: GameState, action: Action): GameState {
 /** Points d'une zone, complète (pendant la partie) ou non (évaluation finale). */
 function pointsOf(state: GameState, f: Feature, root: string, complete: boolean): number {
   switch (f.type) {
+    case "riviere":
+      return 0;
     case "route":
       return f.tiles.length;
     case "ville":
@@ -271,9 +302,9 @@ function score(state: GameState, root: string, final: boolean): void {
     for (const p of winners) {
       const pl = state.players[p] as Player;
       pl.score += points;
-      pl.breakdown[f.type] += points;
+      pl.breakdown[f.type as ScoreKind] += points;
     }
-    state.log.push({ turn: state.turn, players: winners, points, kind: f.type, final, tiles: [...f.tiles] });
+    state.log.push({ turn: state.turn, players: winners, points, kind: f.type as ScoreKind, final, tiles: [...f.tiles] });
   }
   // Les pions reviennent dans la réserve.
   for (const m of f.meeples) {
@@ -329,7 +360,7 @@ function endTurn(state: GameState): void {
 function drawTile(state: GameState): void {
   while (state.deck.length) {
     const next = state.deck.shift() as string;
-    if (hasPlacement(state.board, next)) {
+    if (hasPlacement(state.board, next, state.riverTurn)) {
       state.tile = next;
       state.phase = "tile";
       return;

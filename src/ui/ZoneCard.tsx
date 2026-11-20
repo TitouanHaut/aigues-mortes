@@ -1,4 +1,5 @@
 /** Bulle d'information sur une zone : ce que vaut le pion posé (ou à poser). */
+import type { ScoreKind } from "../engine";
 import { type FeatureInfo, type GameState } from "../engine";
 import { MeepleIcon } from "./Meeple";
 import { ROLE_LABEL, playerColor } from "./players";
@@ -8,6 +9,8 @@ const pts = (n: number) => plural(n, "point");
 
 function describe(info: FeatureInfo): string {
   switch (info.type) {
+    case "riviere":
+      return "Rivière.";
     case "route":
       return `Route de ${plural(info.tiles.length, "tuile")}${info.complete ? ", fermée" : ", pas encore fermée"}.`;
     case "ville":
@@ -29,6 +32,8 @@ function describe(info: FeatureInfo): string {
 
 function value(info: FeatureInfo): string {
   switch (info.type) {
+    case "riviere":
+      return "Ne rapporte pas de points.";
     case "route":
       return `Vaut ${pts(info.finalPoints)}, une fois fermée ou en fin de partie.`;
     case "ville":
@@ -61,7 +66,7 @@ export function ZoneCard({ state, info, player, preview, left, top }: Props) {
     <div className="zone-card" style={{ left, top }} role="tooltip">
       <div className="zone-card-head">
         <MeepleIcon color={playerColor(player)} size={18} lying={info.type === "pre"} />
-        <strong>{preview ? `Poser un ${ROLE_LABEL[info.type].toLowerCase()}` : `${ROLE_LABEL[info.type]} de ${name(player)}`}</strong>
+        <strong>{preview ? `Poser un ${ROLE_LABEL[info.type as ScoreKind].toLowerCase()}` : `${ROLE_LABEL[info.type as ScoreKind]} de ${name(player)}`}</strong>
       </div>
       <p>{describe(info)}</p>
       <p className="zone-card-value">{value(info)}</p>

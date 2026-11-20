@@ -1,0 +1,500 @@
+{
+  "description": "Extension : la rivière d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
+  "total_exemplaires": 12,
+  "tuiles": [
+    {
+      "id": "riviere-source_PPAP",
+      "nom": "Source de la rivière (tuile de départ)",
+      "fichier": "riviere-source_PPAP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "A",
+        "O": "P"
+      },
+      "blason": false,
+      "tuile_de_depart": "1 des exemplaires est la tuile de départ (verso foncé)",
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-lac_APPP",
+      "nom": "Lac (fin de la rivière)",
+      "fichier": "riviere-lac_APPP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "A",
+        "E": "P",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            1
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-droite_APAP",
+      "nom": "Rivière droite",
+      "fichier": "riviere-droite_APAP.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "A",
+        "E": "P",
+        "S": "A",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-courbe_PPAA",
+      "nom": "Rivière courbe",
+      "fichier": "riviere-courbe_PPAA.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "A",
+        "O": "A"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-pont_ARAR",
+      "nom": "Rivière et route sur un pont",
+      "fichier": "riviere-pont_ARAR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "A",
+        "E": "R",
+        "S": "A",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-ville_AVAP",
+      "nom": "Rivière et ville sur une rive",
+      "fichier": "riviere-ville_AVAP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "A",
+        "E": "V",
+        "S": "A",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-courbe-ville_VPAA",
+      "nom": "Rivière courbe et ville",
+      "fichier": "riviere-courbe-ville_VPAA.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "A",
+        "O": "A"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "riviere",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "riviere-abbaye_PPAA",
+      "nom": "Rivière courbe et abbaye",
+      "fichier": "riviere-abbaye_PPAA.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "A",
+        "O": "A"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "abbaye",
+          "segments": []
+        },
+        {
+          "type": "riviere",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-courbe-route_RRAA",
+      "nom": "Rivière courbe et route courbe",
+      "fichier": "riviere-courbe-route_RRAA.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "R",
+        "S": "A",
+        "O": "A"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            1,
+            4
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            5,
+            6
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-2-villes_AVAV",
+      "nom": "Rivière entre deux villes",
+      "fichier": "riviere-2-villes_AVAV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "A",
+        "E": "V",
+        "S": "A",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            0
+          ],
+          "villes": [
+            1
+          ]
+        }
+      ]
+    }
+  ]
+}
