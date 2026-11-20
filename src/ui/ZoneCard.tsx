@@ -1,0 +1,78 @@
+/** Bulle d'information sur une zone : ce que vaut le pion posé (ou à poser). */
+import { type FeatureInfo, type GameState } from "../engine";
+import { MeepleIcon } from "./Meeple";
+import { ROLE_LABEL, playerColor } from "./players";
+
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n > 1 ? many : word}`;
+const pts = (n: number) => plural(n, "point");
+
+function describe(info: FeatureInfo): string {
+  switch (info.type) {
+    case "route":
+      return `Route de ${plural(info.tiles.length, "tuile")}${info.complete ? ", fermée" : ", pas encore fermée"}.`;
+    case "ville":
+      return `Ville de ${plural(info.tiles.length, "tuile")}${info.shields ? ` et ${plural(info.shields, "blason")}` : ""}${
+        info.complete ? ", fermée" : ", pas encore fermée"}.`;
+    case "abbaye":
+      return `Abbaye entourée de ${info.around} tuile${info.around > 1 ? "s" : ""} sur 8.`;
+    case "pre":
+      return info.citiesTouched === 0
+        ? "Pré qui ne touche aucune ville."
+        : `Pré qui touche ${plural(info.citiesTouched, "ville")}${
+            info.citiesDone === 0
+              ? info.citiesTouched > 1 ? ", aucune n'est terminée" : ", pas encore terminée"
+              : info.citiesDone === info.citiesTouched
+                ? info.citiesTouched > 1 ? ", toutes terminées" : ", terminée"
+                : `, dont ${info.citiesDone} terminée${info.citiesDone > 1 ? "s" : ""}`}.`;
+  }
+}
+
+function value(info: FeatureInfo): string {
+  switch (info.type) {
+    case "route":
+      return `Vaut ${pts(info.finalPoints)}, une fois fermée ou en fin de partie.`;
+    case "ville":
+      return `Fermée : ${pts(info.completePoints)}. Si elle reste ouverte : ${pts(info.finalPoints)} en fin de partie.`;
+    case "abbaye":
+      return `Entourée : 9 points. Sinon ${pts(info.finalPoints)} en fin de partie.`;
+    case "pre":
+      return `Compte seulement en fin de partie : 3 points par ville terminée, soit ${pts(info.finalPoints)} pour l'instant.`;
+  }
+}
+
+interface Props {
+  state: GameState;
+  info: FeatureInfo;
+  /** Joueur du pion survolé, ou joueur qui s'apprête à poser. */
+  player: number;
+  /** Vrai si le pion n'est pas encore posé (choix de la zone). */
+  preview: boolean;
+  left: number;
+  top: number;
+}
+
+export function ZoneCard({ state, info, player, preview, left, top }: Props) {
+  const name = (p: number) => state.players[p]?.name ?? "?";
+  const counts = new Map<number, number>();
+  for (const m of info.meeples) counts.set(m.player, (counts.get(m.player) ?? 0) + 1);
+  const contested = counts.size > 1;
+
+  return (
+    <div className="zone-card" style={{ left, top }} role="tooltip">
+      <div className="zone-card-head">
+        <MeepleIcon color={playerColor(player)} size={18} lying={info.type === "pre"} />
+        <strong>{preview ? `Poser un ${ROLE_LABEL[info.type].toLowerCase()}` : `${ROLE_LABEL[info.type]} de ${name(player)}`}</strong>
+      </div>
+      <p>{describe(info)}</p>
+      <p className="zone-card-value">{value(info)}</p>
+      {contested && (
+        <p className="zone-card-meeples">
+          {[...counts].map(([p, n]) => `${name(p)} ${n}`).join(", ")} :{" "}
+          {info.leaders.length > 1
+            ? `égalité, ${info.leaders.map(name).join(" et ")} marquent tous les points.`
+            : `seul ${name(info.leaders[0]!)} marque.`}
+        </p>
+      )}
+    </div>
+  );
+}

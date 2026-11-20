@@ -1,0 +1,281 @@
+/**
+ * Plateau SVG : tuiles posées, cases jouables, tuile en cours de pose, pions.
+ * Une tuile mesure 100 unités. Glisser pour se déplacer, molette pour zoomer.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { type GameState, featureInfo, legalMeeples, legalPlacements, posKey, tileType } from "../engine";
+import { zoneAnchor } from "./anchors";
+import { MeepleMark } from "./Meeple";
+import { playerColor } from "./players";
+import { tileUrl } from "./tileArt";
+import { ZoneCard } from "./ZoneCard";
+
+export interface Pending {
+  x: number;
+  y: number;
+  rot: number;
+}
+
+export interface Popup {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+}
+
+interface Props {
+  state: GameState;
+  /** Rotation choisie pour la tuile en main. */
+  rot: number;
+  pending: Pending | null;
+  popups: Popup[];
+  onCell: (x: number, y: number, rots: number[]) => void;
+  onRotate: () => void;
+  onConfirm: () => void;
+  onMeeple: (zone: number) => void;
+  onPass: () => void;
+}
+
+const T = 100;
+
+function TileImage({ typeId, rot, x, y, opacity }: { typeId: string; rot: number; x: number; y: number; opacity?: number }) {
+  return (
+    <g transform={`translate(${x * T} ${y * T}) rotate(${rot * 90} ${T / 2} ${T / 2})`} opacity={opacity}>
+      <image href={tileUrl(typeId)} width={T} height={T} />
+    </g>
+  );
+}
+
+/** Bouton rond posé sur le plateau. */
+function BoardButton({ x, y, label, title, primary, onClick }: {
+  x: number; y: number; label: string; title: string; primary?: boolean; onClick: () => void;
+}) {
+  return (
+    <g
+      className={`board-btn${primary ? " primary" : ""}`}
+      transform={`translate(${x} ${y})`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); onClick(); }}
+      role="button"
+      aria-label={title}
+    >
+      <title>{title}</title>
+      <circle r={11} />
+      <text y={4.5} textAnchor="middle">{label}</text>
+    </g>
+  );
+}
+
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass }: Props) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 800, h: 600 });
+  const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
+  const [hover, setHover] = useState<string | null>(null);
+  const [hoverZone, setHoverZone] = useState<number | null>(null);
+  /** Pion posé survolé : tuile "x,y". */
+  const [hoverMeeple, setHoverMeeple] = useState<string | null>(null);
+  const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
+  const centered = useRef(false);
+
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => {
+      if (!e) return;
+      const { width: w, height: h } = e.contentRect;
+      setSize({ w, h });
+      if (!centered.current && w > 0) {
+        centered.current = true;
+        setView((v) => ({ ...v, tx: w / 2 - (T / 2) * v.s, ty: h / 2 - (T / 2) * v.s }));
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Zoom à la molette, centré sur le pointeur (écouteur non passif pour bloquer le défilement).
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const px = e.clientX - r.left, py = e.clientY - r.top;
+      setView((v) => {
+        const s = Math.min(3, Math.max(0.25, v.s * Math.exp(-e.deltaY * 0.0015)));
+        return { s, tx: px - ((px - v.tx) * s) / v.s, ty: py - ((py - v.ty) * s) / v.s };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const legal = useMemo(() => {
+    const m = new Map<string, number[]>();
+    for (const p of legalPlacements(state)) {
+      const k = posKey(p.x, p.y);
+      m.set(k, [...(m.get(k) ?? []), p.rot]);
+    }
+    return m;
+  }, [state]);
+
+  const meepleZones = useMemo(() => legalMeeples(state), [state]);
+  const last = state.lastPlaced ? state.board[state.lastPlaced] : undefined;
+
+  const cellAt = (clientX: number, clientY: number) => {
+    const r = wrap.current!.getBoundingClientRect();
+    const wx = (clientX - r.left - view.tx) / view.s, wy = (clientY - r.top - view.ty) / view.s;
+    return [Math.floor(wx / T), Math.floor(wy / T)] as const;
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    drag.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false };
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (d) {
+      const dx = e.clientX - d.x, dy = e.clientY - d.y;
+      if (!d.moved && Math.hypot(dx, dy) > 4) d.moved = true;
+      if (d.moved) setView((v) => ({ ...v, tx: d.tx + dx, ty: d.ty + dy }));
+    }
+    const [x, y] = cellAt(e.clientX, e.clientY);
+    const k = posKey(x, y);
+    setHover(legal.has(k) ? k : null);
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d || d.moved) return;
+    const [x, y] = cellAt(e.clientX, e.clientY);
+    const rots = legal.get(posKey(x, y));
+    if (rots) onCell(x, y, rots);
+  };
+
+  // Tuile fantôme : posée provisoirement, ou survolée.
+  let ghost: Pending | null = pending;
+  if (!ghost && hover && state.tile) {
+    const rots = legal.get(hover) ?? [];
+    const [x, y] = hover.split(",").map(Number) as [number, number];
+    ghost = { x, y, rot: rots.includes(rot) ? rot : (rots[0] ?? rot) };
+  }
+
+  const color = playerColor(state.current);
+  const tiles = Object.values(state.board);
+
+  // Bulle d'information : pion posé survolé, ou emplacement de pion survolé.
+  let card: { x: number; y: number; zone: number; player: number; preview: boolean; ax: number; ay: number } | null = null;
+  const hm = hoverMeeple ? state.board[hoverMeeple] : undefined;
+  if (hm?.meeple) {
+    const [ax, ay] = zoneAnchor(hm.typeId, hm.meeple.zone, hm.rot);
+    card = { x: hm.x, y: hm.y, zone: hm.meeple.zone, player: hm.meeple.player, preview: false, ax, ay };
+  } else if (state.phase === "meeple" && last && hoverZone !== null && meepleZones.includes(hoverZone)) {
+    const [ax, ay] = zoneAnchor(last.typeId, hoverZone, last.rot);
+    card = { x: last.x, y: last.y, zone: hoverZone, player: state.current, preview: true, ax, ay };
+  }
+  const info = card ? featureInfo(state, card.x, card.y, card.zone) : null;
+
+  return (
+    <div
+      ref={wrap}
+      className="board"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerLeave={() => setHover(null)}
+      onContextMenu={(e) => { e.preventDefault(); if (state.phase === "tile") onRotate(); }}
+    >
+      <svg width={size.w} height={size.h} role="img" aria-label="Plateau de jeu">
+        <defs>
+          <pattern id="grid" width={T} height={T} patternUnits="userSpaceOnUse">
+            <circle cx={0} cy={0} r={1.6} className="grid-dot" />
+          </pattern>
+        </defs>
+        <g transform={`translate(${view.tx} ${view.ty}) scale(${view.s})`}>
+          <rect x={-100000} y={-100000} width={200000} height={200000} fill="url(#grid)" />
+
+          {tiles.map((t) => <TileImage key={posKey(t.x, t.y)} typeId={t.typeId} rot={t.rot} x={t.x} y={t.y} />)}
+
+          {last && (
+            <rect className="last-tile" x={last.x * T + 1.5} y={last.y * T + 1.5} width={T - 3} height={T - 3}
+              style={{ stroke: color }} />
+          )}
+
+          {state.phase === "tile" && [...legal.keys()].map((k) => {
+            const [x, y] = k.split(",").map(Number) as [number, number];
+            return <rect key={k} className={`spot${hover === k ? " hover" : ""}`} x={x * T + 4} y={y * T + 4} width={T - 8} height={T - 8} rx={4} />;
+          })}
+
+          {ghost && state.tile && (
+            <g className="ghost">
+              <TileImage typeId={state.tile} rot={ghost.rot} x={ghost.x} y={ghost.y} opacity={pending ? 1 : 0.75} />
+              <rect x={ghost.x * T} y={ghost.y * T} width={T} height={T} fill="none" stroke={color} strokeWidth={pending ? 3 : 2} />
+            </g>
+          )}
+
+          {info && card && info.tiles.map((k) => {
+            const [x, y] = k.split(",").map(Number) as [number, number];
+            return <rect key={`h${k}`} className="zone-highlight" x={x * T} y={y * T} width={T} height={T}
+              style={{ stroke: playerColor(card.player), fill: playerColor(card.player) }} />;
+          })}
+
+          {tiles.filter((t) => t.meeple).map((t) => {
+            const m = t.meeple!;
+            const [ax, ay] = zoneAnchor(t.typeId, m.zone, t.rot);
+            const lying = tileType(t.typeId).zones[m.zone]?.type === "pre";
+            const k = posKey(t.x, t.y);
+            return (
+              <g key={`m${k}`} className="placed-meeple"
+                onPointerEnter={() => setHoverMeeple(k)} onPointerLeave={() => setHoverMeeple(null)}>
+                <circle cx={t.x * T + ax} cy={t.y * T + ay} r={13} fill="transparent" />
+                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} />
+              </g>
+            );
+          })}
+
+          {state.phase === "meeple" && last && meepleZones.map((z) => {
+            const [ax, ay] = zoneAnchor(last.typeId, z, last.rot);
+            const type = tileType(last.typeId).zones[z]!.type;
+            const x = last.x * T + ax, y = last.y * T + ay;
+            return (
+              <g key={`z${z}`} className="meeple-spot"
+                onPointerEnter={() => setHoverZone(z)} onPointerLeave={() => setHoverZone(null)}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => { e.stopPropagation(); onMeeple(z); }}>
+                <circle cx={x} cy={y} r={10} style={{ stroke: color }} />
+                {hoverZone === z && <MeepleMark x={x} y={y} size={22} color={color} lying={type === "pre"} opacity={0.9} />}
+              </g>
+            );
+          })}
+
+          {pending && state.phase === "tile" && (
+            <g>
+              {(legal.get(posKey(pending.x, pending.y))?.length ?? 0) > 1 && (
+                <BoardButton x={pending.x * T + 30} y={(pending.y + 1) * T + 16} label="↻" title="Tourner (R)" onClick={onRotate} />
+              )}
+              <BoardButton x={pending.x * T + 70} y={(pending.y + 1) * T + 16} label="✓" title="Poser la tuile (Entrée)" primary onClick={onConfirm} />
+            </g>
+          )}
+
+          {state.phase === "meeple" && last && (
+            <BoardButton x={last.x * T + 50} y={(last.y + 1) * T + 16} label="✕" title="Ne pas poser de pion (Entrée)" onClick={onPass} />
+          )}
+
+          {popups.map((p) => (
+            <g key={p.id} className="popup" transform={`translate(${p.x} ${p.y})`}>
+              <text textAnchor="middle" style={{ fill: p.color }}>{p.text}</text>
+            </g>
+          ))}
+        </g>
+      </svg>
+      {info && card && (() => {
+        const sx = (card.x * T + card.ax) * view.s + view.tx, sy = (card.y * T + card.ay) * view.s + view.ty;
+        const left = Math.max(8, Math.min(sx + 18, size.w - 288));
+        const top = Math.max(8, Math.min(sy - 20, size.h - 170));
+        return <ZoneCard state={state} info={info} player={card.player} preview={card.preview} left={left} top={top} />;
+      })()}
+    </div>
+  );
+}

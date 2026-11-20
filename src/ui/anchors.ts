@@ -1,0 +1,87 @@
+/**
+ * Où dessiner un pion sur chaque zone d'une tuile, en unités de tuile (0 à 100),
+ * dans l'orientation de référence. Villes, routes et abbayes : calculés à partir
+ * des segments de bord. Prés : lus dans fieldAnchors.json, calculé à partir du
+ * dessin (page ?ancres, bouton « Recalculer »). Corrections à la main : OVERRIDES.
+ */
+import { TILE_TYPES, type TileType } from "../engine";
+import fieldData from "./fieldAnchors.json";
+
+export type Point = readonly [number, number];
+
+/** Milieu de chaque segment de bord, sur le bord de la tuile. */
+const SEG: Point[] = [
+  [17, 0], [50, 0], [83, 0],
+  [100, 17], [100, 50], [100, 83],
+  [83, 100], [50, 100], [17, 100],
+  [0, 83], [0, 50], [0, 17],
+];
+/** Direction vers l'intérieur de chaque côté. */
+const INWARD: Point[] = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+const C = 50;
+
+const pull = ([x, y]: Point, f: number): Point => [C + (x - C) * f, C + (y - C) * f];
+const inset = (s: number, d: number): Point => {
+  const [x, y] = SEG[s] as Point, [dx, dy] = INWARD[Math.floor(s / 3)] as Point;
+  return [x + dx * d, y + dy * d];
+};
+const avg = (pts: Point[]): Point => [
+  pts.reduce((a, p) => a + p[0], 0) / pts.length,
+  pts.reduce((a, p) => a + p[1], 0) / pts.length,
+];
+const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+/** Corrections manuelles : `id de tuile` → { index de zone: point }. */
+const OVERRIDES: Record<string, Record<number, Point>> = {};
+
+const FIELDS = fieldData as unknown as Record<string, Record<string, [number, number]>>;
+
+/** Emplacements des zones autres que les prés (pour que les paysans les évitent). */
+export function nonFieldAnchors(t: TileType): Point[] {
+  return computeAnchors(t).filter((_, i) => t.zones[i]?.type !== "pre");
+}
+
+function computeAnchors(t: TileType): Point[] {
+  const out: Point[] = t.zones.map((z) => {
+    if (z.type === "abbaye") return [50, 50];
+    if (z.type === "route") {
+      const exits = z.segments.filter((s) => s % 3 === 1);
+      if (exits.length === 2) {
+        const [a, b] = exits as [number, number];
+        if (Math.abs(a - b) === 6) return [50, 50]; // route droite
+        return pull(avg([SEG[a] as Point, SEG[b] as Point]), 0.58); // virage
+      }
+      return inset(exits[0] as number, 24); // route qui finit au centre
+    }
+    if (z.type === "ville") {
+      const sides = new Set(z.segments.map((s) => Math.floor(s / 3)));
+      if (sides.size === 4) return [56, 56];
+      return pull(avg(z.segments.map((s) => SEG[s] as Point)), sides.size === 1 ? 0.62 : 0.55);
+    }
+    return [0, 0]; // pré : calculé ensuite, loin des autres zones
+  });
+  const taken = out.filter((_, i) => t.zones[i]?.type !== "pre");
+  t.zones.forEach((z, i) => {
+    if (z.type !== "pre") return;
+    const candidates = z.segments.map((s) => inset(s, s % 3 === 1 ? 20 : 16));
+    let best = candidates[0] as Point, bestScore = -1;
+    for (const c of candidates) {
+      const score = Math.min(100, ...taken.map((p) => dist(p, c)));
+      if (score > bestScore) [best, bestScore] = [c, score];
+    }
+    out[i] = best;
+    taken.push(best);
+  });
+  const fields = FIELDS[t.id] ?? {};
+  const fix = OVERRIDES[t.id] ?? {};
+  return out.map((p, i) => fix[i] ?? fields[i] ?? p);
+}
+
+const ANCHORS = new Map([...TILE_TYPES.values()].map((t) => [t.id, computeAnchors(t)]));
+
+/** Point d'une zone, après rotation de la tuile (quarts de tour horaires). */
+export function zoneAnchor(typeId: string, zone: number, rot: number): Point {
+  let [x, y] = ANCHORS.get(typeId)?.[zone] ?? [50, 50];
+  for (let i = 0; i < rot; i++) [x, y] = [100 - y, x];
+  return [x, y];
+}

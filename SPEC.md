@@ -131,7 +131,7 @@ La graine et la liste des actions de la partie en cours sont enregistrées dans 
 ## 10. Étapes
 
 1. **Moteur** : tuiles, plateau, placement, zones, score, avec ses tests. Pas d'interface. ✅ Fait le 2026-11-19 dans `src/engine/` (18 tests Vitest : `npm test`).
-2. **Plateau jouable** : rendu SVG, pose de tuiles et de pions, partie à plusieurs humains sur le même écran pour tester.
+2. **Plateau jouable** : rendu SVG, pose de tuiles et de pions, partie à plusieurs humains sur le même écran pour tester. ✅ Fait le 2026-11-20 dans `src/ui/` (`npm run dev`). Sauvegarde locale incluse ; page de contrôle des emplacements de pions : `?ancres`.
 3. **IA** : facile et moyen, puis difficile dans un Web Worker.
 4. **Habillage** : écran d'accueil, nouvelle partie, fin de partie, sauvegarde, illustrations des tuiles.
 5. **En ligne** (plus tard) : serveur qui fait autorité et utilise le même moteur, salons de partie.

@@ -3,7 +3,7 @@
  * un nouvel état sans modifier l'ancien. Même graine + mêmes actions = même partie.
  */
 import { type Board, type Placement, canPlace, legalPlacementsFor, posKey, surroundingCount } from "./board";
-import { type Feature, type Features, addMeeple, addTile, featureOf, find, majority, nodeKey } from "./features";
+import { type Feature, type FeatureMeeple, type Features, addMeeple, addTile, featureOf, find, majority, nodeKey } from "./features";
 import { shuffle } from "./rng";
 import { START_TILE_ID, fullDeck, tileType, type ZoneType } from "./tiles";
 
@@ -115,6 +115,54 @@ export function legalMeeples(state: GameState): number[] {
 /** Zone (racine + données) d'une zone de tuile posée. */
 export function featureAt(state: GameState, x: number, y: number, zone: number): Feature {
   return featureOf(structuredClone(state.features), nodeKey(x, y, zone));
+}
+
+export interface FeatureInfo {
+  type: ZoneType;
+  /** Tuiles ("x,y") de la zone. */
+  tiles: string[];
+  shields: number;
+  /** Route ou ville fermée, abbaye entourée. Toujours faux pour un pré. */
+  complete: boolean;
+  meeples: FeatureMeeple[];
+  /** Joueurs qui marqueraient la zone (majorité, égalités comprises). */
+  leaders: number[];
+  /** Points si la zone est complétée (routes, villes, abbayes). */
+  completePoints: number;
+  /** Points à l'évaluation finale si rien ne change. */
+  finalPoints: number;
+  /** Abbaye : tuiles posées autour (sur 8). */
+  around: number;
+  /** Pré : villes touchées, et combien sont terminées. */
+  citiesTouched: number;
+  citiesDone: number;
+}
+
+/** Résumé d'une zone pour l'interface (taille, pions, valeur actuelle). */
+export function featureInfo(state: GameState, x: number, y: number, zone: number): FeatureInfo {
+  const s: GameState = { ...state, features: structuredClone(state.features) };
+  const root = find(s.features, nodeKey(x, y, zone));
+  const f = s.features.data[root] as Feature;
+  const [ax, ay] = root.split("#")[0]!.split(",").map(Number) as [number, number];
+  const around = f.type === "abbaye" ? surroundingCount(s.board, ax, ay) : 0;
+  const cityRoots = new Set(f.cities.map((c) => find(s.features, c)));
+  const citiesDone = [...cityRoots].filter((r) => {
+    const c = s.features.data[r] as Feature;
+    return c.done || c.open === 0;
+  }).length;
+  return {
+    type: f.type,
+    tiles: [...f.tiles],
+    shields: f.shields,
+    complete: f.type === "abbaye" ? around === 8 : f.type !== "pre" && f.open === 0,
+    meeples: [...f.meeples],
+    leaders: majority(f.meeples),
+    completePoints: f.type === "pre" ? 0 : f.type === "abbaye" ? 9 : pointsOf(s, f, root, true),
+    finalPoints: pointsOf(s, f, root, false),
+    around,
+    citiesTouched: cityRoots.size,
+    citiesDone,
+  };
 }
 
 // ---------- actions ----------

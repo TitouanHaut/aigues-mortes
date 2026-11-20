@@ -5,6 +5,7 @@ import {
   TILE_TYPES,
   apply,
   createGame,
+  featureInfo,
   fullDeck,
   legalMeeples,
   legalPlacements,
@@ -155,6 +156,19 @@ describe("évaluation finale", () => {
     let s = game(["carrefour-3-routes_PRRR"]);
     s = play(s, place(1, 0, 0), meeple(CROSS3.fieldTop));
     expect(s.players[0]!.score).toBe(0);
+  });
+});
+
+describe("résumé d'une zone", () => {
+  it("décrit une ville ouverte et le pré d'un paysan", () => {
+    let s = game(["ville-traversante-blason_PVPV", "carrefour-3-routes_PRRR", ...FILLER]);
+    s = play(s, place(0, -1, 1), meeple(0)); // A : chevalier dans la ville à blason, ouverte au nord
+    const city = featureInfo(s, 0, -1, 0);
+    expect(city).toMatchObject({ type: "ville", shields: 1, complete: false, leaders: [0], completePoints: 6, finalPoints: 3 });
+    expect(city.tiles).toHaveLength(2);
+    s = play(s, place(1, 0, 0), meeple(CROSS3.fieldTop)); // B : paysan sous la ville de départ
+    const field = featureInfo(s, 1, 0, CROSS3.fieldTop);
+    expect(field).toMatchObject({ type: "pre", complete: false, leaders: [1], citiesTouched: 1, citiesDone: 0, finalPoints: 0 });
   });
 });
 
