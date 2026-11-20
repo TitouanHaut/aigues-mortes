@@ -891,6 +891,8 @@ function Reserve({ rot, left, away = 0, score, reduced, color, current }: {
 }) {
   // Un tour de piste : une tuile « 50 ». Deux tours : on la retourne, « 100 ». Trois : une nouvelle « 50 », etc.
   const laps = Math.floor(score / CELLS);
+  /** Tuiles déjà là quand la partie s'affiche : posées sans animation. */
+  const lapsAtMount = useRef(laps);
   const tray = useMemo(() => new THREE.MeshStandardMaterial({ color: "#d9b77e", roughness: 0.85 }), []);
   const band = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }), [color]);
   const pawn = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.55 }), [color]);
@@ -910,7 +912,8 @@ function Reserve({ rot, left, away = 0, score, reduced, color, current }: {
           position={[(k - (n - 1) / 2) * RESERVE_STEP, 0.04, -0.06]} castShadow />
       ))}
       {Array.from({ length: Math.ceil(laps / 2) }, (_, k) => (
-        <LapTile key={k} x={RESERVE_W / 2 + 0.15 + LAP_SIZE / 2 + k * LAP_STEP} hundred={laps >= 2 * k + 2} reduced={reduced} />
+        <LapTile key={k} x={RESERVE_W / 2 + 0.15 + LAP_SIZE / 2 + k * LAP_STEP} hundred={laps >= 2 * k + 2}
+          fresh={k >= Math.ceil(lapsAtMount.current / 2)} reduced={reduced} />
       ))}
     </group>
   );
@@ -919,31 +922,83 @@ function Reserve({ rot, left, away = 0, score, reduced, color, current }: {
 /** Où se tient un pion : position, orientation, et couché ou non. */
 interface Pose { x: number; y: number; z: number; rot: number; lying: boolean }
 interface Leg { from: Pose; to: Pose }
-/** Une tuile 50 / 100 : elle apparaît en se posant, et se retourne quand on passe de 50 à 100. */
-function LapTile({ x, hundred, reduced }: { x: number; hundred: boolean; reduced: boolean }) {
+const LAP_DROP = 0.5, LAP_FLIP = 0.9;
+
+/**
+ * Une tuile 50 / 100. Nouvelle : elle tombe sur la table avec un petit rebond.
+ * Au deuxième tour de piste : on la soulève, elle se retourne en l'air et retombe sur « 100 »,
+ * qui jette un éclat doré. Déjà là au chargement de la partie : posée telle quelle.
+ */
+function LapTile({ x, hundred, fresh, reduced }: { x: number; hundred: boolean; fresh: boolean; reduced: boolean }) {
   const ref = useRef<THREE.Mesh>(null);
   const invalidate = useThree((st) => st.invalidate);
-  const materials = useMemo(() => {
+  const H = 0.04;
+  const [mats] = useState(() => {
     const side = new THREE.MeshStandardMaterial({ color: "#b8954f", roughness: 0.8 });
     const fifty = new THREE.MeshStandardMaterial({ map: lapTexture(50), roughness: 0.7 });
-    const hundredM = new THREE.MeshStandardMaterial({ map: lapTexture(100), roughness: 0.6, metalness: 0.15 });
-    return [side, side, fifty, hundredM, side, side];
-  }, []);
-  const H = 0.04;
-  useEffect(() => { invalidate(); }, [hundred, invalidate]);
-  useFrame((_, dt) => {
+    const gold = new THREE.MeshStandardMaterial({ map: lapTexture(100), roughness: 0.55, metalness: 0.2, emissive: new THREE.Color("#ffd36b"), emissiveIntensity: 0 });
+    return { list: [side, side, fifty, gold, side, side], gold };
+  });
+  // Geste en cours : chute à l'arrivée, ou retournement.
+  const anim = useRef<{ kind: "drop" | "flip"; start: number | null; from: number; to: number } | null>(
+    fresh && !reduced ? { kind: "drop", start: null, from: 0, to: 0 } : null,
+  );
+  const side = useRef(hundred ? Math.PI : 0);
+  const glow = useRef(0);
+
+  useLayoutEffect(() => {
     const m = ref.current;
     if (!m) return;
-    const target = hundred ? Math.PI : 0;
-    const s = reduced ? 1 : THREE.MathUtils.damp(m.scale.x, 1, 9, dt);
-    m.scale.setScalar(s);
-    m.rotation.x = reduced ? target : THREE.MathUtils.damp(m.rotation.x, target, 7, dt);
-    // Soulevée pendant qu'elle se retourne, pour ne pas traverser la table.
-    m.position.y = H / 2 + Math.sin(m.rotation.x) * (LAP_SIZE / 2 + 0.05) + (1 - s) * 0.4;
-    if (Math.abs(m.rotation.x - target) > 1e-3 || Math.abs(1 - s) > 1e-3) invalidate();
+    m.rotation.x = side.current;
+    m.position.y = anim.current ? 0.7 : H / 2;
+  }, []);
+  useEffect(() => {
+    const to = hundred ? Math.PI : 0;
+    if (to === side.current) return;
+    const from = side.current;
+    side.current = to;
+    if (reduced) { if (ref.current) ref.current.rotation.x = to; invalidate(); return; }
+    anim.current = { kind: "flip", start: null, from, to };
+    invalidate();
+  }, [hundred, reduced, invalidate]);
+
+  useFrame(({ clock }, dt) => {
+    const m = ref.current;
+    if (!m) return;
+    const a = anim.current;
+    if (a) {
+      a.start ??= clock.elapsedTime;
+      const t = clock.elapsedTime - a.start;
+      if (a.kind === "drop") {
+        const p = Math.min(1, t / LAP_DROP);
+        // Chute, puis un petit rebond.
+        const fall = p < 0.7 ? 1 - (p / 0.7) ** 2 : Math.sin(((p - 0.7) / 0.3) * Math.PI) * 0.12;
+        m.position.y = H / 2 + fall * 0.7;
+        if (p >= 1) anim.current = null;
+      } else {
+        const p = Math.min(1, t / LAP_FLIP);
+        const e = p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+        m.rotation.x = a.from + (a.to - a.from) * e;
+        // Assez haut pour que les bords ne touchent pas la table, et un léger rebond à l'arrivée.
+        const lift = Math.sin(Math.PI * Math.min(1, p / 0.92)) * 0.6;
+        const bounce = p > 0.92 ? Math.sin(((p - 0.92) / 0.08) * Math.PI) * 0.03 : 0;
+        m.position.y = H / 2 + Math.max(lift, Math.abs(Math.sin(m.rotation.x)) * (LAP_SIZE / 2 + 0.02)) + bounce;
+        if (p >= 1) {
+          anim.current = null;
+          m.rotation.x = a.to;
+          m.position.y = H / 2;
+          if (a.to !== 0) glow.current = 1;
+        }
+      }
+    }
+    if (glow.current > 0) {
+      glow.current = Math.max(0, glow.current - dt / 0.8);
+      mats.gold.emissiveIntensity = 0.7 * glow.current * glow.current;
+    }
+    if (anim.current || glow.current > 0) invalidate();
   });
   return (
-    <mesh ref={ref} material={materials} position={[x, H / 2, 0]} scale={reduced ? 1 : 0.01} castShadow receiveShadow>
+    <mesh ref={ref} material={mats.list} position={[x, H / 2, 0]} castShadow receiveShadow>
       <boxGeometry args={[LAP_SIZE, H, LAP_SIZE]} />
     </mesh>
   );
