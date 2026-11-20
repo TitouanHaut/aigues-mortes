@@ -9,7 +9,7 @@ import { Crenels } from "./Crenels";
 import { KIND_LABEL, playerColor, setPlayerColors } from "./players";
 import { Rules } from "./Rules";
 import { type SavedGame, replay, seatsOf, storeGame } from "./save";
-import { tileUrl } from "./tileArt";
+import { Pile } from "./Pile";
 
 interface Props {
   saved: SavedGame;
@@ -213,21 +213,21 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
               <span>Au tour de <strong>{current.name}</strong></span>
               {aiTurn && <span className="ai-tag">IA {AI_LABEL[seat]}</span>}
             </div>
+            <Pile
+              count={state.deck.length}
+              tile={state.phase === "tile" ? state.tile : null}
+              rot={aiTurn ? 0 : shownRot}
+              drawKey={String(state.turn)}
+              onRotate={!aiTurn && state.phase === "tile" ? rotate : undefined}
+            />
             {aiTurn && (
-              <div className="hand">
-                {state.tile && <span className="hand-tile"><img src={tileUrl(state.tile)} alt="" /></span>}
-                <p className="hint thinking">
-                  {state.phase === "tile" ? "Réfléchit" : "Choisit où poser un pion"}
-                  <span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
-                </p>
-              </div>
+              <p className="hint thinking">
+                {state.phase === "tile" ? "Réfléchit" : "Choisit où poser un pion"}
+                <span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+              </p>
             )}
             {!aiTurn && state.phase === "tile" && state.tile && (
               <>
-                <div className="hand">
-                  <button className="hand-tile" onClick={rotate} title="Tourner (R ou clic droit)">
-                    <img src={tileUrl(state.tile)} alt="" style={{ transform: `rotate(${shownRot * 90}deg)` }} />
-                  </button>
                   <p className="hint">
                     {pending
                       ? "Tournez la tuile si besoin, puis validez."
@@ -235,7 +235,6 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
                         ? "Prolongez la rivière. Elle ne tourne jamais deux fois de suite du même côté."
                         : "Choisissez une case en pointillés."}
                   </p>
-                </div>
                 <div className="actions">
                   <button onClick={rotate}>Tourner <kbd>R</kbd></button>
                   <button className="primary" onClick={confirm} disabled={!pending}>Poser <kbd>⏎</kbd></button>

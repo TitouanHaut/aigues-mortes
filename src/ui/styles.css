@@ -388,3 +388,16 @@ td.rank sup { font: 700 .6em var(--body); margin-left: 1px; }
 .extension input { width: 18px; height: 18px; accent-color: var(--meadow); flex: none; margin: 0; }
 .extension img { border-radius: 4px; flex: none; }
 .extension > span { display: grid; gap: 2px; line-height: 1.35; }
+
+/* ---------- pioche 3D ---------- */
+.turn { grid-template-columns: minmax(0, 1fr); }
+.pile { position: relative; height: 168px; margin: -4px -6px 0; overflow: hidden; min-width: 0; }
+.pile-3d { position: absolute; inset: 0; }
+.pile-3d > div { width: 100%; height: 100%; }
+.pile-flat { height: 100%; display: grid; place-items: center; }
+.pile-count {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-118%);
+  font: 700 .8rem var(--label); letter-spacing: .06em; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0 .55em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
