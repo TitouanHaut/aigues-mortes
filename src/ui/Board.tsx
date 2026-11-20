@@ -24,7 +24,7 @@ export interface Popup {
   color: string;
 }
 
-interface Props {
+export interface BoardProps {
   state: GameState;
   /** Rotation choisie pour la tuile en main. */
   rot: number;
@@ -39,6 +39,8 @@ interface Props {
   interactive: boolean;
   /** Éléments posés par-dessus le plateau (piste de score). */
   children?: React.ReactNode;
+  /** Bascule vers l'autre vue (2D / 3D), si elle est disponible. */
+  onToggleView?: () => void;
 }
 
 const T = 100;
@@ -81,7 +83,7 @@ function BoardButton({ x, y, label, title, primary, onClick }: {
   );
 }
 
-export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children }: Props) {
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
@@ -319,6 +321,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
         <button onClick={() => zoomBy(1.25)} title="Zoomer" aria-label="Zoomer">+</button>
         <button onClick={() => zoomBy(0.8)} title="Dézoomer" aria-label="Dézoomer">−</button>
         <button onClick={() => setView(fitView(state.board, size.w, size.h))} title="Voir tout le plateau (C)">Recentrer</button>
+        {onToggleView && <button onClick={onToggleView} title="Voir le plateau en relief">3D</button>}
       </div>
     </div>
   );

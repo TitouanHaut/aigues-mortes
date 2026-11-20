@@ -423,3 +423,19 @@ td.rank sup { font: 700 .6em var(--body); margin-left: 1px; }
 @media (max-width: 760px) {
   .score-track-stage { width: calc(100vw - 24px); min-width: 0; }
 }
+
+/* ---------- plateau 3D ---------- */
+.board-3d > div:first-child { position: absolute !important; inset: 0; }
+.board-btns-html { position: absolute; display: flex; gap: 8px; transform: translate(-50%, -50%); }
+.board-btn-html {
+  width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  font: 700 15px/1 var(--label); display: grid; place-items: center;
+}
+.board-btn-html.primary { background: var(--meadow); border-color: var(--meadow); color: var(--on-accent); }
+.popup-html {
+  position: absolute; transform: translate(-50%, -50%);
+  font: 700 30px var(--display); pointer-events: none;
+  -webkit-text-stroke: 5px #fff; paint-order: stroke fill;
+  animation: rise 2.2s ease-out forwards;
+}
+@media (prefers-reduced-motion: reduce) { .popup-html { animation-name: fade; } }

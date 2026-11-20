@@ -1,9 +1,9 @@
 /** Une partie à plusieurs sur le même écran : plateau + panneau latéral. */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AI_LABEL } from "../ai";
 import { askAi } from "../ai/client";
 import { type Action, type GameState, type ScoreEvent, apply, canPlace, isRiverTile, ranking } from "../engine";
-import { Board, type Pending, type Popup } from "./Board";
+import { Board, type BoardProps, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { Crenels } from "./Crenels";
 import { KIND_LABEL, playerColor, setPlayerColors } from "./players";
@@ -35,6 +35,37 @@ function loadSpeed(): Speed {
     if (v && v in SPEEDS) return v as Speed;
   } catch { /* stockage indisponible */ }
   return "normale";
+}
+
+const Board3D = lazy(() => import("./three/Board3D"));
+const VIEW_KEY = "aigues-mortes:vue";
+
+function hasWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return Boolean(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}
+
+/** Plateau 2D ou 3D selon le choix du joueur (retenu), en 2D si la 3D n'est pas possible. */
+function BoardView(props: BoardProps) {
+  const webgl = useMemo(hasWebGL, []);
+  const [view3d, setView3d] = useState(() => {
+    try { return localStorage.getItem(VIEW_KEY) === "3d"; } catch { return false; }
+  });
+  const toggle = () => {
+    setView3d(!view3d);
+    try { localStorage.setItem(VIEW_KEY, view3d ? "2d" : "3d"); } catch { /* stockage indisponible */ }
+  };
+  const flat = <Board {...props} onToggleView={webgl ? toggle : undefined} />;
+  if (!webgl || !view3d) return flat;
+  return (
+    <Suspense fallback={flat}>
+      <Board3D {...props} onToggleView={toggle} />
+    </Suspense>
+  );
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -188,7 +219,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
 
   return (
     <div className="game">
-      <Board
+      <BoardView
         state={state}
         rot={rot}
         pending={pending}
@@ -205,7 +236,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
           colors={state.players.map((_, i) => playerColor(i))}
           names={state.players.map((p) => p.name)}
         />
-      </Board>
+      </BoardView>
 
       <aside className="panel">
         <header className="panel-head">
