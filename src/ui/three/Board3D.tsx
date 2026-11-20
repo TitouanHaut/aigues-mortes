@@ -257,7 +257,7 @@ const spotTexture = (() => {
 
 // ---------- composant ----------
 
-export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0 }: BoardProps) {
+export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0, lastAction }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ tx: 0.5, tz: 0.5, dist: 6, yaw: 0 });
@@ -445,6 +445,59 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
 
   const layout = useMemo(() => tableLayout(state.board, state.players.length, viewer), [state.board, state.players.length, viewer]);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
+
+  // Pions en vol : de la réserve à la tuile quand on en pose un, de la tuile à la réserve quand sa
+  // zone est évaluée, ou les deux d'affilée quand la tuile même termine la zone (il est rendu aussitôt).
+  // Pendant le vol, le pion est caché sur le plateau (aller) ou dans la réserve (retour).
+  const flights = useRef(new Map<string, Flight>());
+  const seen = useRef(state);
+  const [, setFlightTick] = useState(0);
+  if (seen.current !== state) {
+    const before = seen.current;
+    seen.current = state;
+    if (!reduced && before.board !== state.board) {
+      const slot = (player: number, n: number, i: number) => reserveSlot(layout.seats[player], n, i);
+      // Les pions qui rentrent, par joueur : ils prendront les dernières places du rang.
+      const back: Array<{ key: string; player: number; out: Pose | null; at: Pose }> = [];
+      for (const [k, t] of Object.entries(before.board)) {
+        const now = state.board[k];
+        if (t.meeple && now && !now.meeple) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone) });
+      }
+      // Posé puis rendu dans la même action : on le voit quand même partir et revenir.
+      if (lastAction?.type === "meeple" && before.phase === "meeple" && before.lastPlaced) {
+        const k = before.lastPlaced, now = state.board[k];
+        if (now && !now.meeple && !back.some((b) => b.key === k)) {
+          // Il partait de la dernière place, la réserve comptant un pion de plus qu'avant le vol.
+          const from = slot(before.current, (before.players[before.current]?.meeples ?? 1), (before.players[before.current]?.meeples ?? 1) - 1);
+          if (from) back.push({ key: k, player: before.current, out: from, at: tilePose(now, lastAction.zone) });
+        }
+      }
+      const counts = new Map<number, number>();
+      for (const b of back) counts.set(b.player, (counts.get(b.player) ?? 0) + 1);
+      const used = new Map<number, number>();
+      for (const b of back) {
+        const n = state.players[b.player]?.meeples ?? 0;
+        const r = counts.get(b.player) ?? 0, u = used.get(b.player) ?? 0;
+        used.set(b.player, u + 1);
+        const home = slot(b.player, n, n - r + u);
+        if (!home) continue;
+        const legs: Leg[] = b.out ? [{ from: b.out, to: b.at }, { from: b.at, to: home }] : [{ from: b.at, to: home }];
+        flights.current.set(`r:${b.key}`, { legs, color: playerColor(b.player), player: b.player, returning: true, delay: b.out ? 0 : 0.45 });
+      }
+      // Les pions qui viennent d'être posés : depuis le bout du rang de leur réserve.
+      for (const t of Object.values(state.board)) {
+        const k = posKey(t.x, t.y);
+        if (!t.meeple || before.board[k]?.meeple) continue;
+        const n = (state.players[t.meeple.player]?.meeples ?? 0) + 1;
+        const from = slot(t.meeple.player, n, n - 1);
+        if (!from) continue;
+        flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(t, t.meeple.zone) }], color: playerColor(t.meeple.player), player: t.meeple.player, returning: false, delay: 0 });
+      }
+    }
+  }
+  /** Pions en route vers la réserve de chaque joueur (encore absents de son rang). */
+  const incoming = (player: number) => [...flights.current.values()].filter((f) => f.returning && f.player === player).length;
+  const landed = (k: string) => { flights.current.delete(k); setFlightTick((n) => n + 1); };
   const canRotate = interactive && state.phase === "tile";
 
   const pickCell = (e: ThreeEvent<PointerEvent | MouseEvent>) => posKey(Math.floor(e.point.x), Math.floor(e.point.z));
@@ -499,7 +552,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           const seat = layout.seats[i]!;
           return (
             <Glide key={`r${i}`} x={seat.x} z={seat.z} reduced={reduced}>
-              <Reserve rot={seat.rot} left={p.meeples} color={playerColor(i)} current={i === state.current && state.phase !== "end"} />
+              <Reserve rot={seat.rot} left={p.meeples} away={incoming(i)} color={playerColor(i)} current={i === state.current && state.phase !== "end"} />
             </Glide>
           );
         })}
@@ -541,8 +594,11 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           );
         })}
 
+        {[...flights.current].map(([k, f]) => <FlyingMeeple key={`f${k}`} flight={f} onLanded={() => landed(k)} />)}
+
         {Object.values(state.board).filter((t) => t.meeple).map((t) => {
           const k = posKey(t.x, t.y);
+          if (flights.current.has(`o:${k}`)) return null;
           return (
             <Meeple3D key={`m${k}`} tile={t} zone={t.meeple!.zone} color={playerColor(t.meeple!.player)}
               onOver={() => setHoverMeeple(k)} onOut={() => setHoverMeeple(null)} />
@@ -721,7 +777,7 @@ function Meeple3D({ tile, zone, color, onOver, onOut }: {
 }
 
 /** La réserve d'un joueur : son plateau de bois, liseré à sa couleur, et ses pions debout. */
-function Reserve({ rot, left, color, current }: { rot: number; left: number; color: string; current: boolean }) {
+function Reserve({ rot, left, away = 0, color, current }: { rot: number; left: number; away?: number; color: string; current: boolean }) {
   const tray = useMemo(() => new THREE.MeshStandardMaterial({ color: "#d9b77e", roughness: 0.85 }), []);
   const band = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.6 }), [color]);
   const pawn = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 0.55 }), [color]);
@@ -735,11 +791,84 @@ function Reserve({ rot, left, color, current }: { rot: number; left: number; col
       <mesh position={[0, 0.045, RESERVE_D / 2 - (current ? 0.05 : 0.025)]} material={band}>
         <boxGeometry args={[RESERVE_W, 0.012, current ? 0.1 : 0.05]} />
       </mesh>
-      {Array.from({ length: n }, (_, k) => (
+      {/* Les derniers du rang sont encore en route s'ils reviennent d'une tuile. */}
+      {Array.from({ length: Math.max(0, n - away) }, (_, k) => (
         <mesh key={k} geometry={meepleGeometry()} material={pawn} scale={MEEPLE}
           position={[(k - (n - 1) / 2) * RESERVE_STEP, 0.04, -0.06]} castShadow />
       ))}
     </group>
+  );
+}
+
+/** Où se tient un pion : position, orientation, et couché ou non. */
+interface Pose { x: number; y: number; z: number; rot: number; lying: boolean }
+interface Leg { from: Pose; to: Pose }
+interface Flight {
+  legs: Leg[];
+  color: string;
+  player: number;
+  /** Vers la réserve : le pion y est caché jusqu'à son arrivée. */
+  returning: boolean;
+  /** Attente avant de partir (le temps de voir la zone évaluée), en secondes. */
+  delay: number;
+}
+const FLIGHT_TIME = 0.8;
+/** Pause sur la tuile entre l'aller et le retour. */
+const STAY = 0.45;
+
+/** Un pion sur sa tuile (comme MeepleBody : couché sur le dos dans un pré, tête au nord). */
+function tilePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">, zone: number): Pose {
+  const { x, z, lying } = meeplePose(tile, zone);
+  return lying ? { x, y: TH + 0.05, z: z + MEEPLE / 2, rot: 0, lying } : { x, y: TH, z, rot: 0, lying };
+}
+
+/** La place i d'un rang de n pions dans la réserve d'un joueur. */
+function reserveSlot(seat: Seat | undefined, n: number, i: number): Pose | null {
+  if (!seat) return null;
+  const dx = (i - (n - 1) / 2) * RESERVE_STEP, dz = -0.06;
+  const c = Math.cos(seat.rot), sn = Math.sin(seat.rot);
+  return { x: seat.x + dx * c + dz * sn, y: 0.04, z: seat.z - dx * sn + dz * c, rot: seat.rot, lying: false };
+}
+
+/** Un pion en vol : il se soulève, décrit un arc et se pose (en se couchant ou se relevant si besoin). */
+function FlyingMeeple({ flight, onLanded }: { flight: Flight; onLanded: () => void }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const start = useRef<number | null>(null);
+  const done = useRef(false);
+  const invalidate = useThree((st) => st.invalidate);
+  const material = useMemo(() => new THREE.MeshStandardMaterial({ color: flight.color, roughness: 0.55 }), [flight.color]);
+  useEffect(() => { invalidate(); }, [invalidate]);
+  const first = flight.legs[0]!.from;
+  useFrame(({ clock }) => {
+    const m = ref.current;
+    if (!m || done.current) return;
+    start.current ??= clock.elapsedTime;
+    // Temps écoulé, découpé en : attente, puis chaque trajet suivi d'une pause sur la tuile.
+    let t = clock.elapsedTime - start.current - flight.delay;
+    let leg = flight.legs[0]!, p = 0;
+    for (let i = 0; i < flight.legs.length; i++) {
+      leg = flight.legs[i]!;
+      p = Math.min(1, Math.max(0, t / FLIGHT_TIME));
+      if (t < FLIGHT_TIME || i === flight.legs.length - 1) break;
+      t -= FLIGHT_TIME;
+      if (t < STAY) { p = 1; break; }
+      t -= STAY;
+    }
+    const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+    const { from: a, to: b } = leg;
+    const dist = Math.hypot(b.x - a.x, b.z - a.z);
+    m.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(Math.PI * e) * (0.6 + dist * 0.12), a.z + (b.z - a.z) * e);
+    // Se relève en partant, se couche en arrivant ; tourne dans le sens de son point d'arrivée.
+    const lie = (a.lying ? 1 - Math.min(1, e / 0.4) : 0) + (b.lying ? Math.max(0, (e - 0.6) / 0.4) : 0);
+    const dRot = Math.atan2(Math.sin(b.rot - a.rot), Math.cos(b.rot - a.rot));
+    m.rotation.set(-Math.PI / 2 * lie, a.rot + dRot * e, 0, "YXZ");
+    const last = leg === flight.legs[flight.legs.length - 1];
+    if (last && p >= 1) { done.current = true; onLanded(); }
+    else invalidate();
+  });
+  return (
+    <mesh ref={ref} geometry={meepleGeometry()} material={material} scale={MEEPLE}
+      position={[first.x, first.y, first.z]} rotation={[first.lying ? -Math.PI / 2 : 0, first.rot, 0, "YXZ"]} castShadow />
   );
 }
 

@@ -3,7 +3,7 @@
  * Une tuile mesure 100 unités. Glisser pour se déplacer, molette pour zoomer.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type GameState, featureInfo, legalMeeples, legalPlacements, posKey, tileType } from "../engine";
+import { type Action, type GameState, featureInfo, legalMeeples, legalPlacements, posKey, tileType } from "../engine";
 import { zoneAnchor } from "./anchors";
 import { MeepleMark } from "./Meeple";
 import { playerColor } from "./players";
@@ -43,6 +43,8 @@ export interface BoardProps {
   onToggleView?: () => void;
   /** En 3D : le joueur assis devant (sa réserve de pions face à la caméra). */
   viewer?: number;
+  /** En 3D : la dernière action jouée (pour voir partir un pion rendu aussitôt posé). */
+  lastAction?: Action;
 }
 
 const T = 100;

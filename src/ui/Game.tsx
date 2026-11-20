@@ -259,6 +259,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
       <BoardView
         is3d={view.on}
         viewer={Math.max(0, seats.indexOf("human"))}
+        lastAction={game.actions[game.actions.length - 1]}
         webgl={view.webgl}
         toggle={view.toggle}
         state={state}
