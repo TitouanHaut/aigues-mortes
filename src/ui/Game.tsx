@@ -10,6 +10,7 @@ import { KIND_LABEL, playerColor, setPlayerColors } from "./players";
 import { Rules } from "./Rules";
 import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { Pile } from "./Pile";
+import { ScoreTrack } from "./ScoreTrack";
 
 interface Props {
   saved: SavedGame;
@@ -198,7 +199,13 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
         onMeeple={(zone) => act({ type: "meeple", zone })}
         onPass={() => act({ type: "pass" })}
         interactive={!aiTurn}
-      />
+      >
+        <ScoreTrack
+          scores={state.players.map((p) => p.score)}
+          colors={state.players.map((_, i) => playerColor(i))}
+          names={state.players.map((p) => p.name)}
+        />
+      </Board>
 
       <aside className="panel">
         <header className="panel-head">

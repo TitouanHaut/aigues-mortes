@@ -401,3 +401,25 @@ td.rank sup { font: 700 .6em var(--body); margin-left: 1px; }
   background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0 .55em;
   font-variant-numeric: lining-nums tabular-nums;
 }
+
+/* ---------- piste de score 3D ---------- */
+.score-track {
+  position: absolute; right: 12px; bottom: 12px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+  pointer-events: none;
+}
+.score-track > * { pointer-events: auto; }
+.score-track-toggle { font-size: .85rem; padding: .3em .8em; }
+.score-track-stage {
+  width: min(460px, calc(100vw - 420px));
+  min-width: 280px;
+  aspect-ratio: 460 / 250;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  backdrop-filter: blur(3px);
+}
+.score-track.open .score-track-toggle { order: 2; }
+@media (max-width: 760px) {
+  .score-track-stage { width: calc(100vw - 24px); min-width: 0; }
+}

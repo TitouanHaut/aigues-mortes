@@ -37,6 +37,8 @@ interface Props {
   onPass: () => void;
   /** Faux pendant le tour d'une IA : rien n'est cliquable sur le plateau. */
   interactive: boolean;
+  /** Éléments posés par-dessus le plateau (piste de score). */
+  children?: React.ReactNode;
 }
 
 const T = 100;
@@ -79,7 +81,7 @@ function BoardButton({ x, y, label, title, primary, onClick }: {
   );
 }
 
-export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive }: Props) {
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
@@ -131,6 +133,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
     const el = wrap.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if ((e.target as Element).closest?.(".score-track")) return;
       e.preventDefault();
       const r = el.getBoundingClientRect();
       const px = e.clientX - r.left, py = e.clientY - r.top;
@@ -309,6 +312,8 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
         const top = Math.max(8, Math.min(sy - 20, size.h - 170));
         return <ZoneCard state={state} info={info} player={card.player} preview={card.preview} left={left} top={top} />;
       })()}
+
+      {children}
 
       <div className="view-controls" onPointerDown={(e) => e.stopPropagation()}>
         <button onClick={() => zoomBy(1.25)} title="Zoomer" aria-label="Zoomer">+</button>
