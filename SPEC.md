@@ -1,0 +1,145 @@
+# SPEC.md — Aigues-Mortes, jeu web de pose de tuiles
+
+> Statut : **brouillon à valider**. Rien n'est codé. Les points marqués ❓ sont encore ouverts.
+
+## 1. Vision
+
+Un jeu web original de pose de tuiles dans un univers médiéval, avec les mêmes mécaniques qu'un classique du genre : on pose des tuiles pour construire routes, cités, abbayes et prés, puis on y place des pions pour marquer des points.
+
+Le jeu a **son propre nom, ses propres illustrations et sa propre identité visuelle**. Les mécaniques suivent [regles-carcassonne.md](regles-carcassonne.md) (jeu de base + paysans), qui sert de référence de règles, pas de modèle visuel.
+
+## 2. Décisions prises
+
+| Sujet | Décision |
+|---|---|
+| Premier mode | Solo contre IA, tout dans le navigateur, sans serveur |
+| Joueurs | 1 humain + 1 à 5 IA (2 à 6 joueurs), niveau choisi pour chaque IA |
+| Règles v1 | Jeu de base complet : routes, villes, abbayes, prés (paysans) |
+| Univers | Médiéval, original |
+| Stack | TypeScript + React + Vite |
+| Rendu du plateau | SVG |
+| Illustrations | Tuiles dessinées en code à partir de leur description, style « Pierre et pré » (voir DESIGN.md) |
+| IA | 3 niveaux : facile, moyen, difficile |
+| Écrans | Ordinateur d'abord (souris + clavier) |
+| Sauvegarde | Reprise de la partie en cours (navigateur, sans compte) |
+| En ligne | Plus tard, en réutilisant le même moteur côté serveur |
+
+## 3. Nom du jeu
+
+**Aigues-Mortes**, une cité fortifiée médiévale : enceinte intacte, tours, portes.
+
+À vérifier avant de s'engager : aucun jeu existant ne porte déjà ce nom (BoardGameGeek, stores), et le nom de domaine est libre.
+
+L'univers reste centré sur les remparts, les tours et la campagne autour, sans décor régional particulier.
+
+`regles-carcassonne.md` et `regles-carcassonne.html` restent la transcription du livret d'origine : c'est la référence des règles, elle garde son nom.
+
+## 4. Périmètre
+
+### Dans la v1
+- Nouvelle partie : choix du nombre d'IA (1 à 5), du niveau de chacune et des couleurs.
+- Partie complète selon les règles, avec évaluation pendant la partie et évaluation finale.
+- Aide au placement : emplacements valides surlignés, aperçu de la tuile, rotation.
+- Score en direct, tuiles restantes, pions restants pour chaque joueur.
+- Écran de fin avec le détail des points (routes, villes, abbayes, prés).
+- Reprise automatique de la partie en cours.
+
+### Plus tard
+- Parties en ligne entre humains (salons, invitations).
+- Mobile et tactile.
+- Historique, statistiques, revoir une partie coup par coup.
+- Extensions de règles.
+- Plusieurs humains sur le même écran.
+
+## 5. Architecture
+
+Trois couches séparées, pour que le moteur serve aussi au serveur en ligne et à l'IA :
+
+```
+src/
+  engine/      Moteur de règles en TypeScript pur, sans React ni DOM
+    tiles.ts     Définition des types de tuiles et de la pioche
+    board.ts     Plateau, voisinage, validation du placement
+    features.ts  Zones (routes, villes, prés, abbayes) et leurs fusions
+    scoring.ts   Évaluation en cours de partie et finale
+    game.ts      État de la partie, actions, déroulement du tour
+    rng.ts       Hasard déterministe avec graine
+  ai/          Joueurs IA (facile, moyen, difficile), utilisent seulement l'API du moteur
+  ui/          React + SVG : plateau, tuile en main, panneau des joueurs, menus
+  tiles-art/   Dessin SVG d'une tuile à partir de sa description (style « Pierre et pré »)
+```
+
+### Principes du moteur
+- **Fonctions pures** : `appliquer(état, action) → nouvel état`. Aucun effet de bord.
+- **Déterministe** : la pioche est mélangée à partir d'une graine. Même graine + même suite d'actions = même partie. Cela sert à la sauvegarde, aux tests, au rejeu et plus tard à la synchronisation en ligne.
+- **Actions** : `poserTuile(x, y, rotation)`, `poserPion(zone)` ou `passer`. L'évaluation est automatique.
+- **Coups légaux** : le moteur fournit la liste des placements valides pour la tuile en main, et des zones où un pion peut être posé. L'interface et l'IA s'en servent toutes les deux.
+- **Événements** : chaque action produit des événements (zone complétée, points marqués, pion rendu) que l'interface peut animer.
+
+### Modèle d'une tuile
+Chaque côté de la tuile est découpé en 3 segments (gauche, centre, droite), soit 12 segments au total. On a besoin de ce découpage pour séparer les prés de part et d'autre d'une route.
+
+Une tuile est décrite par :
+- ses **zones** : type (route, ville, pré, abbaye), les segments de bord qu'elle touche, et pour une ville la présence d'un blason ;
+- pour chaque pré, les **villes de la tuile qui le touchent** (pour compter les paysans) ;
+- le **point où l'on pose un pion** dans chaque zone (pour l'affichage) ;
+- le **nombre d'exemplaires** dans la pioche, et la tuile de départ.
+
+La composition de la pioche (72 tuiles, 24 types) est décrite dans [design/tiles/base/tuiles.json](design/tiles/base/tuiles.json) : nom, fichier SVG, nombre d'exemplaires, bords et zones de chaque type, avec les 12 segments numérotés en sens horaire (N 0–2, E 3–5, S 6–8, O 9–11). Les SVG sont produits par [design/tiles/generateur.py](design/tiles/generateur.py). `tiles.ts` reprendra ce fichier.
+
+Nom des fichiers : une description en français, puis le code des bords dans l'ordre N, E, S, O (V = ville, R = route, P = pré). Exemple : `ville-angle-route-blason_VRRV.svg`.
+
+État au 2026-11-19 : les 24 types sont générés, 72 exemplaires au total. La tuile de départ est l'un des 4 exemplaires de `ville-route-droite_VRPR` (champ `tuile_de_depart` dans le JSON). L'abbaye est une zone de type `abbaye` sans segment de bord. Les nombres d'exemplaires ont été vérifiés le 2026-11-19 sur le tableau de composition fourni par l'utilisateur.
+
+### Zones et score
+- Les zones sont fusionnées entre tuiles voisines avec une structure **union-find**.
+- Pour chaque zone, on suit : les tuiles qu'elle contient, ses blasons, ses bords encore ouverts et les pions posés.
+- Une zone est complète quand elle n'a plus aucun bord ouvert. Une abbaye est complète quand ses 8 voisines sont posées.
+- Majorité : les joueurs ayant le plus de pions dans la zone marquent tous la totalité des points.
+
+## 6. IA
+
+| Niveau | Comportement |
+|---|---|
+| Facile | Choisit un coup valide au hasard, avec une légère préférence pour poser un pion. |
+| Moyen | Évalue chaque coup : points immédiats, valeur potentielle des zones en cours, pions encore disponibles. Prend le meilleur. |
+| Difficile | Recherche Monte-Carlo (MCTS) sur les prochains coups, en simulant les tuiles encore dans la pioche. Temps de réflexion limité (≈ 1 s). |
+
+L'IA tourne dans un **Web Worker** pour ne pas bloquer l'interface. Elle ne voit que ce qu'un joueur voit : elle connaît le contenu restant de la pioche, mais pas son ordre.
+
+## 7. Interface (ordinateur)
+
+- **Plateau** : déplacement en glissant, zoom à la molette, bouton pour recentrer.
+- **Tuile en main** : affichée dans un coin. Rotation avec `R` ou clic droit. Les emplacements où elle peut être posée sont surlignés, et un aperçu suit la souris.
+- **Pose du pion** : après la pose de la tuile, les zones où l'on peut placer un pion s'affichent sur la tuile. Clic pour poser, ou bouton « Passer ».
+- **Panneau des joueurs** : couleur, score, pions restants. Le joueur actif est mis en avant.
+- **Tour des IA** : leurs coups sont joués avec une courte animation, à une vitesse réglable.
+- **Fin de partie** : classement et détail des points par type de zone.
+
+Direction artistique : on part de [DESIGN.md](DESIGN.md) (pierre, prés, blasons, Cinzel/Alegreya), adaptée à un écran de jeu. Les tuiles suivent le style **« Pierre et pré »** décrit dans DESIGN.md : aplats aux couleurs vives, volumes et ombres en aplat, arbres et fleurs en décor, détails assez gros pour rester lisibles à petite taille.
+
+## 8. Sauvegarde
+
+La graine et la liste des actions de la partie en cours sont enregistrées dans `localStorage` après chaque coup. À la réouverture, on rejoue les actions pour retrouver l'état. Si la sauvegarde est absente ou illisible, on propose une nouvelle partie.
+
+## 9. Tests
+
+- Tests unitaires du moteur (Vitest) : placements valides et invalides, fusions de zones, chaque règle de score, égalités, évaluation finale, prés.
+- Les exemples chiffrés du livret deviennent des cas de test (route de 3 tuiles = 3 points, ville de 8 points, abbaye de 9 points, pré de 9/12/6 points…).
+- Parties complètes IA contre IA : vérifier qu'aucune ne plante et que les scores restent cohérents.
+
+## 10. Étapes
+
+1. **Moteur** : tuiles, plateau, placement, zones, score, avec ses tests. Pas d'interface. ✅ Fait le 2026-11-19 dans `src/engine/` (18 tests Vitest : `npm test`).
+2. **Plateau jouable** : rendu SVG, pose de tuiles et de pions, partie à plusieurs humains sur le même écran pour tester.
+3. **IA** : facile et moyen, puis difficile dans un Web Worker.
+4. **Habillage** : écran d'accueil, nouvelle partie, fin de partie, sauvegarde, illustrations des tuiles.
+5. **En ligne** (plus tard) : serveur qui fait autorité et utilise le même moteur, salons de partie.
+
+## 11. Questions ouvertes ❓
+
+- Vérifier que le nom « Aigues-Mortes » est libre (jeux existants, nom de domaine).
+- Niveau de détail final des tuiles (masquer les plus petits détails à faible zoom ?).
+- Faut-il des règles optionnelles (par ex. ne pas révéler la tuile suivante, ou une variante d'évaluation) ?
+- Hébergement de la v1 : site statique (Vercel, Netlify, GitHub Pages…) ?
+- Plus tard, pour le jeu en ligne : quel serveur (Node + WebSocket, ou un service géré) ?

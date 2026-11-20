@@ -1,0 +1,425 @@
+"""Générateur des tuiles d'Aigues-Mortes, style « Pierre et pré » (voir DESIGN.md).
+
+Usage : python3 -I design/tiles/generateur.py design/tiles/base
+
+Chaque tuile est décrite par ses villes, ses routes, son village éventuel et
+ses zones (pour le moteur). Le dessin respecte les règles de DESIGN.md :
+routes au milieu des bords et perpendiculaires, villes qui touchent leurs
+côtés sur toute la longueur, maisons alignées, blason dessiné en dernier.
+
+Segments de bord (sens horaire, 3 par côté) :
+  N : 0 gauche, 1 centre, 2 droite      E : 3 haut, 4 centre, 5 bas
+  S : 6 droite, 7 centre, 8 gauche      O : 9 bas, 10 centre, 11 haut
+"""
+import json, os, random, re, sys, zlib
+
+C = dict(
+    pre="#8CC152", pre2="#82B849", pre3="#7DB244", touffe="#5C9430", ombre="#679E39",
+    sol="#F1DDB0", rue="#E6CC97",
+    mur="#FFF0CF", mur_o="#F0D9A6",
+    toit="#E05A36", toit_o="#C44A2B", toit_l="#B03F23", toit3="#D9532F",
+    fen="#3F4B63", bois="#8A5528", bois_o="#6E431E",
+    fl1="#E8404A", fl2="#9C7BD6", fl3="#F2C14E",
+    arbre="#3F9A48", arbre_o="#2F7D3A", roc="#C9C0AE", roc_o="#B0A691",
+    chemin="#FFF5DC", orn="#F0E0B6", bord="#DDBE7C", gravier="#E6CF98",
+    rp_o="#B08F52", rp="#E8CB8A", rp_top="#F6E3B4", blason="#2B5797",
+)
+
+# ---------- géométrie ----------
+
+def rot(p, k):
+    """Rotation de k quarts de tour horaires autour du centre de la tuile."""
+    x, y = p
+    for _ in range(k % 4):
+        x, y = 200 - y, x
+    return (x, y)
+
+def bez(q, t):
+    u = 1 - t
+    return tuple(u**3*a + 3*u*u*t*b + 3*u*t*t*c + t**3*d for a, b, c, d in zip(*q))
+
+def sample(q, n=48):
+    return [bez(q, i / n) for i in range(n + 1)]
+
+def bez_d(q):
+    (a, b, c, d) = q
+    f = lambda p: f"{p[0]:g} {p[1]:g}"
+    return f"M{f(a)}C{f(b)} {f(c)} {f(d)}"
+
+def inside_poly(pt, poly):
+    x, y = pt
+    ok = False
+    for i in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[i], poly[i - 1]
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            ok = not ok
+    return ok
+
+def dist_min(p, pts):
+    return min(((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2) ** .5 for q in pts) if pts else 1e9
+
+def path_points(d, n=16):
+    """Points le long d'un chemin SVG simple (commandes absolues M H V C S)."""
+    toks = re.findall(r"[MHVCS]|-?[\d.]+", d)
+    pts, cur, last_c, i, cmd = [], (0, 0), None, 0, None
+    while i < len(toks):
+        if toks[i] in "MHVCS":
+            cmd = toks[i]; i += 1
+        num = lambda k: float(toks[i + k])
+        if cmd == "M":
+            cur = (num(0), num(1)); pts.append(cur); i += 2; last_c = None
+        elif cmd in "HV":
+            nxt = (num(0), cur[1]) if cmd == "H" else (cur[0], num(0))
+            pts += [(cur[0] + (nxt[0] - cur[0]) * k / n, cur[1] + (nxt[1] - cur[1]) * k / n) for k in range(1, n + 1)]
+            cur, last_c, i = nxt, None, i + 1
+        elif cmd == "C":
+            q = (cur, (num(0), num(1)), (num(2), num(3)), (num(4), num(5)))
+            pts += sample(q, n)[1:]; cur, last_c, i = q[3], q[2], i + 6
+        elif cmd == "S":
+            c1 = (2 * cur[0] - last_c[0], 2 * cur[1] - last_c[1]) if last_c else cur
+            q = (cur, c1, (num(0), num(1)), (num(2), num(3)))
+            pts += sample(q, n)[1:]; cur, last_c, i = q[3], q[2], i + 4
+    return pts
+
+CORNERS = [(0, 0), (200, 0), (200, 200), (0, 200)]
+
+# Formes de ville canoniques (orientation : ville au nord). Une forme = son rempart
+# (courbe de Bézier) + les coins de tuile qui ferment la zone de ville.
+SHAPES = {
+    "cap":    dict(walls=[((0, 0), (40, 82), (160, 82), (200, 0))], close=[]),
+    "cap_s":  dict(walls=[((0, 0), (40, 74), (160, 74), (200, 0))], close=[]),   # cap plus plat (deux villes)
+    "cap_a":  dict(walls=[((0, 0), (90, 64), (160, 74), (200, 0))], close=[]),   # cap qui s'écarte du coin gauche
+    "cap_b":  dict(walls=[((0, 0), (40, 74), (110, 64), (200, 0))], close=[]),   # cap qui s'écarte du coin droit
+    "angle":  dict(walls=[((200, 0), (140, 40), (40, 140), (0, 200))], close=[(0, 0)]),  # nord + ouest
+    "trois":  dict(walls=[((0, 200), (40, 128), (160, 128), (200, 200))], close=[(200, 0), (0, 0)]),
+    "bande":  dict(walls=[((0, 0), (60, 62), (140, 62), (200, 0)), ((200, 200), (140, 138), (60, 138), (0, 200))], close=[]),
+}
+
+def city(shape, k):
+    """Retourne (polygone, remparts) d'une forme de ville tournée de k quarts de tour."""
+    sh = SHAPES.get(shape, dict(walls=[]))
+    walls = [tuple(rot(p, k) for p in w) for w in sh["walls"]]
+    if shape == "pleine":
+        return [(0, 0), (200, 0), (200, 200), (0, 200)], []
+    if shape == "bande":
+        poly = sample(walls[0]) + sample(walls[1])
+    elif shape == "trois":
+        poly = sample(walls[0]) + [rot(p, k) for p in [(200, 0), (0, 0)]]
+    elif shape == "angle":
+        poly = sample(walls[0]) + [rot((0, 0), k)]
+    else:  # cap : le rempart va d'un coin à l'autre du même côté
+        poly = sample(walls[0])
+    return poly, walls
+
+# ---------- dessin ----------
+
+def road_svg(d):
+    s = '<g fill="none">'
+    for col, w in (("bord", 22), ("orn", 17), ("chemin", 11), ("orn", 7), ("chemin", 5)):
+        s += f'<path d="{d}" stroke="{C[col]}" stroke-width="{w}"/>'
+    return s + "</g>"
+
+def wall_svg(q):
+    d = bez_d(q)
+    return (f'<g fill="none">'
+            f'<path d="{d}" stroke="{C["ombre"]}" stroke-width="19"/>'
+            f'<path d="{d}" stroke="{C["rp_o"]}" stroke-width="16" stroke-dasharray="6 4"/>'
+            f'<path d="{d}" stroke="{C["rp"]}" stroke-width="14" stroke-dasharray="4 6" stroke-dashoffset="-1"/>'
+            f'<path d="{d}" stroke="{C["rp_o"]}" stroke-width="11"/>'
+            f'<path d="{d}" stroke="{C["rp"]}" stroke-width="9"/>'
+            f'<path d="{d}" stroke="{C["rp_top"]}" stroke-width="3"/></g>')
+
+def house(x, y, w, roof):
+    h, r = 15, 11
+    s = f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{C["mur"]}"/>'
+    s += f'<polygon points="{x-1},{y+1} {x+3},{y-r} {x+w-3},{y-r} {x+w+1},{y+1}" fill="{roof}"/>'
+    s += f'<path d="M{x+1} {y-5}H{x+w-1}" stroke="{C["toit_l"]}" stroke-width="1.4"/>'
+    s += f'<rect x="{x+w//2-6}" y="{y+5}" width="5" height="10" fill="{C["bois"]}"/>'
+    s += f'<rect x="{x+w//2+3}" y="{y+5}" width="5" height="5" fill="{C["fen"]}"/>'
+    return s
+
+def houses(rng, poly, wall_pts, avoid=lambda x, y: False):
+    """Rangées de maisons mitoyennes alignées, ruelle toutes les 5–6 maisons."""
+    def ok(x, y):
+        for p in ((x, y - 12), (x, y + 17)):
+            if not inside_poly(p, poly) or avoid(*p) or dist_min(p, wall_pts) < 8:
+                return False
+        return True
+    out = []
+    for row, y in enumerate(range(12, 215, 27)):
+        x, run = -10 + (row % 2) * 14, 0
+        while x < 205:
+            w = rng.choice([22, 24, 26])
+            if ok(x, y) and ok(x + w, y):
+                out.append(f'<rect x="{x-2}" y="{y+14}" width="{w+4}" height="5" fill="{C["rue"]}"/>')
+                if run == 0:
+                    out.append(f'<rect x="{x}" y="{y}" width="4" height="15" fill="{C["mur_o"]}"/>')
+                out.append(house(x, y, w, C["toit"] if run % 2 == 0 else C["toit3"]))
+                run += 1
+                x += w
+                if run >= rng.choice([5, 6]):
+                    x, run = x + 5, 0
+            else:
+                x, run = x + 4, 0
+    return "".join(out)
+
+def gate(x, y):
+    s = f'<rect x="{x-14}" y="{y-14}" width="28" height="22" fill="{C["mur"]}"/>'
+    s += f'<rect x="{x-14}" y="{y-14}" width="6" height="22" fill="{C["mur_o"]}"/>'
+    s += f'<g fill="{C["mur"]}">' + "".join(f'<rect x="{x-14+i*8}" y="{y-19}" width="5" height="6"/>' for i in range(4)) + "</g>"
+    s += f'<path d="M{x-7} {y+8}v-10a7 7 0 0 1 14 0v10z" fill="{C["bois"]}"/>'
+    s += f'<path d="M{x} {y-9}v17" stroke="{C["bois_o"]}" stroke-width="1.4"/>'
+    return s
+
+def shield(x, y):
+    p = "M0 0h26v13c0 9-6 15-13 18C6 28 0 22 0 13z"
+    return (f'<g transform="translate({x} {y})">'
+            f'<path d="{p}" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>'
+            f'<path d="{p}" fill="#fff" stroke="{C["blason"]}" stroke-width="2.2"/>'
+            f'<path d="M13 0h13v13c0 9-6 15-13 18z" fill="{C["blason"]}"/></g>')
+
+def village(cx, cy):
+    s = f'<ellipse cx="{cx}" cy="{cy+4}" rx="32" ry="22" fill="{C["ombre"]}"/>'
+    s += f'<ellipse cx="{cx}" cy="{cy}" rx="30" ry="20" fill="{C["rue"]}"/>'
+    for hx, hy, w in ((cx - 24, cy - 14, 22), (cx + 3, cy - 18, 22), (cx - 11, cy + 2, 24)):
+        s += f'<rect x="{hx}" y="{hy}" width="4" height="15" fill="{C["mur_o"]}"/>' + house(hx, hy, w, C["toit"])
+    return s
+
+def abbey():
+    """Abbaye validée (design/tiles/abbaye-route.svg), centrée sur la tuile."""
+    return f'''<ellipse cx="104" cy="131" rx="56" ry="10" fill="{C["ombre"]}"/>
+<path d="M58 131v-8h12v8M140 131v-8h14v8" fill="#E8D6AE"/>
+<g stroke="{C["touffe"]}" stroke-width="2" stroke-linecap="round"><path d="M142 123v-6M147 123v-7M152 123v-6"/></g>
+<rect x="62" y="82" width="66" height="46" fill="{C["mur"]}"/><rect x="62" y="82" width="10" height="46" fill="{C["mur_o"]}"/>
+<g stroke="#EAD3A0" stroke-width="1.4"><path d="M72 94H128M72 106H128M72 118H128M84 82v12M104 94v12M118 82v12M90 106v12M114 106v12"/></g>
+<path d="M62 128v-40l-4 4v36zM128 128v-40l4 4v36z" fill="{C["mur_o"]}"/>
+<polygon points="56,84 95,56 134,84" fill="{C["toit"]}"/><polygon points="56,84 95,56 95,84" fill="{C["toit_o"]}"/>
+<path d="M68 79H122M75 73H115M83 67H107M89 62H101" stroke="{C["toit_l"]}" stroke-width="1.4"/>
+<circle cx="95" cy="73" r="4.5" fill="{C["mur"]}"/><circle cx="95" cy="73" r="3" fill="{C["fen"]}"/><path d="M95 70v6M92 73h6" stroke="{C["fl3"]}" stroke-width="1.2"/>
+<rect x="124" y="58" width="24" height="70" fill="{C["mur"]}"/><rect x="124" y="58" width="6" height="70" fill="{C["mur_o"]}"/>
+<g stroke="#EAD3A0" stroke-width="1.4"><path d="M130 96H148M130 110H148M139 96v14"/></g>
+<polygon points="120,60 136,34 152,60" fill="{C["toit"]}"/><polygon points="120,60 136,34 136,60" fill="{C["toit_o"]}"/>
+<path d="M126 54H146M131 46H141" stroke="{C["toit_l"]}" stroke-width="1.4"/>
+<path d="M136 26V36M132 30H140" stroke="#7A4E22" stroke-width="2" stroke-linecap="round"/>
+<path d="M130 76a6 6 0 0 1 12 0v11h-12z" fill="{C["fen"]}"/><path d="M133 80a3 3 0 0 1 6 0v3h-6z" fill="{C["fl3"]}"/>
+<path d="M88 128v-19a7 7 0 0 1 14 0v19z" fill="{C["bois"]}"/>
+<path d="M95 102v26" stroke="{C["bois_o"]}" stroke-width="1.4"/><circle cx="99" cy="117" r="1.2" fill="{C["fl3"]}"/>
+<path d="M76 98a4 4 0 0 1 8 0v9h-8zM108 98a4 4 0 0 1 8 0v9h-8z" fill="{C["fen"]}"/>
+<path d="M80 94v13M112 94v13" stroke="{C["mur"]}" stroke-width="1"/>
+<rect x="84" y="128" width="22" height="3" fill="#E8D6AE"/>'''
+
+def tower(x, y, r=17):
+    s = f'<rect x="{x-r}" y="{y-r*.4:.1f}" width="{2*r}" height="{r*1.3:.1f}" fill="{C["mur"]}"/>'
+    s += f'<rect x="{x-r}" y="{y-r*.4:.1f}" width="{r*.5:.1f}" height="{r*1.3:.1f}" fill="{C["mur_o"]}"/>'
+    s += f'<ellipse cx="{x}" cy="{y+r*.9:.1f}" rx="{r}" ry="{r*.3:.1f}" fill="{C["mur"]}"/>'
+    s += f'<polygon points="{x-r-2},{y-r*.3:.1f} {x},{y-r*2.1:.1f} {x+r+2},{y-r*.3:.1f}" fill="{C["toit"]}"/>'
+    s += f'<polygon points="{x-r-2},{y-r*.3:.1f} {x},{y-r*2.1:.1f} {x},{y-r*.3:.1f}" fill="{C["toit_o"]}"/>'
+    s += f'<rect x="{x+r*.2:.1f}" y="{y+r*.05:.1f}" width="{r*.35:.1f}" height="{r*.5:.1f}" fill="{C["fen"]}"/>'
+    return s
+
+def tuft(x, y):
+    return f"M{x:.0f} {y:.0f}l3-7 3 7"
+
+def tree_pin(x, y):
+    return (f'<ellipse cx="{x}" cy="{y+20}" rx="14" ry="4" fill="{C["ombre"]}"/>'
+            f'<rect x="{x-3}" y="{y}" width="6" height="20" fill="{C["bois"]}"/>'
+            f'<ellipse cx="{x}" cy="{y-4}" rx="20" ry="9" fill="{C["arbre_o"]}"/>'
+            f'<ellipse cx="{x-4}" cy="{y-7}" rx="12" ry="5" fill="{C["arbre"]}"/>')
+
+def tree_cypres(x, y):
+    return (f'<ellipse cx="{x}" cy="{y+2}" rx="9" ry="3" fill="{C["ombre"]}"/>'
+            f'<path d="M{x} {y}c-7 0-8-10-6-22s4-18 6-20c2 2 4 8 6 20s1 22-6 22z" fill="{C["arbre_o"]}"/>'
+            f'<path d="M{x} {y}c-4 0-5-10-4-22s2-16 4-20z" fill="{C["arbre"]}"/>')
+
+def rocks(x, y):
+    return (f'<ellipse cx="{x+8}" cy="{y+2}" rx="14" ry="3.5" fill="{C["ombre"]}"/>'
+            f'<path d="M{x} {y}l7-11 9 3 4 8z" fill="{C["roc"]}"/><path d="M{x+7} {y-11}l9 3 4 8h-11z" fill="{C["roc_o"]}"/>'
+            f'<path d="M{x+20} {y+4}l4-6 6 2 2 5z" fill="{C["roc"]}"/>')
+
+# ---------- tuiles ----------
+# routes : chemins SVG (prolongés au-delà du bord, coupés par le cadre)
+R_E_S = "M215 100H190C150 100 100 150 100 190V215"
+R_O_S = "M-15 100H10C50 100 100 150 100 190V215"
+R_N_S = "M100 -15V215"
+TO_CENTER = {  # route du milieu d'un bord jusqu'au village (cx, cy)
+    "N": lambda cx, cy: f"M100 -15V{cy}",
+    "S": lambda cx, cy: f"M100 215V{cy}",
+    "E": lambda cx, cy: f"M215 100H170C140 100 {cx+10} {cy} {cx} {cy}",
+    "O": lambda cx, cy: f"M-15 100H30C60 100 {cx-10} {cy} {cx} {cy}",
+}
+
+def V(seg, blason=False): return dict(type="ville", segments=seg, blason=blason)
+def R(seg): return dict(type="route", segments=seg)
+def P(seg, villes=()): return dict(type="pre", segments=seg, villes=list(villes))
+
+R_ABBAYE = "M100 128C96 146 110 156 106 168C102 178 100 182 100 186V215"
+R_DEPART = "M-15 100H20C60 100 70 112 100 112S140 100 180 100H215"
+TOUS = list(range(12))
+
+TILES = [
+    dict(id="abbaye_PPPP", nom="Abbaye", n=4, abbaye=True,
+         zones=[dict(type="abbaye", segments=[]), P(TOUS)]),
+    dict(id="abbaye-route_PPRP", nom="Abbaye avec route", n=2, abbaye=True, routes=[R_ABBAYE],
+         zones=[dict(type="abbaye", segments=[]), R([7]), P([8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6])]),
+    dict(id="ville-4-cotes-blason_VVVV", nom="Ville sur les 4 côtés, avec blason", n=1, villes=[("pleine", 0)], place=True, blason=True,
+         zones=[V(TOUS, True)]),
+    dict(id="ville-route-droite_VRPR", nom="Ville sur un côté et route droite (dont la tuile de départ)", n=4, villes=[("cap", 0)], routes=[R_DEPART],
+         depart=True, zones=[V([0, 1, 2]), R([4, 10]), P([3, 11], [0]), P([5, 6, 7, 8, 9])]),
+    # id, nom, bords N E S O, exemplaires, villes [(forme, rotation)], routes, village, blason, zones
+    dict(id="ville-1-cote_VPPP", nom="Ville sur un côté", n=5, villes=[("cap", 0)],
+         zones=[V([0, 1, 2]), P(list(range(3, 12)), [0])]),
+    dict(id="ville-traversante-blason_PVPV", nom="Ville traversante, avec blason", n=2, villes=[("bande", 0)], blason=True,
+         zones=[V([3, 4, 5, 9, 10, 11], True), P([0, 1, 2], [0]), P([6, 7, 8], [0])]),
+    dict(id="ville-traversante_PVPV", nom="Ville traversante", n=1, villes=[("bande", 0)],
+         zones=[V([3, 4, 5, 9, 10, 11]), P([0, 1, 2], [0]), P([6, 7, 8], [0])]),
+    dict(id="2-villes-opposees_VPVP", nom="Deux villes sur des côtés opposés", n=3, villes=[("cap_s", 0), ("cap_s", 2)],
+         zones=[V([0, 1, 2]), V([6, 7, 8]), P([3, 4, 5, 9, 10, 11], [0, 1])]),
+    dict(id="2-villes-en-angle_VPPV", nom="Deux villes sur des côtés voisins", n=2, villes=[("cap_a", 0), ("cap_b", 3)],
+         zones=[V([0, 1, 2]), V([9, 10, 11]), P([3, 4, 5, 6, 7, 8], [0, 1])]),
+    dict(id="ville-route-courbe-droite_VRRP", nom="Ville sur un côté, route courbe à droite", n=3, villes=[("cap", 0)], routes=[R_E_S],
+         zones=[V([0, 1, 2]), R([4, 7]), P([5, 6]), P([3, 8, 9, 10, 11], [0])]),
+    dict(id="ville-route-courbe-gauche_VPRR", nom="Ville sur un côté, route courbe à gauche", n=3, villes=[("cap", 0)], routes=[R_O_S],
+         zones=[V([0, 1, 2]), R([10, 7]), P([8, 9]), P([3, 4, 5, 6, 11], [0])]),
+    dict(id="ville-carrefour-3-routes_VRRR", nom="Ville sur un côté, carrefour à 3 routes", n=3, villes=[("cap", 0)],
+         village=(100, 118, "ESO"),
+         zones=[V([0, 1, 2]), R([4]), R([7]), R([10]), P([3, 11], [0]), P([5, 6]), P([8, 9])]),
+    dict(id="ville-angle-blason_VVPP", nom="Ville en angle, avec blason", n=2, villes=[("angle", 1)], blason=True,
+         zones=[V([0, 1, 2, 3, 4, 5], True), P(list(range(6, 12)), [0])]),
+    dict(id="ville-angle_VVPP", nom="Ville en angle", n=3, villes=[("angle", 1)],
+         zones=[V([0, 1, 2, 3, 4, 5]), P(list(range(6, 12)), [0])]),
+    dict(id="ville-angle-route-blason_VRRV", nom="Ville en angle et route courbe, avec blason", n=2, villes=[("angle", 0)], routes=[R_E_S], blason=True,
+         zones=[V([0, 1, 2, 9, 10, 11], True), R([4, 7]), P([5, 6]), P([3, 8], [0])]),
+    dict(id="ville-angle-route_VRRV", nom="Ville en angle et route courbe", n=3, villes=[("angle", 0)], routes=[R_E_S],
+         zones=[V([0, 1, 2, 9, 10, 11]), R([4, 7]), P([5, 6]), P([3, 8], [0])]),
+    dict(id="ville-3-cotes-blason_VVPV", nom="Ville sur 3 côtés, avec blason", n=1, villes=[("trois", 0)], blason=True,
+         zones=[V([0, 1, 2, 3, 4, 5, 9, 10, 11], True), P([6, 7, 8], [0])]),
+    dict(id="ville-3-cotes_VVPV", nom="Ville sur 3 côtés", n=3, villes=[("trois", 0)],
+         zones=[V([0, 1, 2, 3, 4, 5, 9, 10, 11]), P([6, 7, 8], [0])]),
+    dict(id="ville-3-cotes-route-blason_VVRV", nom="Ville sur 3 côtés et route, avec blason", n=2, villes=[("trois", 0)], routes=["M100 150V215"], porte=True, blason=True,
+         zones=[V([0, 1, 2, 3, 4, 5, 9, 10, 11], True), R([7]), P([6], [0]), P([8], [0])]),
+    dict(id="ville-3-cotes-route_VVRV", nom="Ville sur 3 côtés et route", n=1, villes=[("trois", 0)], routes=["M100 150V215"], porte=True,
+         zones=[V([0, 1, 2, 3, 4, 5, 9, 10, 11]), R([7]), P([6], [0]), P([8], [0])]),
+    dict(id="route-droite_RPRP", nom="Route droite", n=8, routes=[R_N_S],
+         zones=[R([1, 7]), P([2, 3, 4, 5, 6]), P([8, 9, 10, 11, 0])]),
+    dict(id="route-courbe_PPRR", nom="Route courbe", n=9, routes=[R_O_S],
+         zones=[R([10, 7]), P([8, 9]), P([0, 1, 2, 3, 4, 5, 6, 11])]),
+    dict(id="carrefour-3-routes_PRRR", nom="Carrefour à 3 routes", n=4, village=(100, 104, "ESO"),
+         zones=[R([4]), R([7]), R([10]), P([11, 0, 1, 2, 3]), P([5, 6]), P([8, 9])]),
+    dict(id="carrefour-4-routes_RRRR", nom="Carrefour à 4 routes", n=1, village=(100, 100, "NESO"),
+         zones=[R([1]), R([4]), R([7]), R([10]), P([2, 3]), P([5, 6]), P([8, 9]), P([11, 0])]),
+]
+
+def edges_of(code):
+    return list(code.split("_")[-1])
+
+def draw(t):
+    rng = random.Random(zlib.crc32(t["id"].encode()))
+    cities = [city(s, k) for s, k in t.get("villes", [])]
+    routes = list(t.get("routes", []))
+    vil = t.get("village")
+    if vil:
+        cx, cy, dirs = vil
+        routes += [TO_CENTER[d](cx, cy) for d in dirs]
+    road_pts = [p for d in routes for p in path_points(d)]
+    def near_road(x, y, r):
+        if dist_min((x, y), road_pts) < r + 13: return True
+        if vil and ((x - vil[0]) ** 2 / 44 ** 2 + (y - vil[1]) ** 2 / 34 ** 2) < 1: return True
+        if t.get("abbaye") and ((x - 100) ** 2 / 66 ** 2 + (y - 92) ** 2 / 56 ** 2) < 1: return True
+        return False
+    wall_pts = [p for poly, walls in cities for w in walls for p in sample(w, 40)]
+    def free(x, y, r):
+        if not (r < x < 200 - r and r < y < 200 - r): return False
+        if any(inside_poly((x, y), poly) for poly, _ in cities): return False
+        if dist_min((x, y), wall_pts) < r + 14: return False
+        return not near_road(x, y, r)
+
+    b = f'<rect width="200" height="200" fill="{C["pre"]}"/>'
+    b += f'<path d="M0 0H200V60C150 48 120 70 80 58S20 40 0 52Z" fill="{C["pre2"]}"/>'
+    b += f'<path d="M0 150C40 140 70 160 110 150S170 140 200 150V200H0Z" fill="{C["pre3"]}"/>'
+    # décors du pré
+    deco, tufts = "", ""
+    big = rng.random() < .8
+    for _ in range(300 if big else 0):
+        x, y = rng.uniform(20, 180), rng.uniform(30, 180)
+        if free(x, y, 22):
+            deco += rng.choice([tree_pin, tree_cypres, rocks])(round(x), round(y))
+            break
+    for _ in range(400):
+        x, y = rng.uniform(8, 192), rng.uniform(14, 194)
+        if free(x, y, 6) and len(tufts) < 160:
+            tufts += tuft(x, y)
+    for _ in range(300):
+        x, y = rng.uniform(8, 192), rng.uniform(8, 192)
+        if free(x, y, 7) and deco.count("<circle") < 10:
+            col = rng.choice([C["fl1"], C["fl2"], C["fl1"], C["fl3"]])
+            deco += f'<g fill="{col}"><circle cx="{x:.0f}" cy="{y:.0f}" r="2.2"/><circle cx="{x+5:.0f}" cy="{y+4:.0f}" r="2.2"/></g>'
+    b += f'<path d="{tufts}" stroke="{C["touffe"]}" stroke-width="2" stroke-linecap="round" fill="none"/>' + deco
+    for d in routes:
+        b += road_svg(d)
+    # villes
+    defs = ""
+    for i, (poly, walls) in enumerate(cities):
+        pts = " ".join(f"{x:.1f},{y:.1f}" for x, y in poly)
+        defs += f'<clipPath id="v{i}"><polygon points="{pts}"/></clipPath>'
+        b += f'<polygon points="{pts}" fill="{C["sol"]}"/>'
+        wp = [p for w in walls for p in sample(w, 40)]
+        avoid = (lambda x, y: 78 < x < 122 and y > 112) if t.get("porte") else (lambda x, y: False)
+        if t.get("place"):
+            b += f'<ellipse cx="100" cy="112" rx="30" ry="16" fill="{C["rue"]}"/>'
+            avoid = lambda x, y: ((x - 100) ** 2 / 34 ** 2 + (y - 104) ** 2 / 26 ** 2) < 1
+        b += f'<g clip-path="url(#v{i})">' + houses(rng, poly, wp, avoid) + "</g>"
+    for poly, walls in cities:
+        for w in walls:
+            b += wall_svg(w)
+    if t.get("porte"):
+        gx, gy = bez(cities[0][1][0], .5)
+        b += gate(round(gx), round(gy) + 2)
+    if vil:
+        b += village(vil[0], vil[1])
+    if t.get("place"):
+        b += tower(100, 100)
+    if t.get("abbaye"):
+        b += abbey()
+    if t.get("blason"):
+        poly = cities[0][0]
+        for sx, sy in ((12, 10), (162, 10), (12, 84), (162, 84), (87, 84)):
+            box = [(sx - 4, sy - 4), (sx + 30, sy - 4), (sx - 4, sy + 35), (sx + 30, sy + 35)]
+            if all(inside_poly(p, poly) and dist_min(p, wall_pts) > 8 for p in box):
+                b += shield(sx, sy)
+                break
+        else:
+            raise SystemExit(f"pas de place pour le blason : {t['id']}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">\n'
+            f'<!-- {t["nom"]}. Aigues-Mortes, style « Pierre et pré », voir DESIGN.md. -->\n'
+            f'<defs>{defs}</defs>\n{b}\n</svg>\n')
+
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    manifest = []
+    for t in TILES:
+        open(f"{out}/{t['id']}.svg", "w").write(draw(t))
+        manifest.append(dict(id=t["id"], nom=t["nom"], fichier=f"{t['id']}.svg", exemplaires=t["n"],
+                             bords=dict(zip("NESO", edges_of(t["id"]))), blason=bool(t.get("blason")), **({"tuile_de_depart": "1 des exemplaires est la tuile de départ (verso foncé)"} if t.get("depart") else {}),
+                             zones=t["zones"]))
+    data = dict(
+        description="Types de tuiles d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+        segments="12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). "
+                 "Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans.",
+        total_exemplaires=sum(t["n"] for t in TILES),
+        tuiles=manifest,
+    )
+    json.dump(data, open(f"{out}/tuiles.json", "w"), ensure_ascii=False, indent=2)
+    cards = "".join(
+        f'<figure><img src="{t["id"]}.svg" alt="{t["nom"]}"><figcaption><b>×{t["n"]}</b> {t["nom"]}<code>{t["id"]}</code></figcaption></figure>'
+        for t in TILES)
+    open(f"{out}/apercu.html", "w").write(
+        '<!doctype html><meta charset="utf-8"><title>Tuiles Aigues-Mortes</title>'
+        '<style>body{margin:0;padding:24px;background:#eceee7;color:#1f2a22;font-family:Georgia,serif}'
+        '.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:20px}'
+        'figure{margin:0}img{width:100%;display:block;border-radius:4px}figcaption{font-size:14px;margin-top:6px}'
+        'code{display:block;font-size:11px;color:#586459;word-break:break-all}</style>'
+        f'<h1>Tuiles du jeu de base ({sum(t["n"] for t in TILES)} exemplaires, {len(TILES)} types)</h1><div class="g">{cards}</div>')
+    print(f"{len(TILES)} types, {data['total_exemplaires']} exemplaires")
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "design/tiles/base")

@@ -1,0 +1,91 @@
+/**
+ * Types de tuiles, lus depuis design/tiles/base/tuiles.json (source unique,
+ * produite par design/tiles/generateur.py).
+ *
+ * Segments de bord, 3 par côté, en sens horaire :
+ *   N : 0 gauche, 1 centre, 2 droite      E : 3 haut, 4 centre, 5 bas
+ *   S : 6 droite, 7 centre, 8 gauche      O : 9 bas, 10 centre, 11 haut
+ */
+import data from "../../design/tiles/base/tuiles.json";
+
+export type ZoneType = "ville" | "route" | "pre" | "abbaye";
+export type EdgeKind = "V" | "R" | "P";
+
+export interface Zone {
+  type: ZoneType;
+  /** Segments de bord touchés, dans l'orientation de référence. */
+  segments: number[];
+  blason?: boolean;
+  /** Pour un pré : rangs (parmi les zones de type ville de la tuile) des villes qu'il touche. */
+  villes?: number[];
+}
+
+export interface TileType {
+  id: string;
+  nom: string;
+  exemplaires: number;
+  blason: boolean;
+  zones: Zone[];
+  /** Index, dans `zones`, de chaque ville (pour résoudre `Zone.villes`). */
+  cityZoneIndex: number[];
+}
+
+export const START_TILE_ID = "ville-route-droite_VRPR";
+
+interface RawTile {
+  id: string;
+  nom: string;
+  exemplaires: number;
+  blason: boolean;
+  zones: Zone[];
+}
+
+export const TILE_TYPES: ReadonlyMap<string, TileType> = new Map(
+  (data.tuiles as RawTile[]).map((t) => {
+    const cityZoneIndex = t.zones.flatMap((z, i) => (z.type === "ville" ? [i] : []));
+    return [t.id, { id: t.id, nom: t.nom, exemplaires: t.exemplaires, blason: t.blason, zones: t.zones, cityZoneIndex }];
+  }),
+);
+
+export function tileType(id: string): TileType {
+  const t = TILE_TYPES.get(id);
+  if (!t) throw new Error(`Type de tuile inconnu : ${id}`);
+  return t;
+}
+
+/** Côté (0 N, 1 E, 2 S, 3 O) d'un segment. */
+export const sideOf = (segment: number): number => Math.floor(segment / 3);
+
+/** Segment après rotation de `rot` quarts de tour dans le sens horaire. */
+export const rotateSegment = (segment: number, rot: number): number => (segment + 3 * rot) % 12;
+
+/** Segment de la tuile voisine qui touche ce segment. */
+export function facingSegment(segment: number): number {
+  const side = sideOf(segment);
+  return side === 0 || side === 2 ? 8 - segment : 14 - segment;
+}
+
+/** Décalage (dx, dy) vers la tuile voisine d'un côté. y augmente vers le sud. */
+export const SIDE_OFFSET: ReadonlyArray<readonly [number, number]> = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+];
+
+const KIND: Record<Exclude<ZoneType, "abbaye">, EdgeKind> = { ville: "V", route: "R", pre: "P" };
+
+/** Nature de chacun des 12 segments d'une tuile posée avec une rotation donnée. */
+export function edgeKinds(type: TileType, rot: number): EdgeKind[] {
+  const kinds: EdgeKind[] = new Array(12).fill("P");
+  for (const z of type.zones) {
+    if (z.type === "abbaye") continue;
+    for (const s of z.segments) kinds[rotateSegment(s, rot)] = KIND[z.type];
+  }
+  return kinds;
+}
+
+/** Pioche complète : chaque type répété selon son nombre d'exemplaires. */
+export function fullDeck(): string[] {
+  return [...TILE_TYPES.values()].flatMap((t) => new Array<string>(t.exemplaires).fill(t.id));
+}

@@ -1,0 +1,262 @@
+/**
+ * Déroulement d'une partie. Le moteur est pur : `apply(état, action)` renvoie
+ * un nouvel état sans modifier l'ancien. Même graine + mêmes actions = même partie.
+ */
+import { type Board, type Placement, canPlace, legalPlacementsFor, posKey, surroundingCount } from "./board";
+import { type Feature, type Features, addMeeple, addTile, featureOf, find, majority, nodeKey } from "./features";
+import { shuffle } from "./rng";
+import { START_TILE_ID, fullDeck, tileType, type ZoneType } from "./tiles";
+
+export const MEEPLES_PER_PLAYER = 7;
+
+export type ScoreKind = ZoneType;
+
+export interface Player {
+  name: string;
+  score: number;
+  /** Pions encore dans la réserve. */
+  meeples: number;
+  breakdown: Record<ScoreKind, number>;
+}
+
+export interface ScoreEvent {
+  turn: number;
+  /** Joueurs qui marquent (plusieurs en cas d'égalité). */
+  players: number[];
+  points: number;
+  kind: ScoreKind;
+  /** Évaluation finale (zone incomplète ou pré). */
+  final: boolean;
+  /** Tuiles de la zone évaluée. */
+  tiles: string[];
+}
+
+export type Phase = "tile" | "meeple" | "end";
+
+export interface GameState {
+  seed: number;
+  turn: number;
+  players: Player[];
+  current: number;
+  phase: Phase;
+  board: Board;
+  features: Features;
+  /** Pioche restante, dans l'ordre. */
+  deck: string[];
+  /** Tuile à poser (phase "tile"). */
+  tile: string | null;
+  /** Dernière tuile posée (phase "meeple"). */
+  lastPlaced: string | null;
+  /** Tuiles impossibles à poser, retirées du jeu. */
+  discarded: string[];
+  log: ScoreEvent[];
+}
+
+export type Action =
+  | { type: "place"; x: number; y: number; rot: number }
+  | { type: "meeple"; zone: number }
+  | { type: "pass" };
+
+export interface NewGameOptions {
+  players: string[];
+  seed: number;
+  /** Ordre imposé de la pioche (tests). Par défaut, pioche complète mélangée sans la tuile de départ. */
+  deck?: string[];
+}
+
+export function createGame({ players, seed, deck }: NewGameOptions): GameState {
+  if (players.length < 2 || players.length > 6) throw new Error("Il faut entre 2 et 6 joueurs.");
+  const pool = fullDeck();
+  pool.splice(pool.indexOf(START_TILE_ID), 1);
+  const state: GameState = {
+    seed,
+    turn: 1,
+    players: players.map((name) => ({
+      name,
+      score: 0,
+      meeples: MEEPLES_PER_PLAYER,
+      breakdown: { route: 0, ville: 0, abbaye: 0, pre: 0 },
+    })),
+    current: 0,
+    phase: "tile",
+    board: {},
+    features: { parent: {}, data: {} },
+    deck: deck ? [...deck] : shuffle(pool, seed),
+    tile: null,
+    lastPlaced: null,
+    discarded: [],
+    log: [],
+  };
+  const start = { typeId: START_TILE_ID, rot: 0, x: 0, y: 0 };
+  state.board[posKey(0, 0)] = start;
+  addTile(state.features, state.board, start);
+  drawTile(state);
+  return state;
+}
+
+// ---------- requêtes ----------
+
+export function legalPlacements(state: GameState): Placement[] {
+  return state.phase === "tile" && state.tile ? legalPlacementsFor(state.board, state.tile) : [];
+}
+
+/** Zones de la dernière tuile posée où le joueur courant peut poser un pion. */
+export function legalMeeples(state: GameState): number[] {
+  if (state.phase !== "meeple" || !state.lastPlaced) return [];
+  if ((state.players[state.current] as Player).meeples === 0) return [];
+  const tile = state.board[state.lastPlaced];
+  if (!tile) return [];
+  const f = structuredClone(state.features);
+  return tileType(tile.typeId).zones.flatMap((_, i) =>
+    featureOf(f, nodeKey(tile.x, tile.y, i)).meeples.length === 0 ? [i] : [],
+  );
+}
+
+/** Zone (racine + données) d'une zone de tuile posée. */
+export function featureAt(state: GameState, x: number, y: number, zone: number): Feature {
+  return featureOf(structuredClone(state.features), nodeKey(x, y, zone));
+}
+
+// ---------- actions ----------
+
+export function apply(prev: GameState, action: Action): GameState {
+  const state = structuredClone(prev);
+  switch (action.type) {
+    case "place": {
+      if (state.phase !== "tile" || !state.tile) throw new Error("Ce n'est pas le moment de poser une tuile.");
+      const p = { x: action.x, y: action.y, rot: ((action.rot % 4) + 4) % 4 };
+      if (!canPlace(state.board, state.tile, p)) throw new Error("Placement invalide.");
+      const placed = { typeId: state.tile, ...p };
+      state.board[posKey(p.x, p.y)] = placed;
+      addTile(state.features, state.board, placed);
+      state.lastPlaced = posKey(p.x, p.y);
+      state.tile = null;
+      state.phase = "meeple";
+      return state;
+    }
+    case "meeple": {
+      if (!legalMeeples(prev).includes(action.zone)) throw new Error("Impossible de poser un pion ici.");
+      const key = state.lastPlaced as string;
+      const tile = state.board[key];
+      if (!tile) throw new Error("Aucune tuile posée.");
+      tile.meeple = { player: state.current, zone: action.zone };
+      addMeeple(state.features, nodeKey(tile.x, tile.y, action.zone), { player: state.current, tile: key });
+      (state.players[state.current] as Player).meeples--;
+      endTurn(state);
+      return state;
+    }
+    case "pass": {
+      if (state.phase !== "meeple") throw new Error("Ce n'est pas le moment de passer.");
+      endTurn(state);
+      return state;
+    }
+  }
+}
+
+// ---------- score ----------
+
+/** Points d'une zone, complète (pendant la partie) ou non (évaluation finale). */
+function pointsOf(state: GameState, f: Feature, root: string, complete: boolean): number {
+  switch (f.type) {
+    case "route":
+      return f.tiles.length;
+    case "ville":
+      return complete ? 2 * (f.tiles.length + f.shields) : f.tiles.length + f.shields;
+    case "abbaye": {
+      const [x, y] = root.split("#")[0]!.split(",").map(Number) as [number, number];
+      return 1 + surroundingCount(state.board, x, y);
+    }
+    case "pre": {
+      const done = new Set<string>();
+      for (const c of f.cities) {
+        const r = find(state.features, c);
+        const city = state.features.data[r] as Feature;
+        if (city.done || city.open === 0) done.add(r);
+      }
+      return 3 * done.size;
+    }
+  }
+}
+
+function score(state: GameState, root: string, final: boolean): void {
+  const f = state.features.data[root] as Feature;
+  const winners = majority(f.meeples);
+  const points = pointsOf(state, f, root, !final);
+  if (winners.length && points > 0) {
+    for (const p of winners) {
+      const pl = state.players[p] as Player;
+      pl.score += points;
+      pl.breakdown[f.type] += points;
+    }
+    state.log.push({ turn: state.turn, players: winners, points, kind: f.type, final, tiles: [...f.tiles] });
+  }
+  // Les pions reviennent dans la réserve.
+  for (const m of f.meeples) {
+    (state.players[m.player] as Player).meeples++;
+    const t = state.board[m.tile];
+    if (t) delete t.meeple;
+  }
+  f.meeples = [];
+  f.done = true;
+}
+
+/** Évalue les zones complétées par la dernière tuile posée. */
+function scoreCompleted(state: GameState): void {
+  const tile = state.board[state.lastPlaced as string];
+  if (!tile) return;
+  const roots = new Set<string>();
+  tileType(tile.typeId).zones.forEach((z, i) => {
+    if (z.type !== "route" && z.type !== "ville") return;
+    const r = find(state.features, nodeKey(tile.x, tile.y, i));
+    const f = state.features.data[r] as Feature;
+    if (f.open === 0 && !f.done) roots.add(r);
+  });
+  // Abbayes : la tuile posée et ses 8 voisines.
+  for (let dx = -1; dx <= 1; dx++)
+    for (let dy = -1; dy <= 1; dy++) {
+      const t = state.board[posKey(tile.x + dx, tile.y + dy)];
+      if (!t) continue;
+      tileType(t.typeId).zones.forEach((z, i) => {
+        if (z.type !== "abbaye") return;
+        const r = find(state.features, nodeKey(t.x, t.y, i));
+        if (!(state.features.data[r] as Feature).done && surroundingCount(state.board, t.x, t.y) === 8) roots.add(r);
+      });
+    }
+  for (const r of roots) score(state, r, false);
+}
+
+function finalScoring(state: GameState): void {
+  for (const r of Object.keys(state.features.data)) {
+    const f = state.features.data[r] as Feature;
+    if (!f.done && f.meeples.length) score(state, r, true);
+  }
+}
+
+function endTurn(state: GameState): void {
+  scoreCompleted(state);
+  state.lastPlaced = null;
+  state.current = (state.current + 1) % state.players.length;
+  state.turn++;
+  drawTile(state);
+}
+
+/** Pioche la prochaine tuile posable ; les tuiles impossibles à poser sont écartées. */
+function drawTile(state: GameState): void {
+  while (state.deck.length) {
+    const next = state.deck.shift() as string;
+    if (legalPlacementsFor(state.board, next).length) {
+      state.tile = next;
+      state.phase = "tile";
+      return;
+    }
+    state.discarded.push(next);
+  }
+  state.tile = null;
+  state.phase = "end";
+  finalScoring(state);
+}
+
+/** Classement final : index des joueurs du meilleur au moins bon score. */
+export function ranking(state: GameState): number[] {
+  return state.players.map((_, i) => i).sort((a, b) => (state.players[b] as Player).score - (state.players[a] as Player).score);
+}

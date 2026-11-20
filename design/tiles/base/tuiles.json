@@ -1,0 +1,1174 @@
+{
+  "description": "Types de tuiles d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans.",
+  "total_exemplaires": 72,
+  "tuiles": [
+    {
+      "id": "abbaye_PPPP",
+      "nom": "Abbaye",
+      "fichier": "abbaye_PPPP.svg",
+      "exemplaires": 4,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "abbaye",
+          "segments": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "abbaye-route_PPRP",
+      "nom": "Abbaye avec route",
+      "fichier": "abbaye-route_PPRP.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "abbaye",
+          "segments": []
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "ville-4-cotes-blason_VVVV",
+      "nom": "Ville sur les 4 côtés, avec blason",
+      "fichier": "ville-4-cotes-blason_VVVV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        }
+      ]
+    },
+    {
+      "id": "ville-route-droite_VRPR",
+      "nom": "Ville sur un côté et route droite (dont la tuile de départ)",
+      "fichier": "ville-route-droite_VRPR.svg",
+      "exemplaires": 4,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "P",
+        "O": "R"
+      },
+      "blason": false,
+      "tuile_de_depart": "1 des exemplaires est la tuile de départ (verso foncé)",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "ville-1-cote_VPPP",
+      "nom": "Ville sur un côté",
+      "fichier": "ville-1-cote_VPPP.svg",
+      "exemplaires": 5,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante-blason_PVPV",
+      "nom": "Ville traversante, avec blason",
+      "fichier": "ville-traversante-blason_PVPV.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "P",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante_PVPV",
+      "nom": "Ville traversante",
+      "fichier": "ville-traversante_PVPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2-villes-opposees_VPVP",
+      "nom": "Deux villes sur des côtés opposés",
+      "fichier": "2-villes-opposees_VPVP.svg",
+      "exemplaires": 3,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "V",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2-villes-en-angle_VPPV",
+      "nom": "Deux villes sur des côtés voisins",
+      "fichier": "2-villes-en-angle_VPPV.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-route-courbe-droite_VRRP",
+      "nom": "Ville sur un côté, route courbe à droite",
+      "fichier": "ville-route-courbe-droite_VRRP.svg",
+      "exemplaires": 3,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-route-courbe-gauche_VPRR",
+      "nom": "Ville sur un côté, route courbe à gauche",
+      "fichier": "ville-route-courbe-gauche_VPRR.svg",
+      "exemplaires": 3,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-carrefour-3-routes_VRRR",
+      "nom": "Ville sur un côté, carrefour à 3 routes",
+      "fichier": "ville-carrefour-3-routes_VRRR.svg",
+      "exemplaires": 3,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-blason_VVPP",
+      "nom": "Ville en angle, avec blason",
+      "fichier": "ville-angle-blason_VVPP.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "blason": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle_VVPP",
+      "nom": "Ville en angle",
+      "fichier": "ville-angle_VVPP.svg",
+      "exemplaires": 3,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route-blason_VRRV",
+      "nom": "Ville en angle et route courbe, avec blason",
+      "fichier": "ville-angle-route-blason_VRRV.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route_VRRV",
+      "nom": "Ville en angle et route courbe",
+      "fichier": "ville-angle-route_VRRV.svg",
+      "exemplaires": 3,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-3-cotes-blason_VVPV",
+      "nom": "Ville sur 3 côtés, avec blason",
+      "fichier": "ville-3-cotes-blason_VVPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-3-cotes_VVPV",
+      "nom": "Ville sur 3 côtés",
+      "fichier": "ville-3-cotes_VVPV.svg",
+      "exemplaires": 3,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-3-cotes-route-blason_VVRV",
+      "nom": "Ville sur 3 côtés et route, avec blason",
+      "fichier": "ville-3-cotes-route-blason_VVRV.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-3-cotes-route_VVRV",
+      "nom": "Ville sur 3 côtés et route",
+      "fichier": "ville-3-cotes-route_VVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "route-droite_RPRP",
+      "nom": "Route droite",
+      "fichier": "route-droite_RPRP.svg",
+      "exemplaires": 8,
+      "bords": {
+        "N": "R",
+        "E": "P",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "route-courbe_PPRR",
+      "nom": "Route courbe",
+      "fichier": "route-courbe_PPRR.svg",
+      "exemplaires": 9,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            11
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "carrefour-3-routes_PRRR",
+      "nom": "Carrefour à 3 routes",
+      "fichier": "carrefour-3-routes_PRRR.svg",
+      "exemplaires": 4,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "carrefour-4-routes_RRRR",
+      "nom": "Carrefour à 4 routes",
+      "fichier": "carrefour-4-routes_RRRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "R",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            1
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ]
+    }
+  ]
+}

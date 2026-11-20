@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<!-- Abbaye avec route. Aigues-Mortes, style « Pierre et pré », voir DESIGN.md. -->
+<defs></defs>
+<rect width="200" height="200" fill="#8CC152"/><path d="M0 0H200V60C150 48 120 70 80 58S20 40 0 52Z" fill="#82B849"/><path d="M0 150C40 140 70 160 110 150S170 140 200 150V200H0Z" fill="#7DB244"/><path d="M57 29l3-7 3 7M21 24l3-7 3 7M40 23l3-7 3 7M164 64l3-7 3 7M167 177l3-7 3 7M8 20l3-7 3 7M34 78l3-7 3 7M22 158l3-7 3 7M11 23l3-7 3 7M126 20l3-7 3 7M153 22l3-7 3 7M158 137l3-7 3 7" stroke="#5C9430" stroke-width="2" stroke-linecap="round" fill="none"/><ellipse cx="33" cy="123" rx="14" ry="3.5" fill="#679E39"/><path d="M25 121l7-11 9 3 4 8z" fill="#C9C0AE"/><path d="M32 110l9 3 4 8h-11z" fill="#B0A691"/><path d="M45 125l4-6 6 2 2 5z" fill="#C9C0AE"/><g fill="#F2C14E"><circle cx="31" cy="191" r="2.2"/><circle cx="36" cy="195" r="2.2"/></g><g fill="#E8404A"><circle cx="40" cy="139" r="2.2"/><circle cx="45" cy="143" r="2.2"/></g><g fill="#E8404A"><circle cx="11" cy="102" r="2.2"/><circle cx="16" cy="106" r="2.2"/></g><g fill="#F2C14E"><circle cx="82" cy="31" r="2.2"/><circle cx="87" cy="35" r="2.2"/></g><g fill="#E8404A"><circle cx="167" cy="25" r="2.2"/><circle cx="172" cy="29" r="2.2"/></g><g fill="none"><path d="M100 128C96 146 110 156 106 168C102 178 100 182 100 186V215" stroke="#DDBE7C" stroke-width="22"/><path d="M100 128C96 146 110 156 106 168C102 178 100 182 100 186V215" stroke="#F0E0B6" stroke-width="17"/><path d="M100 128C96 146 110 156 106 168C102 178 100 182 100 186V215" stroke="#FFF5DC" stroke-width="11"/><path d="M100 128C96 146 110 156 106 168C102 178 100 182 100 186V215" stroke="#F0E0B6" stroke-width="7"/><path d="M100 128C96 146 110 156 106 168C102 178 100 182 100 186V215" stroke="#FFF5DC" stroke-width="5"/></g><ellipse cx="104" cy="131" rx="56" ry="10" fill="#679E39"/>
+<path d="M58 131v-8h12v8M140 131v-8h14v8" fill="#E8D6AE"/>
+<g stroke="#5C9430" stroke-width="2" stroke-linecap="round"><path d="M142 123v-6M147 123v-7M152 123v-6"/></g>
+<rect x="62" y="82" width="66" height="46" fill="#FFF0CF"/><rect x="62" y="82" width="10" height="46" fill="#F0D9A6"/>
+<g stroke="#EAD3A0" stroke-width="1.4"><path d="M72 94H128M72 106H128M72 118H128M84 82v12M104 94v12M118 82v12M90 106v12M114 106v12"/></g>
+<path d="M62 128v-40l-4 4v36zM128 128v-40l4 4v36z" fill="#F0D9A6"/>
+<polygon points="56,84 95,56 134,84" fill="#E05A36"/><polygon points="56,84 95,56 95,84" fill="#C44A2B"/>
+<path d="M68 79H122M75 73H115M83 67H107M89 62H101" stroke="#B03F23" stroke-width="1.4"/>
+<circle cx="95" cy="73" r="4.5" fill="#FFF0CF"/><circle cx="95" cy="73" r="3" fill="#3F4B63"/><path d="M95 70v6M92 73h6" stroke="#F2C14E" stroke-width="1.2"/>
+<rect x="124" y="58" width="24" height="70" fill="#FFF0CF"/><rect x="124" y="58" width="6" height="70" fill="#F0D9A6"/>
+<g stroke="#EAD3A0" stroke-width="1.4"><path d="M130 96H148M130 110H148M139 96v14"/></g>
+<polygon points="120,60 136,34 152,60" fill="#E05A36"/><polygon points="120,60 136,34 136,60" fill="#C44A2B"/>
+<path d="M126 54H146M131 46H141" stroke="#B03F23" stroke-width="1.4"/>
+<path d="M136 26V36M132 30H140" stroke="#7A4E22" stroke-width="2" stroke-linecap="round"/>
+<path d="M130 76a6 6 0 0 1 12 0v11h-12z" fill="#3F4B63"/><path d="M133 80a3 3 0 0 1 6 0v3h-6z" fill="#F2C14E"/>
+<path d="M88 128v-19a7 7 0 0 1 14 0v19z" fill="#8A5528"/>
+<path d="M95 102v26" stroke="#6E431E" stroke-width="1.4"/><circle cx="99" cy="117" r="1.2" fill="#F2C14E"/>
+<path d="M76 98a4 4 0 0 1 8 0v9h-8zM108 98a4 4 0 0 1 8 0v9h-8z" fill="#3F4B63"/>
+<path d="M80 94v13M112 94v13" stroke="#FFF0CF" stroke-width="1"/>
+<rect x="84" y="128" width="22" height="3" fill="#E8D6AE"/>
+</svg>
