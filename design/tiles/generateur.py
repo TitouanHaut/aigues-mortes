@@ -264,14 +264,16 @@ def reeds(x, y):
             f'<path d="M{x} {y}v-14M{x+5} {y}l2-12M{x-5} {y}l-2-11"/></g>'
             f'<g fill="{C["bois"]}"><ellipse cx="{x}" cy="{y-15}" rx="1.8" ry="4"/><ellipse cx="{x+7}" cy="{y-13}" rx="1.8" ry="4"/></g>')
 
-def bridge():
-    """Pont de pierre de la route ouest-est sur la rivière nord-sud."""
+def bridge(cx=100, cy=100, vertical=False):
+    """Pont de pierre centré en (cx, cy) : route ouest-est sur une rivière nord-sud,
+    ou route nord-sud sur une rivière ouest-est (vertical=True)."""
     s = f'<rect x="74" y="84" width="52" height="32" fill="{C["ombre"]}" opacity=".35"/>'
     s += f'<rect x="76" y="86" width="48" height="28" fill="{C["rp"]}"/>'
     s += f'<rect x="76" y="91" width="48" height="18" fill="{C["chemin"]}"/>'
     for y in (84, 112):
         s += f'<rect x="72" y="{y}" width="56" height="6" fill="{C["rp_o"]}"/><rect x="72" y="{y}" width="56" height="3" fill="{C["rp_top"]}"/>'
-    return s
+    rot = " rotate(90 100 100)" if vertical else ""
+    return f'<g transform="translate({cx - 100} {cy - 100}){rot}">{s}</g>'
 
 # ---------- tuiles ----------
 # routes : chemins SVG (prolongés au-delà du bord, coupés par le cadre)
@@ -349,34 +351,46 @@ TILES = [
 # ---------- extension : la rivière ----------
 def A(seg): return dict(type="riviere", segments=seg)
 
-RV_N_S = "M100 -15V10C100 50 78 70 80 100S100 150 100 190V215"   # rivière droite, un peu sinueuse
-RV_O_S = "M-15 100H8C52 98 98 142 100 192V215"                     # rivière courbe ouest-sud
+RV_N_S = "M100 -15V10C100 50 78 70 80 100S100 150 100 190V215"      # rivière droite, un peu sinueuse
+RV_N_S2 = "M100 -15V8C100 40 130 52 124 84S76 112 82 150S100 178 100 192V215"  # rivière droite qui serpente
+RV_O_E = "M-15 100H10C40 100 60 92 100 100S160 108 190 100H215"        # rivière ouest-est, passe par le centre
+RV_O_E_BAS = "M-15 100H6C36 100 56 114 100 114S164 100 194 100H215"  # ouest-est, descend au centre (abbaye au nord), bords au milieu
+RV_N_O = "M100 -15V8C98 52 52 98 8 100H-15"                            # rivière courbe nord-ouest
+RV_O_S = "M-15 100H8C52 98 98 142 100 192V215"                          # rivière courbe ouest-sud
+RV_E_S = "M215 100H192C148 98 102 142 100 192V215"                      # rivière courbe est-sud
 RV_DROIT = "M100 -15V215"
+RT_N_E = "M100 -15V10C100 50 150 100 190 100H215"                       # route courbe nord-est
+RT_N_O = "M100 -15V10C100 50 50 100 10 100H-15"                         # route courbe nord-ouest
 
+# Composition de la rivière : 12 tuiles, 10 types (bords N E S O, A = eau).
 RIVIERE = [
-    dict(id="riviere-source_PPAP", nom="Source de la rivière (tuile de départ)", n=1, depart=True,
-         rivieres=["M100 104V215"], eaux=[(100, 90, 26, 20)], roseaux=[(66, 104), (136, 100)],
-         zones=[A([7]), P([8, 9, 10, 11, 0, 1, 2, 3, 4, 5, 6])]),
-    dict(id="riviere-lac_APPP", nom="Lac (fin de la rivière)", n=1,
-         rivieres=["M100 -15V82"], eaux=[(100, 122, 58, 40)], roseaux=[(40, 140), (162, 136), (60, 176)],
-         zones=[A([1]), P([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0])]),
-    dict(id="riviere-droite_APAP", nom="Rivière droite", n=2, rivieres=[RV_N_S],
+    dict(id="riviere-source_RRAP", nom="Source de la rivière et route courbe (tuile de départ)", n=1, depart=True,
+         rivieres=["M86 128C90 160 100 175 100 190V215"], eaux=[(84, 118, 26, 19)], roseaux=[(52, 128), (118, 134)],
+         routes=[RT_N_E],
+         zones=[A([7]), R([1, 4]), P([2, 3]), P([5, 6, 8, 9, 10, 11, 0])]),
+    dict(id="riviere-ville-pont_VARA", nom="Ville, rivière et route sur un pont", n=1, villes=[("cap_s", 0)], porte_cap=True,
+         rivieres=[RV_O_E], routes=["M100 50V215"], pont=(100, 100, True),
+         zones=[V([0, 1, 2]), A([4, 10]), R([7]), P([3, 11], [0]), P([5, 6]), P([8, 9])]),
+    dict(id="riviere-2-villes_VAVA", nom="Rivière entre deux villes", n=1, villes=[("cap_s", 0), ("cap_s", 2)],
+         rivieres=[RV_O_E],
+         zones=[V([0, 1, 2]), V([6, 7, 8]), A([4, 10]), P([3, 11], [0]), P([5, 9], [1])]),
+    dict(id="riviere-droite_APAP", nom="Rivière droite", n=2, rivieres=[RV_N_S2],
          zones=[A([1, 7]), P([2, 3, 4, 5, 6]), P([8, 9, 10, 11, 0])]),
-    dict(id="riviere-courbe_PPAA", nom="Rivière courbe", n=2, rivieres=[RV_O_S],
-         zones=[A([10, 7]), P([8, 9]), P([11, 0, 1, 2, 3, 4, 5, 6])]),
-    dict(id="riviere-pont_ARAR", nom="Rivière et route sur un pont", n=1, rivieres=[RV_DROIT], routes=["M-15 100H215"], pont=True,
+    dict(id="riviere-ville-angle_VVAA", nom="Ville en angle et rivière courbe", n=1, villes=[("angle", 1)],
+         rivieres=[RV_O_S],
+         zones=[V([0, 1, 2, 3, 4, 5]), A([10, 7]), P([8, 9]), P([11, 6], [0])]),
+    dict(id="riviere-courbe_APPA", nom="Rivière courbe", n=2, rivieres=[RV_N_O],
+         zones=[A([1, 10]), P([11, 0]), P([2, 3, 4, 5, 6, 7, 8, 9])]),
+    dict(id="riviere-abbaye-pont_PARA", nom="Abbaye, rivière et route sur un pont", n=1, abbaye=True, abbaye_pos=(34, -14, .7),
+         rivieres=[RV_O_E_BAS], routes=["M100 76V215"], pont=(100, 114, True),
+         zones=[dict(type="abbaye", segments=[]), A([4, 10]), R([7]), P([11, 0, 1, 2, 3]), P([5, 6]), P([8, 9])]),
+    dict(id="riviere-route-courbe_RAAR", nom="Route courbe et rivière courbe", n=1, rivieres=[RV_E_S], routes=[RT_N_O],
+         zones=[R([1, 10]), A([4, 7]), P([11, 0]), P([5, 6]), P([2, 3, 8, 9])]),
+    dict(id="riviere-pont_ARAR", nom="Rivière et route sur un pont", n=1, rivieres=[RV_DROIT], routes=["M-15 100H215"], pont=(100, 100),
          zones=[A([1, 7]), R([4, 10]), P([2, 3]), P([5, 6]), P([8, 9]), P([11, 0])]),
-    dict(id="riviere-ville_AVAP", nom="Rivière et ville sur une rive", n=1, rivieres=[RV_N_S], villes=[("cap_r", 1)],
-         zones=[A([1, 7]), V([3, 4, 5]), P([2, 6], [0]), P([8, 9, 10, 11, 0])]),
-    dict(id="riviere-courbe-ville_VPAA", nom="Rivière courbe et ville", n=1, rivieres=[RV_O_S], villes=[("cap_s", 0)],
-         zones=[V([0, 1, 2]), A([10, 7]), P([8, 9]), P([3, 4, 5, 6, 11], [0])]),
-    dict(id="riviere-abbaye_PPAA", nom="Rivière courbe et abbaye", n=1, rivieres=[RV_O_S], abbaye=True, abbaye_pos=(53, 9, .75),
-         zones=[dict(type="abbaye", segments=[]), A([10, 7]), P([8, 9]), P([11, 0, 1, 2, 3, 4, 5, 6])]),
-    dict(id="riviere-courbe-route_RRAA", nom="Rivière courbe et route courbe", n=1, rivieres=[RV_O_S],
-         routes=["M100 -15V10C100 50 150 100 190 100H215"],
-         zones=[A([10, 7]), R([1, 4]), P([2, 3]), P([8, 9]), P([11, 0, 5, 6])]),
-    dict(id="riviere-2-villes_AVAV", nom="Rivière entre deux villes", n=1, rivieres=[RV_DROIT], villes=[("cap_r", 1), ("cap_r", 3)],
-         zones=[A([1, 7]), V([3, 4, 5]), V([9, 10, 11]), P([2, 6], [0]), P([8, 0], [1])]),
+    dict(id="riviere-lac_APPP", nom="Lac et abbaye (fin de la rivière)", n=1, abbaye=True, abbaye_pos=(76, 66, .62),
+         rivieres=["M100 -15V40"], eaux=[(78, 82, 54, 40)], roseaux=[(28, 148), (150, 52)],
+         zones=[dict(type="abbaye", segments=[]), A([1]), P([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0])]),
 ]
 
 def edges_of(code):
@@ -441,7 +455,7 @@ def draw(t):
     for d in routes:
         b += road_svg(d)
     if t.get("pont"):
-        b += bridge()
+        b += bridge(*t["pont"])
     # villes
     defs = ""
     for i, (poly, walls) in enumerate(cities):
@@ -460,6 +474,9 @@ def draw(t):
     if t.get("porte"):
         gx, gy = bez(cities[0][1][0], .5)
         b += gate(round(gx), round(gy) + 2)
+    if t.get("porte_cap"):
+        gx, gy = bez(cities[0][1][0], .5)
+        b += gate(round(gx), round(gy) - 2)
     if vil:
         b += village(vil[0], vil[1])
     if t.get("place"):
@@ -487,6 +504,9 @@ SETS = {
 def main(name, out):
     tiles, titre = SETS[name]
     os.makedirs(out, exist_ok=True)
+    for f in os.listdir(out):  # les types retirés ne doivent pas rester
+        if f.endswith(".svg"):
+            os.remove(os.path.join(out, f))
     manifest = []
     for t in tiles:
         open(f"{out}/{t['id']}.svg", "w").write(draw(t))

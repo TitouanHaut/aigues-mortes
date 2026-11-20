@@ -23,14 +23,14 @@
   "route-courbe_PPRR": {"1": [17, 81], "2": [47, 29]},
   "carrefour-3-routes_PRRR": {"3": [23, 22], "4": [21, 77], "5": [77, 78]},
   "carrefour-4-routes_RRRR": {"4": [77, 21], "5": [77, 77], "6": [12, 69], "7": [21, 21]},
-  "riviere-source_PPAP": {"1": [22, 22]},
-  "riviere-lac_APPP": {"1": [20, 20]},
-  "riviere-droite_APAP": {"1": [77, 27], "2": [19, 80]},
-  "riviere-courbe_PPAA": {"1": [17, 82], "2": [52, 29]},
+  "riviere-source_RRAP": {"2": [81, 17], "3": [25, 26]},
+  "riviere-ville-pont_VARA": {"3": [89, 31], "4": [74, 80], "5": [20, 78]},
+  "riviere-2-villes_VAVA": {"3": [89, 31], "4": [10, 69]},
+  "riviere-droite_APAP": {"1": [76, 76], "2": [25, 33]},
+  "riviere-ville-angle_VVAA": {"2": [17, 82], "3": [12, 29]},
+  "riviere-courbe_APPA": {"1": [16, 16], "2": [70, 52]},
+  "riviere-abbaye-pont_PARA": {"3": [17, 17], "4": [83, 83], "5": [17, 81]},
+  "riviere-route-courbe_RAAR": {"2": [17, 17], "3": [82, 82], "4": [23, 74]},
   "riviere-pont_ARAR": {"2": [79, 20], "3": [79, 76], "4": [13, 69], "5": [20, 20]},
-  "riviere-ville_AVAP": {"2": [70, 12], "3": [19, 80]},
-  "riviere-courbe-ville_VPAA": {"2": [11, 71], "3": [72, 54]},
-  "riviere-abbaye_PPAA": {"2": [17, 82], "3": [29, 23]},
-  "riviere-courbe-route_RRAA": {"2": [81, 17], "3": [17, 82], "4": [26, 23]},
-  "riviere-2-villes_AVAV": {"3": [71, 87], "4": [28, 12]}
+  "riviere-lac_APPP": {"2": [20, 79]}
 }

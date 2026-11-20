@@ -33,8 +33,9 @@ const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** Corrections manuelles : `id de tuile` → { index de zone: point }. */
 const OVERRIDES: Record<string, Record<number, Point>> = {
-  // L'abbaye est décalée vers le haut à droite pour laisser passer la rivière.
-  "riviere-abbaye_PPAA": { 0: [65, 38] },
+  // Abbayes réduites et décalées pour laisser la place à l'eau.
+  "riviere-abbaye-pont_PARA": { 0: [53, 25] },
+  "riviere-lac_APPP": { 0: [70, 60] },
 };
 
 const FIELDS = fieldData as unknown as Record<string, Record<string, [number, number]>>;

@@ -128,7 +128,7 @@ export function Setup({ onStart, onBack }: Props) {
           <legend>Extensions</legend>
           <label className="extension">
             <input type="checkbox" checked={river} onChange={(e) => setRiver(e.target.checked)} />
-            <img src={tileUrl("riviere-courbe_PPAA")} alt="" width={44} height={44} />
+            <img src={tileUrl("riviere-courbe_APPA")} alt="" width={44} height={44} />
             <span>
               <strong>La rivière</strong>
               <span className="muted small">La partie commence par 12 tuiles de rivière, de la source au lac, posées à la suite.</span>

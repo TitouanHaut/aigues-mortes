@@ -36,7 +36,7 @@ describe("extension rivière", () => {
   });
 
   it("la rivière ne tourne pas deux fois de suite du même côté", () => {
-    let s: GameState = river(["riviere-courbe_PPAA", "riviere-courbe_PPAA", "route-droite_RPRP"]);
+    let s: GameState = river(["riviere-courbe_APPA", "riviere-courbe_APPA", "route-droite_RPRP"]);
     const first = legalPlacements(s);
     const turns = new Set(first.map((p) => riverTurnOf(s.board, s.tile!, p)));
     expect(turns).toEqual(new Set([1, 3])); // à gauche ou à droite

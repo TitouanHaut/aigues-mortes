@@ -37,7 +37,7 @@ export interface TileType {
 export const START_TILE_ID = "ville-route-droite_VRPR";
 
 /** Extension « la rivière » : la source remplace la tuile de départ, le lac termine la rivière. */
-export const RIVER_START_ID = "riviere-source_PPAP";
+export const RIVER_START_ID = "riviere-source_RRAP";
 export const RIVER_END_ID = "riviere-lac_APPP";
 
 export type Extension = "riviere";
