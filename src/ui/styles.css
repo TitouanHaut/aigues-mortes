@@ -481,3 +481,29 @@ td.rank sup { font: 700 .6em var(--body); margin-left: 1px; }
 .finale-card p:first-child { display: flex; justify-content: space-between; align-items: baseline; }
 .finale-now { display: flex; align-items: center; gap: 8px; font-size: 1.02rem; min-height: 2.6em; }
 .finale-now span { flex: 1; }
+
+/* ---------- En ligne ---------- */
+.friend-slot, .lobby-name { flex: 1; min-width: 0; padding: .45em 0; font-style: italic; }
+.lobby-name { font-style: normal; }
+.seat-you { font: .9rem var(--label); color: var(--muted); padding: 0 .5em; }
+.presence { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 6px; vertical-align: middle; background: var(--line); border: 1px solid var(--muted); }
+.presence.on { background: var(--meadow); border-color: var(--meadow); }
+.lobby-seats li { min-height: 40px; }
+.lobby-state { min-width: 4em; text-align: right; }
+.share { display: grid; gap: 10px; }
+.share .lede { margin: 0; }
+.share-link { display: flex; gap: 8px; }
+.share-link input, .join input, .join-code input {
+  flex: 1; min-width: 0; padding: .45em .7em; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: inherit; font: inherit;
+}
+.join { display: grid; gap: 14px; }
+.join .lede { margin: 0; }
+.join label { display: grid; gap: 6px; font: .9rem var(--label); color: var(--muted); }
+.home-online { display: grid; gap: 10px; padding-top: 6px; }
+.home-online h2 { margin: 0; font: 600 .95rem var(--label); letter-spacing: .06em; color: var(--muted); }
+.home-online-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.home-online .link { justify-self: start; }
+.join-code { display: flex; gap: 6px; }
+.join-code input { width: 7.5em; flex: none; text-transform: uppercase; letter-spacing: .15em; font-family: var(--label); }
+.panel-foot { flex-wrap: wrap; }
+.online-code { margin: 0; flex-basis: 100%; order: -1; }

@@ -1,4 +1,4 @@
-/** Une partie à plusieurs sur le même écran : plateau + panneau latéral. */
+/** Une partie : à plusieurs sur le même écran, ou en ligne entre amis. Plateau + panneau latéral. */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AI_LABEL } from "../ai";
 import { askAi } from "../ai/client";
@@ -13,6 +13,7 @@ import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
 import { tileUrl } from "./tileArt";
 import { type Finale, buildFinale, pendingMeeples, shownScore } from "./finale";
+import { type Move, acceptMove, fetchMoves, listen, playMoves, replayMoves, type Room } from "../online/net";
 import { playDraw, playFanfare, playMeeple, playReturn, playRotate, playScore, playTile, useMuted } from "./sound";
 
 interface Props {
@@ -23,7 +24,19 @@ interface Props {
   onReplay: () => void;
   /** Nouvelle partie à configurer. */
   onNew: () => void;
+  /** Partie en ligne : le salon, notre place, et le nombre de coups déjà en ligne. */
+  online?: OnlineLink;
 }
+
+export interface OnlineLink {
+  room: Room;
+  mySeat: number;
+  /** Coups déjà en ligne (écartés compris). */
+  rows: number;
+}
+
+/** Qui joue une place sur cet écran : nous, une IA que l'on fait jouer, ou quelqu'un à distance. */
+type Control = "local" | "ai" | "remote";
 
 let popupId = 0;
 
@@ -117,7 +130,7 @@ function BoardView({ is3d, webgl, toggle, ...props }: BoardProps & { is3d: boole
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function Game({ saved, onHome, onReplay, onNew }: Props) {
+export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
   const view = useView3d();
   const panel = usePanel();
   const [, toggleSound] = useMuted();
@@ -127,7 +140,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     let actions = saved.actions;
     let state = replay(saved);
     // Rechargé entre la tuile et le pion d'une IA : elle rejouera son tour en entier.
-    if (state.phase === "meeple" && seats[state.current] !== "human") {
+    if (!online && state.phase === "meeple" && seats[state.current] !== "human") {
       actions = actions.slice(0, -1);
       state = replay({ ...saved, actions });
     }
@@ -150,7 +163,18 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
   const [rules, setRules] = useState(false);
   const { state } = game;
   const seat = state.phase === "end" ? "human" : seats[state.current]!;
-  const aiTurn = seat !== "human";
+  // En ligne, seul l'hôte (place 0) fait jouer les IA ; chacun ne joue que sa place.
+  const control = useCallback((i: number): Control => {
+    if (!online) return seats[i] === "human" ? "local" : "ai";
+    if (i === online.mySeat) return "local";
+    return seats[i] !== "human" && online.mySeat === 0 ? "ai" : "remote";
+  }, [online, seats]);
+  const ctrl: Control = state.phase === "end" ? "local" : control(state.current);
+  /** Ce n'est pas à nous de jouer (IA, ou joueur à distance). */
+  const aiTurn = ctrl !== "local";
+  const remoteTurn = ctrl === "remote";
+  /** En ligne : places dont le joueur a la page ouverte. */
+  const [present, setPresent] = useState<Set<number>>(() => new Set(online ? [online.mySeat] : []));
 
   const showScores = useCallback((events: ScoreEvent[]) => {
     const fresh = events.flatMap((ev) => {
@@ -173,10 +197,40 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
   const commit = useCallback((g: typeof game) => {
     live.current = g;
     setGame(g);
-    storeGame({ ...saved, actions: g.actions });
-  }, [saved]);
+    if (!online) storeGame({ ...saved, actions: g.actions });
+  }, [saved, online]);
 
-  const act = useCallback(function act(a: Action) {
+  // En ligne : nos coups attendent la fin du tour (on peut encore reprendre la tuile), puis partent
+  // ensemble. `rows` compte les coups en ligne, pour numéroter les suivants.
+  const outbox = useRef<Array<{ seat: number; action: Action }>>([]);
+  const rows = useRef(online?.rows ?? 0);
+  const sending = useRef(false);
+  const resyncRef = useRef<(hard: boolean) => void>(() => {});
+  const flush = useCallback(async () => {
+    if (!online || sending.current || !outbox.current.length) return;
+    sending.current = true;
+    const batch = outbox.current.splice(0);
+    const n = rows.current;
+    rows.current += batch.length;
+    try {
+      await playMoves(online.room.code, n, batch);
+      setError(null);
+    } catch (e) {
+      rows.current = n;
+      if (/autre coup/.test((e as Error).message)) {
+        // Quelqu'un a joué entre-temps : on repart de la partie en ligne.
+        resyncRef.current(true);
+      } else {
+        outbox.current.unshift(...batch);
+        setError(`Connexion perdue, nouvel essai… (${(e as Error).message})`);
+        setTimeout(() => void flush(), 2500);
+      }
+    } finally {
+      sending.current = false;
+    }
+  }, [online]);
+
+  const act = useCallback(function act(a: Action, remote = false) {
     const g = live.current;
     let next: GameState;
     try {
@@ -186,11 +240,16 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
       return;
     }
     setError(null);
-    commit({ state: next, actions: [...g.actions, a], prev: a.type === "place" ? g.state : null });
+    commit({ state: next, actions: [...g.actions, a], prev: a.type === "place" && !remote ? g.state : null });
+    if (online && !remote) {
+      outbox.current.push({ seat: g.state.current, action: a });
+      // Fin du tour (ou de la partie) : on l'envoie.
+      if (next.phase !== "meeple") void flush();
+    }
     const fresh = next.log.slice(g.state.log.length);
     // En 3D, les bruits des pions (et des tuiles des IA) viennent de la table, à leur arrivée.
     const flat = !view3dRef.current;
-    if (a.type === "place" && (flat || seats[g.state.current] === "human")) playTile();
+    if (a.type === "place" && (flat || control(g.state.current) === "local")) playTile();
     if (a.type === "meeple" && flat) playMeeple();
     if (flat && Object.entries(g.state.board).some(([k, t]) => t.meeple && !next.board[k]?.meeple)) setTimeout(playReturn, 350);
     // Fin de partie en 3D : le décompte final se joue pas à pas sur la table.
@@ -210,14 +269,69 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
     setPending(null);
     // Aucun pion possible (plus de réserve, ou aucune zone libre) : un joueur humain passe tout seul.
     // Les IA, elles, passent d'elles-mêmes.
-    if (a.type === "place" && next.phase === "meeple" && seats[next.current] === "human" && legalMeeples(next).length === 0) {
+    if (!remote && a.type === "place" && next.phase === "meeple" && control(next.current) === "local" && legalMeeples(next).length === 0) {
       act({ type: "pass" });
     }
-  }, [commit, showScores, seats]);
+  }, [commit, showScores, control, online, flush]);
+
+  // En ligne : les coups des autres arrivent un par un, au rythme d'une IA « normale ».
+  const inbox = useRef<Move[]>([]);
+  const draining = useRef(false);
+  const drain = useCallback(async () => {
+    if (draining.current) return;
+    draining.current = true;
+    try {
+      while (inbox.current.length) {
+        const m = inbox.current.shift()!;
+        if (m.n < rows.current) continue; // déjà joué (le nôtre, ou reçu deux fois)
+        if (m.n > rows.current) { resyncRef.current(false); break; } // un trou : on relit tout
+        rows.current++;
+        if (!acceptMove(live.current.state, m)) continue;
+        act(m.action, true);
+        if (m.action.type === "place") await wait(SPEEDS.normale);
+      }
+    } finally {
+      draining.current = false;
+    }
+  }, [act]);
+
+  /** Relit la partie en ligne : joue ce qui manque, ou repart de zéro si l'on s'est écarté. */
+  const resync = useCallback(async (hard: boolean) => {
+    if (!online) return;
+    let moves: Move[];
+    try {
+      moves = await fetchMoves(online.room.code);
+    } catch (e) {
+      setError(`Connexion perdue : ${(e as Error).message}`);
+      return;
+    }
+    const sentOk = !outbox.current.length || live.current.state.phase === "meeple";
+    if (!hard && sentOk && moves.length >= rows.current) {
+      inbox.current.push(...moves.slice(rows.current));
+      void drain();
+      return;
+    }
+    const r = replayMoves(online.room, moves);
+    outbox.current = [];
+    rows.current = r.count;
+    live.current = { state: r.state, actions: r.actions, prev: null };
+    setGame(live.current);
+    setPending(null);
+  }, [online, drain]);
+  resyncRef.current = (hard) => void resync(hard);
+
+  useEffect(() => {
+    if (!online) return;
+    return listen(online.room.code, online.mySeat, {
+      onMove: (m) => { inbox.current.push(m); void drain(); },
+      onPresence: (p) => setPresent(new Set([...p, online.mySeat])),
+      onReconnect: () => resyncRef.current(false),
+    });
+  }, [online, drain]);
 
   // Tour d'une IA : elle réfléchit (dans un worker), pose sa tuile, puis son pion.
   // Clé du tour, et non de la phase : poser la tuile ne doit pas interrompre la suite.
-  const aiKey = aiTurn ? state.turn : null;
+  const aiKey = ctrl === "ai" ? state.turn : null;
   useEffect(() => {
     if (aiKey === null || seat === "human" || live.current.state.phase !== "tile") return;
     let cancelled = false;
@@ -266,7 +380,9 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
 
   const undo = useCallback(() => {
     const g = live.current;
-    if (g.prev) commit({ state: g.prev, actions: g.actions.slice(0, -1), prev: null });
+    if (!g.prev) return;
+    if (online) outbox.current.pop();
+    commit({ state: g.prev, actions: g.actions.slice(0, -1), prev: null });
   }, [commit]);
 
   const rotate = useCallback(() => {
@@ -333,7 +449,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
         is3d={view.on}
         finale={finale}
         shownScores={finale ? state.players.map((_, i) => score(i)) : undefined}
-        viewer={Math.max(0, seats.indexOf("human"))}
+        viewer={online ? online.mySeat : Math.max(0, seats.indexOf("human"))}
         lastAction={game.actions[game.actions.length - 1]}
         webgl={view.webgl}
         toggle={view.toggle}
@@ -381,7 +497,8 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
             <div className="turn-who">
               <MeepleIcon color={color} size={22} />
               <span>Au tour de <strong>{current.name}</strong></span>
-              {aiTurn && <span className="ai-tag">IA {AI_LABEL[seat]}</span>}
+              {seat !== "human" && <span className="ai-tag">IA {AI_LABEL[seat]}</span>}
+              {remoteTurn && seat === "human" && <span className="ai-tag">{present.has(state.current) ? "en ligne" : "absent"}</span>}
             </div>
             <Pile
               count={state.deck.length}
@@ -393,7 +510,11 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
             />
             {aiTurn && (
               <p className="hint thinking">
-                {state.phase === "tile" ? "Réfléchit" : "Choisit où poser un pion"}
+                {remoteTurn && seat === "human" && !present.has(state.current)
+                  ? `${current.name} a quitté la partie ; elle reprendra à son retour`
+                  : state.phase === "tile"
+                    ? remoteTurn && seat === "human" ? "Choisit où poser sa tuile" : "Réfléchit"
+                    : "Choisit où poser un pion"}
                 <span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
               </p>
             )}
@@ -450,7 +571,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
               <p><strong>Partie terminée.</strong></p>
               <div className="actions">
                 <button onClick={() => setShowEnd(true)}>Voir le classement</button>
-                <button className="primary" onClick={onReplay}>Rejouer</button>
+                {!online && <button className="primary" onClick={onReplay}>Rejouer</button>}
               </div>
             </section>
           )
@@ -465,6 +586,10 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
                 <span className="name">
                   {p.name}
                   {seats[i] !== "human" && <span className="ai-mini" title={`IA ${AI_LABEL[seats[i] as Exclude<typeof seats[number], "human">]}`}> · IA</span>}
+                  {online && i === online.mySeat && <span className="ai-mini"> · vous</span>}
+                  {online && seats[i] === "human" && i !== online.mySeat && (
+                    <span className={`presence${present.has(i) ? " on" : ""}`} title={present.has(i) ? "En ligne" : "Absent"} aria-label={present.has(i) ? "en ligne" : "absent"} />
+                  )}
                 </span>
                 {/* Pendant le décompte, les pions encore sur le plateau ne sont pas rentrés. */}
                 <span className="reserve" title={`${p.meeples - pendingMeeples(finale, i)} pion${p.meeples - pendingMeeples(finale, i) > 1 ? "s" : ""} en réserve`}>
@@ -475,7 +600,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
             ))}
           </ul>
           <p className="deck">{state.deck.length} tuile{state.deck.length > 1 ? "s" : ""} dans la pioche</p>
-          {seats.some((x) => x !== "human") && (
+          {seats.some((_, i) => control(i) === "ai") && (
             <div className="speed" role="group" aria-label="Vitesse des IA">
               <span>Vitesse des IA</span>
               {(Object.keys(SPEEDS) as Speed[]).map((k) => (
@@ -519,6 +644,7 @@ export function Game({ saved, onHome, onReplay, onNew }: Props) {
               <li><kbd>M</kbd> : couper ou remettre le son.</li>
             </ul>
           </details>
+          {online && <p className="muted small online-code">En ligne · salon <strong>{online.room.code}</strong></p>}
           <div className="foot-links">
             <button className="link" onClick={() => setRules(true)}>Comment jouer</button>
             <button className="link" onClick={onHome}>Menu</button>

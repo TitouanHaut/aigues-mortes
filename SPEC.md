@@ -45,7 +45,7 @@ La transcription du livret d'origine, son scan et les scans des tuiles d'origine
 - Reprise automatique de la partie en cours.
 
 ### Plus tard
-- Parties en ligne entre humains (salons, invitations).
+- Parties en ligne publiques (contre des inconnus) : il faudra un serveur qui garde la pioche secrète et valide les coups.
 - Mobile et tactile.
 - Historique, statistiques, revoir une partie coup par coup.
 - Extensions de règles.
@@ -118,6 +118,16 @@ L'IA tourne dans un **Web Worker** pour ne pas bloquer l'interface. Elle ne voit
 - **Son** : bruits de table synthétisés dans le navigateur (Web Audio, aucun fichier) : « clac » de la tuile posée, frottement quand elle quitte la main, cliquetis à la rotation, « toc » du pion sur sa tuile et dans la réserve, cloche quand une zone rapporte (plus de notes pour plus de points), souffle et éclat doré quand la tuile 50 devient 100, fanfare à la fin. En 3D, chaque bruit sonne à l'arrivée de l'animation. Bouton haut-parleur dans le panneau et la barre réduite, touche `M` ; le choix est retenu.
 
 Direction artistique : on part de [DESIGN.md](DESIGN.md) (pierre, prés, blasons, Cinzel/Alegreya), adaptée à un écran de jeu. Les tuiles suivent le style **« Pierre et pré »** décrit dans DESIGN.md : aplats aux couleurs vives, volumes et ombres en aplat, arbres et fleurs en décor, détails assez gros pour rester lisibles à petite taille.
+
+## 7 bis. En ligne, entre amis
+
+- **Supabase** (projet « aigues-mortes », Irlande, offre gratuite). Adresse et clé publique dans `.env` (`VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY`). Le client n'est chargé qu'à la première partie en ligne.
+- **Tables** : `rooms` (code à 6 caractères, graine, extensions, statut), `room_seats` (places : hôte, ami, IA ; nom, couleur, prise ou non), `moves` (suite des coups numérotés), `room_secrets` (illisible depuis le navigateur). Lecture libre pour qui connaît le code ; toute écriture passe par des fonctions (`create_room`, `join_room`, `start_room`, `play_moves`) qui vérifient le secret du joueur.
+- **Secret** : chaque navigateur tire un identifiant au hasard (localStorage) qui prouve ses places. Pas de compte.
+- **Déroulé** : l'hôte crée le salon (places « Un ami » ou IA), envoie le lien `?salon=CODE` ou le code ; chaque ami choisit son nom ; l'hôte lance quand toutes les places sont prises.
+- **Partie** : chacun rejoue la suite des coups avec le moteur. Un coup hors de son tour, ou illégal, est écarté par tous les navigateurs de la même façon. Nos coups partent ensemble à la fin du tour (tuile + pion), donc « Reprendre la tuile » marche comme hors ligne. L'hôte fait jouer les IA ; s'il quitte la partie, elles attendent son retour. Les coups des autres arrivent un par un, avec les mêmes animations que ceux des IA.
+- **Coupures** : à la reconnexion, ou en cas de trou dans la numérotation, on relit tous les coups. Présence de chaque joueur (point vert, « absent »). On revient à un salon par son lien, ou depuis l'accueil.
+- **Limite connue** : la graine est lisible, un joueur bricoleur pourrait deviner les prochaines tuiles. Acceptable entre amis.
 
 ## 8. Sauvegarde
 
