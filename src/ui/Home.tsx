@@ -8,6 +8,8 @@ import { MeepleIcon } from "./Meeple";
 import { colorHex } from "./players";
 import { Rules } from "./Rules";
 import { type SavedGame, replay, seatsOf } from "./save";
+import { AccountButton } from "../account/AccountUI";
+import { accountsAvailable } from "../account/account";
 import { lastOnline, normalizeCode, onlineAvailable } from "../online/net";
 
 interface Props {
@@ -18,6 +20,8 @@ interface Props {
   onOnline: () => void;
   /** Rejoindre (ou reprendre) un salon par son code. */
   onJoin: (code: string) => void;
+  /** Page du compte (niveau, succès, historique). */
+  onProfile: () => void;
 }
 
 /** Petite cité construite par l'IA, toujours la même, pour illustrer l'accueil. */
@@ -30,7 +34,7 @@ function sampleCity(): GameState {
   return s;
 }
 
-export function Home({ saved, onResume, onNew, onOnline, onJoin }: Props) {
+export function Home({ saved, onResume, onNew, onOnline, onJoin, onProfile }: Props) {
   const [rules, setRules] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const city = useMemo(sampleCity, []);
@@ -45,6 +49,7 @@ export function Home({ saved, onResume, onNew, onOnline, onJoin }: Props) {
 
   return (
     <main className="home">
+      {accountsAvailable && <div className="home-account"><AccountButton onProfile={onProfile} /></div>}
       <section className="home-text">
         <header>
           <h1>Aigues-Mortes</h1>

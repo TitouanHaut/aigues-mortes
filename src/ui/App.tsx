@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { Extension } from "../engine";
+import { AccountDialog, Profile } from "../account/AccountUI";
+import { useAccount } from "../account/account";
 import { OnlineRoom } from "../online/Lobby";
 import { createRoom, normalizeCode, rememberName, rememberSeat } from "../online/net";
 import { AnchorsDebug } from "./AnchorsDebug";
@@ -12,7 +14,7 @@ export function App() {
   return new URLSearchParams(location.search).has("ancres") ? <AnchorsDebug /> : <Main />;
 }
 
-type Screen = { name: "home" | "setup" | "game" | "online-setup" } | { name: "room"; code: string };
+type Screen = { name: "home" | "setup" | "game" | "online-setup" | "profile" } | { name: "room"; code: string };
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 
@@ -29,6 +31,17 @@ function setUrlCode(code: string | null) {
 }
 
 function Main() {
+  const account = useAccount();
+  return (
+    <>
+      <Screens />
+      {/* Revenu par le lien « mot de passe oublié » : on choisit le nouveau, où que l'on soit. */}
+      {account.recovery && <AccountDialog onClose={() => {}} />}
+    </>
+  );
+}
+
+function Screens() {
   const [saved, setSaved] = useState<SavedGame | null>(() => loadGame());
   const [screen, setScreenState] = useState<Screen>(() => {
     const code = codeInUrl();
@@ -69,6 +82,7 @@ function Main() {
 
   const home = () => { setSaved(loadGame()); go({ name: "home" }); };
 
+  if (screen.name === "profile") return <Profile onBack={home} />;
   if (screen.name === "setup") {
     return <Setup onStart={(n, s, c, e) => start(n, s as Seat[], c, e)} onBack={() => go({ name: "home" })} />;
   }
@@ -97,6 +111,7 @@ function Main() {
       onNew={() => go({ name: "setup" })}
       onOnline={() => go({ name: "online-setup" })}
       onJoin={(code) => go({ name: "room", code })}
+      onProfile={() => go({ name: "profile" })}
     />
   );
 }

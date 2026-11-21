@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AI_LABEL } from "../ai";
+import { useAccount } from "../account/account";
 import { Crenels } from "../ui/Crenels";
 import { Game, type OnlineLink } from "../ui/Game";
 import { MeepleIcon } from "../ui/Meeple";
@@ -48,7 +49,8 @@ function Lobby({ code, room, seat, error, setError, reload, onJoined, onHome }: 
   setError: (e: string | null) => void; reload: () => Promise<void>; onJoined: (seat: number) => void; onHome: () => void;
 }) {
   const [present, setPresent] = useState<Set<number>>(new Set());
-  const [name, setName] = useState(myName);
+  const account = useAccount();
+  const [name, setName] = useState(() => account.name || myName());
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const link = roomLink(code);

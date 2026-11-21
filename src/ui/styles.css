@@ -507,3 +507,65 @@ td.rank sup { font: 700 .6em var(--body); margin-left: 1px; }
 .join-code input { width: 7.5em; flex: none; text-transform: uppercase; letter-spacing: .15em; font-family: var(--label); }
 .panel-foot { flex-wrap: wrap; }
 .online-code { margin: 0; flex-basis: 100%; order: -1; }
+
+/* ---------- Compte ---------- */
+.home { position: relative; }
+.home-account { position: absolute; top: 14px; right: 16px; z-index: 2; }
+.account-chip { display: inline-flex; align-items: center; gap: 8px; padding: .35em .8em; font: .95rem var(--label); background: var(--surface); }
+span.account-chip { border: none; background: none; }
+.dialog.account { width: min(420px, 100%); }
+.account-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dialog-close { width: 32px; height: 32px; padding: 0; font-size: 1.3rem; line-height: 1; }
+.account-tabs { display: flex; gap: 6px; }
+.account-tabs button { flex: 1; }
+.account-tabs button.on { background: var(--meadow); border-color: var(--meadow); color: var(--on-accent); }
+.account-form { display: grid; gap: 12px; }
+.account-form label { display: grid; gap: 5px; font: .9rem var(--label); color: var(--muted); }
+.account-form input, .rename input {
+  padding: .5em .7em; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: 1rem var(--body);
+}
+.account-form .link { justify-self: center; }
+.notice { margin: 0; padding: .6em .8em; border-radius: 6px; background: var(--meadow-soft); font-size: .95rem; }
+
+.level { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.level-badge {
+  display: inline-grid; place-items: center; min-width: 2.1em; height: 2.1em; padding: 0 .3em; border-radius: 50%;
+  background: var(--meadow); color: var(--on-accent); font: 700 1rem var(--display);
+}
+.small-badge { min-width: 1.7em; height: 1.7em; font-size: .8rem; }
+.level-track { position: relative; height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.level-old, .level-new { position: absolute; top: 0; bottom: 0; left: 0; }
+.level-old { background: var(--meadow); }
+.level-new { background: #d9a93a; animation: grow .9s ease-out both; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .level-new { animation: none; } }
+
+.profile-card { width: min(640px, 100%); }
+.profile-card h1 { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.profile-card h2 { margin: 0 0 10px; font: 600 1rem var(--label); letter-spacing: .06em; color: var(--muted); }
+.profile-card section { display: grid; }
+.profile-totals { display: flex; gap: 22px; margin: 0; flex-wrap: wrap; }
+.rename { display: flex; gap: 8px; }
+.rename input { flex: 1; min-width: 0; }
+.achievements { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.achievements li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; opacity: .55; }
+.achievements li.got { opacity: 1; border-color: #d9a93a; }
+.achievements li > span:last-child { display: grid; gap: 2px; }
+.ach-icon { color: #d9a93a; font-size: 1.15rem; line-height: 1.2; }
+.history { list-style: none; margin: 0; padding: 0; display: grid; }
+.history li { display: grid; grid-template-columns: 2.4em 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.history-rank { font: 700 1.1rem var(--display); color: var(--muted); }
+.history-rank.first { color: var(--meadow); }
+.history-main { display: grid; gap: 3px; min-width: 0; }
+.history-players { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.history-players span { display: inline-flex; align-items: center; gap: 4px; }
+.history-players .me { font-weight: 700; }
+.history-xp { font: 600 .9rem var(--label); color: #b8862a; white-space: nowrap; }
+
+.reward { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 6px; }
+.reward-out { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.reward-xp { margin: 0; display: flex; gap: 14px; align-items: baseline; font-size: 1.15rem; }
+.reward-xp strong { color: #b8862a; }
+.level-up { font: 700 1rem var(--display); color: var(--meadow); }
+.reward-ach { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.reward-ach li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }

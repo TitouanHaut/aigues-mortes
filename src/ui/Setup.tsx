@@ -11,6 +11,7 @@ import { Crenels } from "./Crenels";
 import { PLAYER_COLOR_NAMES, colorHex } from "./players";
 import type { Seat } from "./save";
 import { myName } from "../online/net";
+import { useAccount } from "../account/account";
 
 const HUMAN_NAMES = ["Joueur 1", "Joueur 2", "Joueur 3", "Joueur 4", "Joueur 5", "Joueur 6"];
 const AI_NAMES = ["Aliénor", "Bertrand", "Isabeau", "Gautier", "Mahaut", "Raymond"];
@@ -40,11 +41,14 @@ interface Props {
 }
 
 export function Setup({ onStart, onBack, online = false, error, busy = false }: Props) {
+  const account = useAccount();
   const [count, setCount] = useState(2);
   const [rows, setRows] = useState<Row[]>(() =>
     HUMAN_NAMES.map((_, i) => {
       const seat: SetupSeat = i === 0 ? "human" : online ? "friend" : "medium";
-      return { seat, name: i === 0 && online ? myName() || "Joueur 1" : defaultName(seat, i), color: i };
+      // La première place prend le nom du compte (ou le dernier nom tapé en ligne).
+      const first = account.name || (online ? myName() : "") || defaultName(seat, i);
+      return { seat, name: i === 0 ? first : defaultName(seat, i), color: i };
     }),
   );
   const shown = rows.slice(0, count);

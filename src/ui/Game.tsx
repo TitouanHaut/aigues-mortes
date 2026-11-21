@@ -13,6 +13,8 @@ import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
 import { tileUrl } from "./tileArt";
 import { type Finale, buildFinale, pendingMeeples, shownScore } from "./finale";
+import { RewardPanel } from "../account/AccountUI";
+import { type Reward, recordGame, useAccount } from "../account/account";
 import { type Move, acceptMove, fetchMoves, listen, playMoves, replayMoves, type Room } from "../online/net";
 import { playDraw, playFanfare, playMeeple, playReturn, playRotate, playScore, playTile, useMuted } from "./sound";
 
@@ -371,6 +373,28 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
     return () => clearTimeout(t);
   }, [finale, showScores]);
   const skipFinale = () => { setFinale(null); setShowEnd(true); };
+
+  // Partie terminée, joueur connecté : elle compte pour son historique, son XP et ses succès.
+  const account = useAccount();
+  const [reward, setReward] = useState<Reward | null>(null);
+  const [recording, setRecording] = useState(false);
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (state.phase !== "end" || account.status !== "in" || recorded.current) return;
+    const me = online ? online.mySeat : seats.indexOf("human");
+    if (me < 0) return; // que des IA : personne à créditer
+    recorded.current = true;
+    setRecording(true);
+    recordGame({
+      state, seat: me, seats, extensions: saved.extensions,
+      mode: online ? "online" : seats.filter((s) => s === "human").length > 1 ? "local" : "ia",
+      key: online ? `online:${online.room.code}` : `local:${saved.seed}:${state.players.map((p) => p.name).join("|")}`,
+      players: state.players.map((p, i) => ({ name: p.name, kind: seats[i]!, color: saved.colors?.[i] ?? i, score: p.score })),
+    }).then(setReward, (e: Error) => {
+      recorded.current = false;
+      setError(`Partie non enregistrée dans votre compte : ${e.message}`);
+    }).finally(() => setRecording(false));
+  }, [state, account.status, online, seats, saved]);
   const score = (i: number) => shownScore(state, finale, i);
 
   const changeSpeed = (s: Speed) => {
@@ -653,7 +677,8 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
       </aside>
 
       {state.phase === "end" && showEnd && (
-        <EndScreen state={state} onClose={() => setShowEnd(false)} onHome={onHome} onReplay={onReplay} onNew={onNew} />
+        <EndScreen state={state} onClose={() => setShowEnd(false)} onHome={onHome} onReplay={onReplay} onNew={onNew}
+          reward={<RewardPanel reward={reward} pending={recording} />} />
       )}
       {rules && <Rules onClose={() => setRules(false)} />}
     </div>
@@ -701,9 +726,11 @@ interface EndProps {
   onHome: () => void;
   onReplay: () => void;
   onNew: () => void;
+  /** Bilan du compte (XP, succès). */
+  reward?: React.ReactNode;
 }
 
-function EndScreen({ state, onClose, onHome, onReplay, onNew }: EndProps) {
+function EndScreen({ state, onClose, onHome, onReplay, onNew, reward }: EndProps) {
   const order = ranking(state);
   const score = (i: number) => state.players[i]!.score;
   const winners = order.filter((i) => score(i) === score(order[0]!));
@@ -749,6 +776,7 @@ function EndScreen({ state, onClose, onHome, onReplay, onNew }: EndProps) {
             </tbody>
           </table>
         </div>
+        {reward}
         <div className="actions end-actions">
           <button onClick={onClose}>Voir le plateau</button>
           <button onClick={onHome}>Menu</button>

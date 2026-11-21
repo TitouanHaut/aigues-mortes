@@ -129,6 +129,18 @@ Direction artistique : on part de [DESIGN.md](DESIGN.md) (pierre, prés, blasons
 - **Coupures** : à la reconnexion, ou en cas de trou dans la numérotation, on relit tous les coups. Présence de chaque joueur (point vert, « absent »). On revient à un salon par son lien, ou depuis l'accueil.
 - **Limite connue** : la graine est lisible, un joueur bricoleur pourrait deviner les prochaines tuiles. Acceptable entre amis.
 
+## 7 ter. Comptes, XP et succès
+
+- **Facultatifs** : on joue sans compte ; se connecter (e-mail + mot de passe, Supabase Auth) ajoute l'historique, l'XP et les succès. Bouton en haut à droite de l'accueil ; « Mot de passe oublié » par lien e-mail.
+- **Tables** : `profiles` (nom, créé avec le compte), `game_results` (une ligne par partie terminée : joueurs, scores, rang, statistiques, XP, succès débloqués ; une même partie ne compte qu'une fois), `achievements` (succès obtenus). Chacun ne lit et n'écrit que ses lignes. L'XP totale est la somme de l'historique.
+- **Toutes les parties comptent** pour le joueur connecté : contre l'IA, sur le même écran (pour la première place humaine), en ligne (pour sa place).
+- **XP d'une partie** : 25 + score (au plus 200) ; victoire +40, +20 par adversaire au-delà du premier ; 2e sur 3 joueurs ou plus +15 ; IA battue moyenne +20, difficile +50 ; en ligne +15 ; chaque succès débloqué +50.
+- **Niveaux** : 100 XP pour passer au niveau 2, puis 50 de plus à chaque niveau (150, 200…).
+- **Succès** : Première pierre, Première victoire, Habitué (10 parties), Pilier de la cité (50), Conquérant (10 victoires), Centenaire (100 points), Bâtisseur (ville de 8 tuiles), Grand chemin (route de 6 tuiles), Recueillement (3 abbayes), Seigneur des prés (20 points de prés), Sans appel (30 points d'avance), Stratège (IA difficile battue), Entre amis (partie en ligne), Au fil de l'eau (rivière), Grande tablée (5 joueurs ou plus).
+- **Écran de fin** : XP gagnée, barre de niveau, succès débloqués ; sans compte, une invitation à se connecter.
+- **Profil** : nom (modifiable), niveau, totaux, succès obtenus ou à obtenir, dernières parties.
+- **Limite connue** : les résultats sont calculés par le navigateur, un bricoleur pourrait les truquer. Sans enjeu entre amis.
+
 ## 8. Sauvegarde
 
 La graine et la liste des actions de la partie en cours sont enregistrées dans `localStorage` après chaque coup. À la réouverture, on rejoue les actions pour retrouver l'état. Si la sauvegarde est absente ou illisible, on propose une nouvelle partie.

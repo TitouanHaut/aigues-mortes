@@ -4,7 +4,8 @@
  * chacun la rejoue avec le même moteur, qui écarte un coup illégal.
  * Le client Supabase n'est chargé qu'à la première partie en ligne.
  */
-import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { supabase, supabaseAvailable } from "./supabase";
 import type { AiLevel } from "../ai";
 import { type Action, type Extension, type GameState, apply, createGame } from "../engine";
 
@@ -32,19 +33,9 @@ export interface Move {
   action: Action;
 }
 
-const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined;
-
 /** Le jeu en ligne est-il configuré ? */
-export const onlineAvailable = Boolean(URL && KEY);
-
-let client: Promise<SupabaseClient> | null = null;
-function db(): Promise<SupabaseClient> {
-  if (!URL || !KEY) return Promise.reject(new Error("Le jeu en ligne n'est pas configuré."));
-  client ??= import("@supabase/supabase-js").then(({ createClient }) =>
-    createClient(URL, KEY, { auth: { persistSession: false, autoRefreshToken: false } }));
-  return client;
-}
+export const onlineAvailable = supabaseAvailable;
+const db = supabase;
 
 const SECRET_KEY = "aigues-mortes:secret";
 /** Le secret de ce navigateur : il prouve nos places dans les salons. */
