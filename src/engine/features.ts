@@ -11,6 +11,8 @@ export interface FeatureMeeple {
   tile: string;
   /** C'est l'abbé (extension de l'abbé). */
   abbot?: boolean;
+  /** C'est le grand pion : il compte pour deux (extension auberges et cathédrales). */
+  big?: boolean;
 }
 
 export interface Feature {
@@ -25,6 +27,10 @@ export interface Feature {
   cities: string[];
   /** Zone déjà évaluée pendant la partie. */
   done: boolean;
+  /** Route qui passe près d'au moins une auberge. */
+  inn?: boolean;
+  /** Ville qui a au moins une cathédrale. */
+  cathedral?: boolean;
 }
 
 export interface Features {
@@ -65,6 +71,8 @@ function union(f: Features, a: string, b: string): string {
   da.open += db.open;
   da.meeples.push(...db.meeples);
   da.cities.push(...db.cities);
+  if (db.inn) da.inn = true;
+  if (db.cathedral) da.cathedral = true;
   delete f.data[rb];
   return ra;
 }
@@ -84,6 +92,8 @@ export function addTile(f: Features, board: Board, tile: PlacedTile): void {
       meeples: [],
       cities: z.type === "pre" ? (z.villes ?? []).map((r) => nodeKey(tile.x, tile.y, type.cityZoneIndex[r] as number)) : [],
       done: false,
+      ...(z.auberge ? { inn: true } : {}),
+      ...(z.cathedrale ? { cathedral: true } : {}),
     };
   });
   for (let side = 0; side < 4; side++) {
@@ -109,10 +119,10 @@ export function addMeeple(f: Features, node: string, m: FeatureMeeple): void {
   featureOf(f, node).meeples.push(m);
 }
 
-/** Joueurs majoritaires dans une zone (tous ceux à égalité au maximum). */
+/** Joueurs majoritaires dans une zone (tous ceux à égalité au maximum). Le grand pion compte pour deux. */
 export function majority(meeples: FeatureMeeple[]): number[] {
   const count = new Map<number, number>();
-  for (const m of meeples) count.set(m.player, (count.get(m.player) ?? 0) + 1);
+  for (const m of meeples) count.set(m.player, (count.get(m.player) ?? 0) + (m.big ? 2 : 1));
   const max = Math.max(0, ...count.values());
   return max === 0 ? [] : [...count.entries()].filter(([, c]) => c === max).map(([p]) => p).sort((a, b) => a - b);
 }

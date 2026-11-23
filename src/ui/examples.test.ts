@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { EXAMPLES, playExample } from "./examples";
+
+describe("exemples de la règle", () => {
+  it("se jouent sans erreur et annoncent les bons points", () => {
+    const results = EXAMPLES.map((ex) => `${ex.title} → ${playExample(ex).result}`);
+    expect(results).toMatchInlineSnapshot(`
+      [
+        "Une ville terminée → Rouge marque 4 points, et son chevalier revient dans sa réserve.",
+        "Un paysan en fin de partie → La pioche est vide : le pré de Rouge touche une ville terminée, il marque 3 points.",
+        "La rivière se pose d'abord → Le lac ferme la rivière ; on continue avec les tuiles du jeu de base.",
+        "Un pont sur la rivière → La route n'a encore qu'une tuile : elle vaut 1 point pour l'instant, et s'allongera avec le jeu de base.",
+        "L'abbé dans un jardin → Le jardin est entouré de 3 tuiles : Rouge marque tout de suite 4 points (1 pour le jardin, 1 par tuile autour) et reprend son abbé.",
+        "L'abbé dans une abbaye → L'abbaye a 3 tuiles autour : en fin de partie, l'abbé rapporterait 4 points ; entourée de 8, elle en rapportera 9.",
+        "Une route avec auberge, terminée → La route a 4 tuiles : avec l'auberge, Rouge marque 8 points (2 par tuile au lieu de 1).",
+        "Une route avec auberge, inachevée → Fin de partie : la route n'est pas terminée, l'auberge ne rapporte rien. Rouge marque 0 point pour elle.",
+        "Une ville avec cathédrale → La ville est terminée : 5 tuiles, 3 points chacune avec la cathédrale. Rouge marque 15 points. Inachevée, elle n'aurait rien rapporté.",
+        "Le grand pion compte pour deux → Rouge a 2 (son grand pion), Bleu 1 : quand la route sera comptée, seul Rouge marquera.",
+      ]
+    `)
+  });
+});

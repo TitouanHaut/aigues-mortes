@@ -7,6 +7,8 @@ export interface Meeple {
   zone: number;
   /** C'est l'abbé (extension de l'abbé). */
   abbot?: boolean;
+  /** C'est le grand pion (extension auberges et cathédrales). */
+  big?: boolean;
 }
 
 export interface PlacedTile {

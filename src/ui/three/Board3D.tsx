@@ -18,8 +18,8 @@ import { zoneAnchor } from "../anchors";
 import type { BoardProps, Pending } from "../Board";
 import { playerColor } from "../players";
 import { ZoneCard } from "../ZoneCard";
-import { pendingAbbot, pendingMeeples } from "../finale";
-import { ABBOT_SCALE, figureGeometry, meepleGeometry } from "./meeple";
+import { pendingAbbot, pendingBig, pendingMeeples } from "../finale";
+import { figureGeometry, figureScale, meepleGeometry } from "./meeple";
 import { PileScene } from "./Pile3D";
 import { CELLS, TRACK_SIZE, TrackScene } from "./ScoreTrack3D";
 import { backTexture, edgeTexture, faceTexture, lapTexture } from "./textures";
@@ -275,7 +275,7 @@ const spotTexture = (() => {
 
 // ---------- composant ----------
 
-export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0, lastAction, finale, shownScores, abbotMode = false }: BoardProps) {
+export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0, lastAction, finale, shownScores, figureMode = "pion" }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ tx: 0.5, tz: 0.5, dist: 6, yaw: 0 });
@@ -474,7 +474,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
     }
     return m;
   }, [state, interactive]);
-  const spots = useMemo(() => (interactive ? figureSpots(state, abbotMode) : []), [state, interactive, abbotMode]);
+  const spots = useMemo(() => (interactive ? figureSpots(state, figureMode) : []), [state, interactive, figureMode]);
   const meepleZones = spots.map((s) => s.zone);
   const last = state.lastPlaced ? state.board[state.lastPlaced] : undefined;
   const color = playerColor(state.current);
@@ -537,35 +537,35 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       // Pions gardés pour le décompte final : ils restent sur le plateau jusqu'à leur étape.
       const kept = (k: string) => Boolean(finale?.meeples.some((m) => m.key === k));
       // Les pions qui rentrent, par joueur : ils prendront les dernières places du rang.
-      const back: Array<{ key: string; player: number; out: Pose | null; at: Pose; abbot?: boolean }> = [];
+      const back: Array<{ key: string; player: number; out: Pose | null; at: Pose; kind?: Special }> = [];
       for (const [k, t] of Object.entries(before.board)) {
         const now = state.board[k];
-        if (t.meeple && now && !now.meeple && !kept(k)) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone), abbot: t.meeple.abbot });
+        if (t.meeple && now && !now.meeple && !kept(k)) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone), kind: specialOf(t.meeple) });
       }
       // Posé puis rendu dans la même action : on le voit quand même partir et revenir.
       if (lastAction?.type === "meeple" && before.phase === "meeple" && before.lastPlaced) {
         const k = before.lastPlaced, now = state.board[k];
         if (now && !now.meeple && !back.some((b) => b.key === k)) {
-          const abbot = lastAction.abbot;
+          const kind = specialOf(lastAction);
           // Il partait de la dernière place, la réserve comptant un pion de plus qu'avant le vol.
-          const from = abbot ? abbotSlot(layout.seats[before.current])
+          const from = kind ? specialSlot(layout.seats[before.current], kind)
             : slot(before.current, (before.players[before.current]?.meeples ?? 1), (before.players[before.current]?.meeples ?? 1) - 1);
           if (from && kept(k)) {
             // Dernier pion de la partie : il va sur sa tuile et y attend le décompte.
-            flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(now, lastAction.zone) }], color: playerColor(before.current), player: before.current, returning: false, delay: 0, abbot });
-          } else if (from) back.push({ key: k, player: before.current, out: from, at: tilePose(now, lastAction.zone), abbot });
+            flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(now, lastAction.zone) }], color: playerColor(before.current), player: before.current, returning: false, delay: 0, kind });
+          } else if (from) back.push({ key: k, player: before.current, out: from, at: tilePose(now, lastAction.zone), kind });
         }
       }
       const counts = new Map<number, number>();
-      for (const b of back) if (!b.abbot) counts.set(b.player, (counts.get(b.player) ?? 0) + 1);
+      for (const b of back) if (!b.kind) counts.set(b.player, (counts.get(b.player) ?? 0) + 1);
       const used = new Map<number, number>();
       for (const b of back) {
-        if (b.abbot) {
-          // L'abbé rentre à sa place, à côté de la réserve.
-          const home = abbotSlot(layout.seats[b.player]);
+        if (b.kind) {
+          // L'abbé et le grand pion rentrent à leur place, à côté de la réserve.
+          const home = specialSlot(layout.seats[b.player], b.kind);
           if (!home) continue;
           const legs: Leg[] = b.out ? [{ from: b.out, to: b.at }, { from: b.at, to: home }] : [{ from: b.at, to: home }];
-          flights.current.set(`r:${b.key}`, { legs, color: playerColor(b.player), player: b.player, returning: true, delay: b.out ? 0 : 0.45, abbot: true });
+          flights.current.set(`r:${b.key}`, { legs, color: playerColor(b.player), player: b.player, returning: true, delay: b.out ? 0 : 0.45, kind: b.kind });
           continue;
         }
         const n = (state.players[b.player]?.meeples ?? 0) - pendingMeeples(finale, b.player);
@@ -581,9 +581,10 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         const k = posKey(t.x, t.y);
         if (!t.meeple || before.board[k]?.meeple) continue;
         const n = (state.players[t.meeple.player]?.meeples ?? 0) - pendingMeeples(finale, t.meeple.player) + 1;
-        const from = t.meeple.abbot ? abbotSlot(layout.seats[t.meeple.player]) : slot(t.meeple.player, n, n - 1);
+        const kind = specialOf(t.meeple);
+        const from = kind ? specialSlot(layout.seats[t.meeple.player], kind) : slot(t.meeple.player, n, n - 1);
         if (!from) continue;
-        flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(t, t.meeple.zone) }], color: playerColor(t.meeple.player), player: t.meeple.player, returning: false, delay: 0, abbot: t.meeple.abbot });
+        flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(t, t.meeple.zone) }], color: playerColor(t.meeple.player), player: t.meeple.player, returning: false, delay: 0, kind });
       }
     }
   }
@@ -598,11 +599,12 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       for (const m of going) {
         const t = state.board[m.key];
         if (!t) continue;
-        if (m.abbot) {
-          const home = abbotSlot(layout.seats[m.player]);
+        const kind = specialOf(m);
+        if (kind) {
+          const home = specialSlot(layout.seats[m.player], kind);
           if (!home) continue;
           flights.current.delete(`o:${m.key}`);
-          flights.current.set(`r:${m.key}`, { legs: [{ from: tilePose(t, m.zone), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5, abbot: true });
+          flights.current.set(`r:${m.key}`, { legs: [{ from: tilePose(t, m.zone), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5, kind });
           continue;
         }
         const n = (state.players[m.player]?.meeples ?? 0) - pendingMeeples(finale, m.player);
@@ -622,10 +624,11 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
   seenPending.current = pending;
   /** La tuile en main, sur la table (devant la pioche) : point de départ vers le plateau. */
   const handFrom: [number, number, number] = [layout.pile[0], 0.045, layout.pile[1] + 1.5];
-  const incoming = (player: number) => [...flights.current.values()].filter((f) => f.returning && !f.abbot && f.player === player).length;
-  /** L'abbé est-il chez lui (dans la réserve, et pas en vol vers elle) ? */
-  const abbotHome = (player: number) => (state.players[player]?.abbots ?? 0) > 0 && !pendingAbbot(finale, player)
-    && ![...flights.current.values()].some((f) => f.abbot && f.returning && f.player === player);
+  const incoming = (player: number) => [...flights.current.values()].filter((f) => f.returning && !f.kind && f.player === player).length;
+  /** L'abbé (ou le grand pion) est-il chez lui (dans la réserve, et pas en vol vers elle) ? */
+  const homeFlying = (player: number, kind: Special) => [...flights.current.values()].some((f) => f.kind === kind && f.returning && f.player === player);
+  const abbotHome = (player: number) => (state.players[player]?.abbots ?? 0) > 0 && !pendingAbbot(finale, player) && !homeFlying(player, "abbe");
+  const bigHome = (player: number) => (state.players[player]?.bigs ?? 0) > 0 && !pendingBig(finale, player) && !homeFlying(player, "grand");
   const landed = (k: string) => { flights.current.delete(k); setFlightTick((n) => n + 1); };
   const canRotate = interactive && state.phase === "tile";
 
@@ -682,7 +685,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           return (
             <Glide key={`r${i}`} x={seat.x} z={seat.z} reduced={reduced}>
               <Reserve rot={seat.rot} left={p.meeples - pendingMeeples(finale, i)} away={incoming(i)} score={scoreOf(i)} reduced={reduced} color={playerColor(i)} current={i === state.current && state.phase !== "end"}
-                abbot={abbotHome(i)} />
+                abbot={abbotHome(i)} big={bigHome(i)} />
             </Glide>
           );
         })}
@@ -746,7 +749,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           const t = state.board[m.key];
           if (!t) return null;
           const { x, z, lying } = meeplePose(t, m.zone);
-          return <MeepleBody key={`fm${m.key}`} x={x} z={z} lying={lying} color={playerColor(m.player)} abbot={m.abbot} />;
+          return <MeepleBody key={`fm${m.key}`} x={x} z={z} lying={lying} color={playerColor(m.player)} kind={specialOf(m)} />;
         })}
         {finaleEvent && finaleEvent.tiles.map((k) => {
           const [x, y] = k.split(",").map(Number) as [number, number];
@@ -764,14 +767,14 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           const k = posKey(t.x, t.y);
           if (flights.current.has(`o:${k}`)) return null;
           return (
-            <Meeple3D key={`m${k}`} tile={t} zone={t.meeple!.zone} color={playerColor(t.meeple!.player)} abbot={t.meeple!.abbot}
+            <Meeple3D key={`m${k}`} tile={t} zone={t.meeple!.zone} color={playerColor(t.meeple!.player)} kind={specialOf(t.meeple!)}
               onOver={() => setHoverMeeple(k)} onOut={() => setHoverMeeple(null)} />
           );
         })}
 
-        {state.phase === "meeple" && last && spots.map(({ zone: z, abbot }) => (
-          <MeepleSpot key={`z${z}`} tile={last} zone={z} color={color} hover={hoverZone === z} abbot={abbot}
-            onOver={() => setHoverZone(z)} onOut={() => setHoverZone(null)} onPick={() => onMeeple(z, abbot)} />
+        {state.phase === "meeple" && last && spots.map(({ zone: z, kind }) => (
+          <MeepleSpot key={`z${z}`} tile={last} zone={z} color={color} hover={hoverZone === z} kind={kind === "pion" ? undefined : kind}
+            onOver={() => setHoverZone(z)} onOut={() => setHoverZone(null)} onPick={() => onMeeple(z, kind)} />
         ))}
       </Canvas>
 
@@ -983,27 +986,32 @@ function meeplePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">, zone: 
   return { x: tile.x + ax / 100, z: tile.y + ay / 100, lying };
 }
 
-function MeepleBody({ x, z, lying, color, opacity = 1, abbot }: { x: number; z: number; lying: boolean; color: string; opacity?: number; abbot?: boolean }) {
+/** Figure à part : l'abbé ou le grand pion (un pion ordinaire : undefined). */
+type Special = "abbe" | "grand";
+const specialOf = (m: { abbot?: boolean; big?: boolean }): Special | undefined => (m.abbot ? "abbe" : m.big ? "grand" : undefined);
+
+function MeepleBody({ x, z, lying, color, opacity = 1, kind }: { x: number; z: number; lying: boolean; color: string; opacity?: number; kind?: Special }) {
   const material = useMemo(
     () => new THREE.MeshStandardMaterial({ color, roughness: 0.55, transparent: opacity < 1, opacity }),
     [color, opacity],
   );
   // Couché : sur le dos, la tête vers le nord, centré sur l'emplacement.
+  const size = MEEPLE * figureScale(kind);
   return lying ? (
-    <mesh geometry={meepleGeometry()} material={material} scale={MEEPLE}
-      position={[x, TH + 0.05, z + MEEPLE / 2]} rotation={[-Math.PI / 2, 0, 0]} castShadow />
+    <mesh geometry={meepleGeometry()} material={material} scale={size}
+      position={[x, TH + 0.05, z + size / 2]} rotation={[-Math.PI / 2, 0, 0]} castShadow />
   ) : (
-    <mesh geometry={figureGeometry(abbot)} material={material} scale={abbot ? MEEPLE * ABBOT_SCALE : MEEPLE} position={[x, TH, z]} castShadow />
+    <mesh geometry={figureGeometry(kind === "abbe")} material={material} scale={size} position={[x, TH, z]} castShadow />
   );
 }
 
-function Meeple3D({ tile, zone, color, onOver, onOut, abbot }: {
-  tile: PlacedTile; zone: number; color: string; onOver: () => void; onOut: () => void; abbot?: boolean;
+function Meeple3D({ tile, zone, color, onOver, onOut, kind }: {
+  tile: PlacedTile; zone: number; color: string; onOver: () => void; onOut: () => void; kind?: Special;
 }) {
   const { x, z, lying } = meeplePose(tile, zone);
   return (
     <group>
-      <MeepleBody x={x} z={z} lying={lying} color={color} abbot={abbot} />
+      <MeepleBody x={x} z={z} lying={lying} color={color} kind={kind} />
       {/* Zone de survol un peu plus large que le pion. */}
       <mesh position={[x, TH + 0.15, z + (lying ? MEEPLE / 2 : 0)]}
         onPointerOver={(e) => { e.stopPropagation(); onOver(); }} onPointerOut={onOut}>
@@ -1015,10 +1023,11 @@ function Meeple3D({ tile, zone, color, onOver, onOut, abbot }: {
 }
 
 /** La réserve d'un joueur : son plateau de bois, liseré à sa couleur, et ses pions debout. */
-function Reserve({ rot, left, away = 0, score, reduced, color, current, abbot = false }: {
+function Reserve({ rot, left, away = 0, score, reduced, color, current, abbot = false, big = false }: {
   rot: number; left: number; away?: number; score: number; reduced: boolean; color: string; current: boolean;
-  /** L'abbé, debout à gauche du plateau de bois. */
+  /** L'abbé et le grand pion, debout à gauche du plateau de bois. */
   abbot?: boolean;
+  big?: boolean;
 }) {
   // Un tour de piste : une tuile « 50 ». Deux tours : on la retourne, « 100 ». Trois : une nouvelle « 50 », etc.
   const laps = Math.floor(score / CELLS);
@@ -1043,8 +1052,12 @@ function Reserve({ rot, left, away = 0, score, reduced, color, current, abbot = 
           position={[(k - (n - 1) / 2) * RESERVE_STEP, 0.04, -0.06]} castShadow />
       ))}
       {abbot && (
-        <mesh geometry={figureGeometry(true)} material={pawn} scale={MEEPLE * ABBOT_SCALE}
-          position={[ABBOT_DX, 0, ABBOT_DZ]} castShadow />
+        <mesh geometry={figureGeometry(true)} material={pawn} scale={MEEPLE * figureScale("abbe")}
+          position={[SPECIAL_DX.abbe, 0, SPECIAL_DZ]} castShadow />
+      )}
+      {big && (
+        <mesh geometry={meepleGeometry()} material={pawn} scale={MEEPLE * figureScale("grand")}
+          position={[SPECIAL_DX.grand, 0, SPECIAL_DZ]} castShadow />
       )}
       {Array.from({ length: Math.ceil(laps / 2) }, (_, k) => (
         <LapTile key={k} x={RESERVE_W / 2 + 0.15 + LAP_SIZE / 2 + k * LAP_STEP} hundred={laps >= 2 * k + 2}
@@ -1148,8 +1161,8 @@ interface Flight {
   returning: boolean;
   /** Attente avant de partir (le temps de voir la zone évaluée), en secondes. */
   delay: number;
-  /** C'est l'abbé. */
-  abbot?: boolean;
+  /** C'est l'abbé ou le grand pion. */
+  kind?: Special;
 }
 const FLIGHT_TIME = 0.8;
 /** Pause sur la tuile entre l'aller et le retour. */
@@ -1161,12 +1174,13 @@ function tilePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">, zone: nu
   return lying ? { x, y: TH + 0.05, z: z + MEEPLE / 2, rot: 0, lying } : { x, y: TH, z, rot: 0, lying };
 }
 
-/** Place de l'abbé : sur la table, à gauche de la réserve. */
-const ABBOT_DX = -RESERVE_W / 2 - 0.2, ABBOT_DZ = -0.06;
-function abbotSlot(seat: Seat | undefined): Pose | null {
+/** Places du grand pion et de l'abbé : sur la table, à gauche de la réserve. */
+const SPECIAL_DX: Record<Special, number> = { grand: -RESERVE_W / 2 - 0.22, abbe: -RESERVE_W / 2 - 0.56 };
+const SPECIAL_DZ = -0.06;
+function specialSlot(seat: Seat | undefined, kind: Special): Pose | null {
   if (!seat) return null;
-  const c = Math.cos(seat.rot), sn = Math.sin(seat.rot);
-  return { x: seat.x + ABBOT_DX * c + ABBOT_DZ * sn, y: 0, z: seat.z - ABBOT_DX * sn + ABBOT_DZ * c, rot: seat.rot, lying: false };
+  const dx = SPECIAL_DX[kind], c = Math.cos(seat.rot), sn = Math.sin(seat.rot);
+  return { x: seat.x + dx * c + SPECIAL_DZ * sn, y: 0, z: seat.z - dx * sn + SPECIAL_DZ * c, rot: seat.rot, lying: false };
 }
 
 /** La place i d'un rang de n pions dans la réserve d'un joueur. */
@@ -1222,13 +1236,13 @@ function FlyingMeeple({ flight, onLanded }: { flight: Flight; onLanded: () => vo
     else invalidate();
   });
   return (
-    <mesh ref={ref} geometry={figureGeometry(flight.abbot)} material={material} scale={flight.abbot ? MEEPLE * ABBOT_SCALE : MEEPLE}
+    <mesh ref={ref} geometry={figureGeometry(flight.kind === "abbe")} material={material} scale={MEEPLE * figureScale(flight.kind)}
       position={[first.x, first.y, first.z]} rotation={[first.lying ? -Math.PI / 2 : 0, first.rot, 0, "YXZ"]} castShadow />
   );
 }
 
-function MeepleSpot({ tile, zone, color, hover, onOver, onOut, onPick, abbot }: {
-  tile: PlacedTile; zone: number; color: string; hover: boolean; onOver: () => void; onOut: () => void; onPick: () => void; abbot?: boolean;
+function MeepleSpot({ tile, zone, color, hover, onOver, onOut, onPick, kind }: {
+  tile: PlacedTile; zone: number; color: string; hover: boolean; onOver: () => void; onOut: () => void; onPick: () => void; kind?: Special;
 }) {
   const { x, z, lying } = meeplePose(tile, zone);
   return (
@@ -1241,7 +1255,7 @@ function MeepleSpot({ tile, zone, color, hover, onOver, onOut, onPick, abbot }: 
         <circleGeometry args={[0.07, 32]} />
         <meshBasicMaterial color="#ffffff" transparent opacity={0.85} />
       </mesh>
-      {hover && <MeepleBody x={x} z={z} lying={lying} color={color} opacity={0.85} abbot={abbot} />}
+      {hover && <MeepleBody x={x} z={z} lying={lying} color={color} opacity={0.85} kind={kind} />}
       <mesh position={[x, TH + 0.1, z]}
         onPointerOver={(e) => { e.stopPropagation(); onOver(); }}
         onPointerOut={onOut}

@@ -6,6 +6,9 @@ export const MEEPLE_PATH =
 export const ABBOT_PATH =
   "M50 3c8 4 14 12 13.5 23 7.5 4 10.5 13 11.5 24l8 39c.8 4-1.6 7-5.6 7H22.6c-4 0-6.4-3-5.6-7l8-39c1-11 4-20 11.5-24C36 15 42 7 50 3z";
 
+/** Taille du grand pion par rapport à un pion. */
+export const BIG_SCALE = 1.35;
+
 interface Props {
   x: number;
   y: number;
@@ -15,11 +18,13 @@ interface Props {
   opacity?: number;
   /** L'abbé plutôt qu'un pion. */
   abbot?: boolean;
+  /** Le grand pion (plus grand d'un tiers). */
+  big?: boolean;
 }
 
 /** Pion centré sur (x, y), dans un SVG. */
-export function MeepleMark({ x, y, size, color, lying, opacity = 1, abbot }: Props) {
-  const s = (abbot ? size * 1.12 : size) / 100;
+export function MeepleMark({ x, y, size, color, lying, opacity = 1, abbot, big }: Props) {
+  const s = (abbot ? size * 1.12 : big ? size * BIG_SCALE : size) / 100;
   const d = abbot ? ABBOT_PATH : MEEPLE_PATH;
   return (
     <g transform={`translate(${x} ${y}) rotate(${lying ? -90 : 0}) scale(${s}) translate(-50 -50)`} opacity={opacity}>

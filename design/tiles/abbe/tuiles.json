@@ -1,7 +1,7 @@
 {
   "description": "Extension : l'abbé et ses jardins (tuiles du jeu de base avec jardin) d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
   "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
-  "total_exemplaires": 9,
+  "total_exemplaires": 11,
   "tuiles": [
     {
       "id": "ville-1-cote-jardin_VPPP",
@@ -472,6 +472,134 @@
           "centre": [
             69.0,
             78.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "auberge-route-droite-jardin_PRPR",
+      "nom": "Route droite et auberge au bord du lac, avec jardin",
+      "fichier": "auberge-route-droite-jardin_PRPR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "P",
+        "O": "R"
+      },
+      "blason": false,
+      "base": "auberge-route-droite_PRPR",
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            4,
+            10
+          ],
+          "auberge": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            71.0,
+            76.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-4-cotes-jardin_VVVV",
+      "nom": "Quatre villes, une par côté, autour d'un pré, avec jardin",
+      "fichier": "villes-4-cotes-jardin_VVVV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": false,
+      "base": "villes-4-cotes_VVVV",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [],
+          "villes": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "centre": [
+            50,
+            68
+          ]
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            50.0,
+            46.0
           ]
         }
       ]

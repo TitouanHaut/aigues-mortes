@@ -12,6 +12,7 @@ import { PLAYER_COLOR_NAMES, colorHex } from "./players";
 import type { Seat } from "./save";
 import { myName } from "../online/net";
 import { useAccount } from "../account/account";
+import { Rules, type RulesTab } from "./Rules";
 
 const HUMAN_NAMES = ["Joueur 1", "Joueur 2", "Joueur 3", "Joueur 4", "Joueur 5", "Joueur 6"];
 const AI_NAMES = ["Aliénor", "Bertrand", "Isabeau", "Gautier", "Mahaut", "Raymond"];
@@ -54,6 +55,12 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
   const shown = rows.slice(0, count);
   const [river, setRiver] = useState(false);
   const [abbot, setAbbot] = useState(false);
+  const [inns, setInns] = useState(false);
+  /** La règle d'une extension, ouverte depuis sa case. */
+  const [rules, setRules] = useState<RulesTab | null>(null);
+  const rulesLink = (tab: RulesTab) => (
+    <button type="button" className="link ext-rules" onClick={(e) => { e.preventDefault(); setRules(tab); }}>Règle et exemples</button>
+  );
 
   const update = (i: number, change: Partial<Row>) =>
     setRows(rows.map((r, j) => {
@@ -90,7 +97,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
   const start = (e: React.FormEvent) => {
     e.preventDefault();
     onStart(shown.map((r, i) => r.name.trim() || defaultName(r.seat, i)), shown.map((r) => r.seat), shown.map((r) => r.color),
-      [...(river ? ["riviere" as const] : []), ...(abbot ? ["abbe" as const] : [])]);
+      [...(river ? ["riviere" as const] : []), ...(abbot ? ["abbe" as const] : []), ...(inns ? ["auberges" as const] : [])]);
   };
 
   return (
@@ -162,6 +169,16 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
               <strong>La rivière</strong>
               <span className="muted small">La partie commence par 12 tuiles de rivière, de la source au lac, posées à la suite.</span>
             </span>
+            {rulesLink("riviere")}
+          </label>
+          <label className="extension">
+            <input type="checkbox" checked={inns} onChange={(e) => setInns(e.target.checked)} />
+            <img src={tileUrl("auberge-route-courbe_PPRR")} alt="" width={44} height={44} />
+            <span>
+              <strong>Auberges et cathédrales</strong>
+              <span className="muted small">18 tuiles de plus, dont 6 auberges au bord d'un lac et 2 cathédrales, et un grand pion par joueur, qui compte pour deux.</span>
+            </span>
+            {rulesLink("auberges")}
           </label>
           <label className="extension">
             <input type="checkbox" checked={abbot} onChange={(e) => setAbbot(e.target.checked)} />
@@ -170,9 +187,11 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
               <strong>L'abbé et ses jardins</strong>
               <span className="muted small">Chacun reçoit un abbé, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si la rivière est jouée). Au lieu d'un pion, on peut le rappeler : il rapporte aussitôt ses points.</span>
             </span>
+            {rulesLink("abbe")}
           </label>
         </fieldset>
 
+        {rules && <Rules tab={rules} onClose={() => setRules(null)} />}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="setup-actions">
           <button type="button" onClick={onBack}>Retour</button>

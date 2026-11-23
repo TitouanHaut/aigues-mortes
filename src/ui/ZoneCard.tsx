@@ -12,9 +12,9 @@ function describe(info: FeatureInfo): string {
     case "riviere":
       return "Rivière.";
     case "route":
-      return `Route de ${plural(info.tiles.length, "tuile")}${info.complete ? ", fermée" : ", pas encore fermée"}.`;
+      return `Route de ${plural(info.tiles.length, "tuile")}${info.inn ? " avec auberge" : ""}${info.complete ? ", fermée" : ", pas encore fermée"}.`;
     case "ville":
-      return `Ville de ${plural(info.tiles.length, "tuile")}${info.shields ? ` et ${plural(info.shields, "blason")}` : ""}${
+      return `Ville de ${plural(info.tiles.length, "tuile")}${info.shields ? ` et ${plural(info.shields, "blason")}` : ""}${info.cathedral ? ", avec cathédrale" : ""}${
         info.complete ? ", fermée" : ", pas encore fermée"}.`;
     case "abbaye":
       return `Abbaye entourée de ${info.around} tuile${info.around > 1 ? "s" : ""} sur 8.`;
@@ -37,8 +37,10 @@ function value(info: FeatureInfo): string {
     case "riviere":
       return "Ne rapporte pas de points.";
     case "route":
+      if (info.inn) return `Auberge : ${pts(info.completePoints)} une fois fermée, mais rien si elle reste ouverte en fin de partie.`;
       return `Vaut ${pts(info.finalPoints)}, une fois fermée ou en fin de partie.`;
     case "ville":
+      if (info.cathedral) return `Cathédrale : ${pts(info.completePoints)} une fois fermée, mais rien si elle reste ouverte en fin de partie.`;
       return `Fermée : ${pts(info.completePoints)}. Si elle reste ouverte : ${pts(info.finalPoints)} en fin de partie.`;
     case "abbaye":
       return `Entourée : 9 points. Sinon ${pts(info.finalPoints)} en fin de partie.`;
@@ -63,7 +65,8 @@ interface Props {
 export function ZoneCard({ state, info, player, preview, left, top }: Props) {
   const name = (p: number) => state.players[p]?.name ?? "?";
   const counts = new Map<number, number>();
-  for (const m of info.meeples) counts.set(m.player, (counts.get(m.player) ?? 0) + 1);
+  // Le grand pion compte pour deux.
+  for (const m of info.meeples) counts.set(m.player, (counts.get(m.player) ?? 0) + (m.big ? 2 : 1));
   const contested = counts.size > 1;
   const isAbbot = info.type === "jardin" || info.meeples.some((m) => m.abbot);
   const role = isAbbot ? "Abbé" : ROLE_LABEL[info.type as ScoreKind];
@@ -72,7 +75,8 @@ export function ZoneCard({ state, info, player, preview, left, top }: Props) {
     <div className="zone-card" style={{ left, top }} role="tooltip">
       <div className="zone-card-head">
         <MeepleIcon color={playerColor(player)} size={18} lying={info.type === "pre"} />
-        <strong>{preview ? (isAbbot ? "Poser l'abbé" : `Poser un ${role.toLowerCase()}`) : `${role} de ${name(player)}`}</strong>
+        <strong>{preview ? (isAbbot ? "Poser l'abbé" : `Poser un ${role.toLowerCase()}`)
+          : `${role}${info.meeples.some((m) => m.big && m.player === player) ? " (grand pion)" : ""} de ${name(player)}`}</strong>
       </div>
       <p>{describe(info)}</p>
       <p className="zone-card-value">{value(info)}</p>

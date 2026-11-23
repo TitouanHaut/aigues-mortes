@@ -68,6 +68,8 @@ function computeAnchors(t: TileType): Point[] {
   const taken = out.filter((_, i) => t.zones[i]?.type !== "pre");
   t.zones.forEach((z, i) => {
     if (z.type !== "pre") return;
+    // Pré enclos au milieu de la tuile, sans bord : à son centre.
+    if (!z.segments.length) { out[i] = (z.centre ?? [50, 50]) as Point; taken.push(out[i]!); return; }
     const candidates = z.segments.map((s) => inset(s, s % 3 === 1 ? 20 : 16));
     let best = candidates[0] as Point, bestScore = -1;
     for (const c of candidates) {

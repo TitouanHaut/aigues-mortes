@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Action, type GameState, featureInfo, legalPlacements, posKey, tileType } from "../engine";
 import { figureSpots } from "./figures";
+import type { FigureKind } from "../engine";
 import { zoneAnchor } from "./anchors";
 import { MeepleMark } from "./Meeple";
 import { playerColor } from "./players";
@@ -35,10 +36,10 @@ export interface BoardProps {
   onCell: (x: number, y: number, rots: number[]) => void;
   onRotate: () => void;
   onConfirm: () => void;
-  /** Poser un pion (ou l'abbé, `abbot`) dans une zone de la tuile posée. */
-  onMeeple: (zone: number, abbot: boolean) => void;
+  /** Poser une figure (pion, grand pion, abbé) dans une zone de la tuile posée. */
+  onMeeple: (zone: number, kind: FigureKind) => void;
   /** Extension de l'abbé : le joueur a choisi de poser l'abbé plutôt qu'un pion. */
-  abbotMode?: boolean;
+  figureMode?: FigureKind;
   onPass: () => void;
   /** Faux pendant le tour d'une IA : rien n'est cliquable sur le plateau. */
   interactive: boolean;
@@ -96,7 +97,7 @@ function BoardButton({ x, y, label, title, primary, onClick }: {
   );
 }
 
-export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView, abbotMode = false }: BoardProps) {
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView, figureMode = "pion" }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
@@ -174,7 +175,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
     return m;
   }, [state, interactive]);
 
-  const spots = useMemo(() => (interactive ? figureSpots(state, abbotMode) : []), [state, interactive, abbotMode]);
+  const spots = useMemo(() => (interactive ? figureSpots(state, figureMode) : []), [state, interactive, figureMode]);
   const meepleZones = spots.map((s) => s.zone);
   const last = state.lastPlaced ? state.board[state.lastPlaced] : undefined;
 
@@ -319,12 +320,12 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
               <g key={`m${k}`} className="placed-meeple"
                 onPointerEnter={() => setHoverMeeple(k)} onPointerLeave={() => setHoverMeeple(null)}>
                 <circle cx={t.x * T + ax} cy={t.y * T + ay} r={13} fill="transparent" />
-                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} abbot={m.abbot} />
+                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} abbot={m.abbot} big={m.big} />
               </g>
             );
           })}
 
-          {state.phase === "meeple" && last && spots.map(({ zone: z, abbot }) => {
+          {state.phase === "meeple" && last && spots.map(({ zone: z, kind }) => {
             const [ax, ay] = zoneAnchor(last.typeId, z, last.rot);
             const type = tileType(last.typeId).zones[z]!.type;
             const x = last.x * T + ax, y = last.y * T + ay;
@@ -332,9 +333,9 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
               <g key={`z${z}`} className="meeple-spot"
                 onPointerEnter={() => setHoverZone(z)} onPointerLeave={() => setHoverZone(null)}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); onMeeple(z, abbot); }}>
-                <circle cx={x} cy={y} r={10} className={abbot ? "abbot-spot" : undefined} style={{ stroke: color }} />
-                {hoverZone === z && <MeepleMark x={x} y={y} size={22} color={color} lying={type === "pre"} opacity={0.9} abbot={abbot} />}
+                onClick={(e) => { e.stopPropagation(); onMeeple(z, kind); }}>
+                <circle cx={x} cy={y} r={kind === "grand" ? 13 : 10} className={kind === "abbe" ? "abbot-spot" : undefined} style={{ stroke: color }} />
+                {hoverZone === z && <MeepleMark x={x} y={y} size={22} color={color} lying={type === "pre"} opacity={0.9} abbot={kind === "abbe"} big={kind === "grand"} />}
               </g>
             );
           })}

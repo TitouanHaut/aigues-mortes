@@ -11,8 +11,9 @@ export interface FinaleMeeple {
   key: string;
   zone: number;
   player: number;
-  /** C'est l'abbé (il rentre à sa place, à côté de la réserve). */
+  /** C'est l'abbé ou le grand pion (ils rentrent à leur place, à côté de la réserve). */
   abbot?: boolean;
+  big?: boolean;
   /** Il rentre une fois l'étape `step` jouée (index dans `events`). */
   step: number;
 }
@@ -38,10 +39,10 @@ export function buildFinale(before: GameState, action: Action, next: GameState):
   // Les pions encore posés juste avant l'évaluation finale.
   const candidates: Array<Omit<FinaleMeeple, "step">> = [];
   for (const [key, t] of Object.entries(before.board)) {
-    if (t.meeple) candidates.push({ key, zone: t.meeple.zone, player: t.meeple.player, abbot: t.meeple.abbot });
+    if (t.meeple) candidates.push({ key, zone: t.meeple.zone, player: t.meeple.player, abbot: t.meeple.abbot, big: t.meeple.big });
   }
   if (action.type === "meeple" && before.lastPlaced) {
-    candidates.push({ key: before.lastPlaced, zone: action.zone, player: before.current, abbot: action.abbot });
+    candidates.push({ key: before.lastPlaced, zone: action.zone, player: before.current, abbot: action.abbot, big: action.big });
   }
 
   const meeples: FinaleMeeple[] = [];
@@ -66,10 +67,15 @@ export function shownScore(state: GameState, finale: Finale | null, player: numb
 
 /** Pions d'un joueur (abbé à part) encore sur le plateau pendant le décompte (pas encore rendus). */
 export function pendingMeeples(finale: Finale | null | undefined, player: number): number {
-  return finale ? finale.meeples.filter((m) => m.player === player && !m.abbot && m.step >= finale.step).length : 0;
+  return finale ? finale.meeples.filter((m) => m.player === player && !m.abbot && !m.big && m.step >= finale.step).length : 0;
 }
 
 /** L'abbé d'un joueur est-il encore sur le plateau pendant le décompte ? */
 export function pendingAbbot(finale: Finale | null | undefined, player: number): boolean {
   return Boolean(finale?.meeples.some((m) => m.player === player && m.abbot && m.step >= finale.step));
+}
+
+/** Le grand pion d'un joueur est-il encore sur le plateau pendant le décompte ? */
+export function pendingBig(finale: Finale | null | undefined, player: number): boolean {
+  return Boolean(finale?.meeples.some((m) => m.player === player && m.big && m.step >= finale.step));
 }

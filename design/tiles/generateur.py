@@ -97,6 +97,7 @@ SHAPES = {
     "angle":  dict(walls=[((200, 0), (140, 40), (40, 140), (0, 200))], close=[(0, 0)]),  # nord + ouest
     "trois":  dict(walls=[((0, 200), (40, 128), (160, 128), (200, 200))], close=[(200, 0), (0, 0)]),
     "cap_r":  dict(walls=[((0, 0), (40, 56), (160, 56), (200, 0))], close=[]),   # cap étroit (à côté d'une rivière)
+    "coin":   dict(walls=[((0, 0), (60, 74), (140, 44), (200, 0)), ((0, 200), (40, 120), (130, 64), (200, 0))], close=[]),  # ouest, en pointe jusqu'au coin nord-est
     "bande":  dict(walls=[((0, 0), (60, 62), (140, 62), (200, 0)), ((200, 200), (140, 138), (60, 138), (0, 200))], close=[]),
 }
 
@@ -108,6 +109,8 @@ def city(shape, k):
         return [(0, 0), (200, 0), (200, 200), (0, 200)], []
     if shape == "bande":
         poly = sample(walls[0]) + sample(walls[1])
+    elif shape == "coin":
+        poly = sample(walls[0]) + sample(walls[1])[::-1]
     elif shape == "trois":
         poly = sample(walls[0]) + [rot(p, k) for p in [(200, 0), (0, 0)]]
     elif shape == "angle":
@@ -238,6 +241,55 @@ def garden(x, y, sc=1):
     s += f'<g fill="{C["fl3"]}"><circle cx="{l+12:.1f}" cy="{t+12:.1f}" r="1.6"/><circle cx="{x+15:.1f}" cy="{t+h-15:.1f}" r="1.6"/></g>'
     s += f'<g fill="{C["fl1"]}"><circle cx="{x+9:.1f}" cy="{t+10:.1f}" r="1.6"/><circle cx="{l+18:.1f}" cy="{t+h-12:.1f}" r="1.6"/></g>'
     return s
+
+def inn(x, y):
+    """Auberge : maison à colombages, cheminée et enseigne. (x, y) : milieu du pied de façade."""
+    s = f'<ellipse cx="{x+2}" cy="{y+2}" rx="28" ry="6" fill="{C["ombre"]}"/>'
+    s += f'<rect x="{x-20}" y="{y-26}" width="40" height="26" fill="{C["mur"]}"/>'
+    s += f'<rect x="{x-20}" y="{y-26}" width="8" height="26" fill="{C["mur_o"]}"/>'
+    s += f'<path d="M{x-20} {y-13}H{x+20}M{x-4} {y-26}v13M{x+12} {y-26}v13" stroke="{C["bois_o"]}" stroke-width="1.6"/>'
+    s += f'<rect x="{x+6}" y="{y-50}" width="6" height="14" fill="{C["mur_o"]}"/>'
+    s += f'<polygon points="{x-25},{y-24} {x-15},{y-42} {x+15},{y-42} {x+25},{y-24}" fill="{C["toit"]}"/>'
+    s += f'<polygon points="{x-25},{y-24} {x-15},{y-42} {x},{y-42} {x},{y-24}" fill="{C["toit_o"]}"/>'
+    s += f'<path d="M{x-19} {y-30}H{x+19}M{x-16} {y-36}H{x+16}" stroke="{C["toit_l"]}" stroke-width="1.4"/>'
+    s += f'<g fill="{C["fen"]}"><rect x="{x-9}" y="{y-22}" width="5" height="6"/><rect x="{x+4}" y="{y-22}" width="5" height="6"/><rect x="{x+10}" y="{y-10}" width="5" height="6"/></g>'
+    s += f'<path d="M{x-4} {y}v-8a4 4 0 0 1 8 0v8z" fill="{C["bois"]}"/>'
+    # enseigne : une chope dorée sur un panneau de bois
+    s += f'<path d="M{x+20} {y-18}h9" stroke="{C["bois_o"]}" stroke-width="1.6"/>'
+    s += f'<rect x="{x+23}" y="{y-17}" width="10" height="9" rx="1.5" fill="{C["bois"]}"/>'
+    s += f'<rect x="{x+26}" y="{y-15}" width="4" height="5" fill="{C["fl3"]}"/>'
+    return s
+
+def farm(x, y):
+    """Ferme isolée : maison basse, appentis et petite barrière."""
+    s = f'<ellipse cx="{x+2}" cy="{y+2}" rx="22" ry="5" fill="{C["ombre"]}"/>'
+    s += f'<rect x="{x+6}" y="{y-10}" width="14" height="10" fill="{C["bois"]}"/>'
+    s += f'<polygon points="{x+4},{y-9} {x+8},{y-16} {x+22},{y-16} {x+22},{y-9}" fill="{C["bois_o"]}"/>'
+    s += house(x - 16, y - 15, 22, C["toit3"])
+    s += f'<path d="M{x-22} {y+5}H{x+22}M{x-20} {y+1}v6M{x-10} {y+1}v6M{x} {y+1}v6M{x+10} {y+1}v6M{x+20} {y+1}v6" stroke="{C["bois"]}" stroke-width="1.6"/>'
+    return s
+
+def cathedral():
+    """Cathédrale au cœur de la ville : nef, transept et clocher à flèche."""
+    m, mo, t, to, tl = C["mur"], C["mur_o"], C["toit"], C["toit_o"], C["toit_l"]
+    return f'''<ellipse cx="104" cy="160" rx="70" ry="12" fill="{C["ombre"]}"/>
+<rect x="30" y="140" width="146" height="22" fill="{C["rue"]}"/>
+<rect x="60" y="92" width="110" height="62" fill="{m}"/><rect x="60" y="92" width="12" height="62" fill="{mo}"/>
+<g stroke="#EAD3A0" stroke-width="1.4"><path d="M72 108H170M72 124H170M72 140H170"/></g>
+<g fill="{C["fen"]}"><path d="M86 112a4 4 0 0 1 8 0v14h-8zM110 112a4 4 0 0 1 8 0v14h-8zM146 112a4 4 0 0 1 8 0v14h-8z"/></g>
+<polygon points="54,94 72,66 176,66 176,94" fill="{t}"/><polygon points="54,94 72,66 112,66 112,94" fill="{to}"/>
+<path d="M62 86H176M68 76H176" stroke="{tl}" stroke-width="1.4"/>
+<rect x="118" y="78" width="40" height="76" fill="{m}"/><rect x="118" y="78" width="8" height="76" fill="{mo}"/>
+<polygon points="112,80 138,52 164,80" fill="{t}"/><polygon points="112,80 138,52 138,80" fill="{to}"/>
+<circle cx="138" cy="98" r="7" fill="{m}"/><circle cx="138" cy="98" r="5" fill="{C["blason"]}"/><path d="M138 93v10M133 98h10" stroke="{C["fl3"]}" stroke-width="1.2"/>
+<path d="M131 154v-22a7 7 0 0 1 14 0v22z" fill="{C["bois"]}"/>
+<rect x="32" y="58" width="30" height="96" fill="{m}"/><rect x="32" y="58" width="8" height="96" fill="{mo}"/>
+<g stroke="#EAD3A0" stroke-width="1.4"><path d="M40 80H62M40 104H62M40 128H62"/></g>
+<path d="M43 88a4 4 0 0 1 8 0v10h-8zM43 112a4 4 0 0 1 8 0v10h-8z" fill="{C["fen"]}"/>
+<polygon points="28,60 47,10 66,60" fill="{t}"/><polygon points="28,60 47,10 47,60" fill="{to}"/>
+<path d="M36 46H58M40 34H54" stroke="{tl}" stroke-width="1.4"/>
+<path d="M47 2V12M43 6H51" stroke="#7A4E22" stroke-width="2" stroke-linecap="round"/>
+<path d="M40 154v-14a7 7 0 0 1 14 0v14z" fill="{C["bois"]}"/>'''
 
 def tower(x, y, r=17):
     s = f'<rect x="{x-r}" y="{y-r*.4:.1f}" width="{2*r}" height="{r*1.3:.1f}" fill="{C["mur"]}"/>'
@@ -419,6 +471,64 @@ RIVIERE = [
          zones=[dict(type="abbaye", segments=[]), A([1]), P([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0])]),
 ]
 
+# ---------- extension : auberges et cathédrales ----------
+def RA(seg): return dict(type="route", segments=seg, auberge=True)
+def VC(seg): return dict(type="ville", segments=seg, cathedrale=True)
+
+R_O_E = "M-15 100H10C50 100 70 112 100 110S160 96 190 100H215"
+R_PORTE_E = "M96 96C118 112 150 100 190 100H215"   # de la porte d'une ville en angle (nord-ouest) vers l'est
+R_PORTE_S = "M96 96C102 128 96 160 100 190V215"    # de la même porte vers le sud
+R_CAP_S = "M100 60C100 100 118 124 106 156S100 196 100 215"  # de la porte d'une ville au nord vers le sud
+
+AUBERGES = [
+    dict(id="auberge-route-courbe_PPRR", nom="Route courbe et auberge au bord du lac", n=1, routes=[R_O_S],
+         auberge=(118, 74), eaux=[(156, 118, 22, 15)],
+         zones=[RA([10, 7]), P([8, 9]), P([0, 1, 2, 3, 4, 5, 6, 11])]),
+    dict(id="auberge-route-droite_PRPR", nom="Route droite et auberge au bord du lac", n=1, routes=[R_O_E],
+         auberge=(64, 74), eaux=[(138, 54, 26, 14)],
+         zones=[RA([4, 10]), P([11, 0, 1, 2, 3]), P([5, 6, 7, 8, 9])]),
+    dict(id="auberge-carrefour_PRRR", nom="Carrefour sans village et auberge au bord du lac", n=1,
+         carrefour=(100, 112, "ESO"), auberge=(100, 88), eaux=[(100, 30, 36, 12)],
+         zones=[RA([4]), R([7]), RA([10]), P([11, 0, 1, 2, 3]), P([5, 6]), P([8, 9])]),
+    dict(id="abbaye-route-traversante_PRPR", nom="Abbaye coupant une route", n=1, abbaye=True,
+         routes=["M-15 100H20C44 100 50 122 64 124", "M215 100H180C156 100 150 122 138 124"],
+         zones=[dict(type="abbaye", segments=[]), R([10]), R([4]), P([11, 0, 1, 2, 3]), P([5, 6, 7, 8, 9])]),
+    dict(id="routes-double-courbe_RRRR", nom="Deux routes courbes", n=1, routes=[RT_N_O, R_E_S], ferme=(100, 104),
+         zones=[R([1, 10]), R([4, 7]), P([11, 0]), P([2, 3, 8, 9]), P([5, 6])]),
+    dict(id="ville-angle-route-est_VRPV", nom="Ville en angle, route de la porte vers l'est", n=1, villes=[("angle", 0)],
+         routes=[R_PORTE_E], portes=[(0, 0, -2)], ferme=(150, 164),
+         zones=[V([0, 1, 2, 9, 10, 11]), R([4]), P([3], [0]), P([5, 6, 7, 8], [0])]),
+    dict(id="ville-diagonale_PPPV", nom="Ville à l'ouest, en pointe jusqu'au coin", n=1, villes=[("coin", 0)],
+         zones=[V([9, 10, 11]), P([0, 1, 2], [0]), P([3, 4, 5, 6, 7, 8], [0])]),
+    dict(id="villes-4-cotes_VVVV", nom="Quatre villes, une par côté, autour d'un pré", n=2,
+         villes=[("cap_s", 0), ("cap_s", 1), ("cap_s", 2), ("cap_s", 3)], ferme=(100, 96),
+         zones=[V([0, 1, 2]), V([3, 4, 5]), V([6, 7, 8]), V([9, 10, 11]), dict(type="pre", segments=[], villes=[0, 1, 2, 3], centre=[50, 68])]),
+    dict(id="villes-opposees-village_VRVR", nom="Deux villes opposées, village et routes", n=1,
+         villes=[("cap_s", 0), ("cap_s", 2)], village=(100, 100, "EO"), routes=["M100 52V100", "M100 148V100"],
+         portes=[(0, 0, -2), (1, 0, 2)],
+         zones=[V([0, 1, 2]), V([6, 7, 8]), R([4]), R([10]), P([11], [0]), P([3], [0]), P([5], [1]), P([9], [1])]),
+    dict(id="ville-route-porte_VPRP", nom="Ville sur un côté, route de la porte vers le sud", n=1, villes=[("cap", 0)],
+         routes=[R_CAP_S], portes=[(0, 0, -2)],
+         zones=[V([0, 1, 2]), R([7]), P([8, 9, 10, 11], [0]), P([3, 4, 5, 6], [0])]),
+    dict(id="cathedrale_VVVV", nom="Cathédrale", n=2, villes=[("pleine", 0)], cathedrale=True,
+         zones=[VC(TOUS)]),
+    dict(id="ville-angle-route-auberge-blason_VRRV", nom="Ville en angle avec blason, route courbe et auberge", n=1,
+         villes=[("angle", 0)], blason=True, routes=[R_E_S], auberge=(162, 150), eaux=[(170, 184, 18, 8)],
+         zones=[V([0, 1, 2, 9, 10, 11], True), RA([4, 7]), P([5, 6]), P([3, 8], [0])]),
+    dict(id="ville-route-courbe-auberge_VPRR", nom="Ville sur un côté, route courbe et auberge", n=1, villes=[("cap", 0)],
+         routes=[R_O_S], auberge=(132, 124), eaux=[(160, 162, 22, 14)],
+         zones=[V([0, 1, 2]), RA([10, 7]), P([8, 9]), P([3, 4, 5, 6, 11], [0])]),
+    dict(id="ville-angle-route-auberge_VPRV", nom="Ville en angle, route de la porte vers le sud et auberge", n=1,
+         villes=[("angle", 0)], routes=[R_PORTE_S], portes=[(0, 0, -2)], auberge=(150, 128), eaux=[(160, 172, 20, 12)],
+         zones=[V([0, 1, 2, 9, 10, 11]), RA([7]), P([8], [0]), P([3, 4, 5, 6], [0])]),
+    dict(id="ville-angle-cap-blason_VPVV", nom="Ville en angle avec blason et ville au sud", n=1,
+         villes=[("angle", 0), ("cap_b", 2)], blason=True,
+         zones=[V([0, 1, 2, 9, 10, 11], True), V([6, 7, 8]), P([3, 4, 5], [0, 1])]),
+    dict(id="ville-traversante-routes-blason_RVRV", nom="Ville traversante avec blason, routes jusqu'aux portes", n=1,
+         villes=[("bande", 0)], blason=True, routes=["M100 -15V40", "M100 215V160"], portes=[(0, 0, -2), (0, 1, 2)],
+         zones=[V([3, 4, 5, 9, 10, 11], True), R([1]), R([7]), P([0], [0]), P([2], [0]), P([6], [0]), P([8], [0])]),
+]
+
 # ---------- extension : l'abbé et ses jardins ----------
 # 8 tuiles du jeu de base (un exemplaire de chacun de ces types) ont un jardin, comme dans la boîte
 # d'origine récente ; placé à peu près au même endroit, loin du pion des paysans.
@@ -434,14 +544,18 @@ JARDINS = [
     ("route-courbe_PPRR", 1, (148, 66)),
     # avec la rivière : une des deux rivières courbes, jardin dans le coin opposé au virage
     ("riviere-courbe_APPA", 1, (138, 156)),
+    # avec les auberges et cathédrales
+    ("auberge-route-droite_PRPR", 1, (142, 152)),
+    ("villes-4-cotes_VVVV", 1, (100, 92, .85)),
 ]
 
 def garden_variant(base_id, n, pos):
     pos = (*pos, 1)[:3]  # (x, y, échelle)
-    t = next(t for t in TILES + RIVIERE if t["id"] == base_id)
+    t = next(t for t in TILES + RIVIERE + AUBERGES if t["id"] == base_id)
     name, edges = base_id.rsplit("_", 1)
     v = dict(t, id=f"{name}-jardin_{edges}", nom=f"{t['nom']}, avec jardin", n=n, jardin=pos, base=base_id)
     v.pop("depart", None)
+    v.pop("ferme", None)  # le jardin remplace la ferme
     v["zones"] = t["zones"] + [dict(type="jardin", segments=[], centre=[pos[0] / 2, pos[1] / 2])]
     return v
 
@@ -463,7 +577,15 @@ def draw(t):
     river_pts = [p for d in rivers for p in path_points(d)]
     waters = list(t.get("eaux", []))
     ab = t.get("abbaye_pos", (0, 0, 1))
+    # Bâtiments isolés (auberge, ferme) et carrefour : le décor les évite.
+    blocks = [(x, y - 20, 32, 30) for x, y in ([t["auberge"]] if t.get("auberge") else [])]
+    blocks += [(x, y - 8, 28, 20) for x, y in ([t["ferme"]] if t.get("ferme") else [])]
+    jc = t.get("carrefour")
+    if jc:
+        routes += [TO_CENTER[d](jc[0], jc[1]) for d in jc[2]]
+        road_pts = [p for d in routes for p in path_points(d)]
     def near_road(x, y, r):
+        if any(((x - cx) ** 2 / (rx + r) ** 2 + (y - cy) ** 2 / (ry + r) ** 2) < 1 for cx, cy, rx, ry in blocks): return True
         if dist_min((x, y), road_pts) < r + 13: return True
         if dist_min((x, y), river_pts) < r + 22: return True
         if any(((x - cx) ** 2 / (rx + r + 8) ** 2 + (y - cy) ** 2 / (ry + r + 8) ** 2) < 1 for cx, cy, rx, ry in waters): return True
@@ -512,6 +634,12 @@ def draw(t):
         b += road_svg(d)
     if t.get("pont"):
         b += bridge(*t["pont"])
+    if jc:
+        b += f'<circle cx="{jc[0]}" cy="{jc[1]}" r="12" fill="{C["chemin"]}"/>'
+    if t.get("ferme"):
+        b += farm(*t["ferme"])
+    if t.get("auberge"):
+        b += inn(*t["auberge"])
     if t.get("jardin"):
         gx, gy, sc = t["jardin"]
         if any(inside_poly((gx + dx * sc, gy + dy * sc), poly) for poly, _ in cities for dx in (-30, 30) for dy in (-24, 24)) \
@@ -529,6 +657,8 @@ def draw(t):
         if t.get("place"):
             b += f'<ellipse cx="100" cy="112" rx="30" ry="16" fill="{C["rue"]}"/>'
             avoid = lambda x, y: ((x - 100) ** 2 / 34 ** 2 + (y - 104) ** 2 / 26 ** 2) < 1
+        if t.get("cathedrale"):
+            avoid = lambda x, y: 34 < x < 168 and y < 142
         b += f'<g clip-path="url(#v{i})">' + houses(rng, poly, wp, avoid) + "</g>"
     for poly, walls in cities:
         for w in walls:
@@ -539,6 +669,11 @@ def draw(t):
     if t.get("porte_cap"):
         gx, gy = bez(cities[0][1][0], .5)
         b += gate(round(gx), round(gy) - 2)
+    for ci, wi, dy in t.get("portes", []):  # portes de ville : (ville, rempart, décalage)
+        gx, gy = bez(cities[ci][1][wi], .5)
+        b += gate(round(gx), round(gy) + dy)
+    if t.get("cathedrale"):
+        b += f'<g transform="translate(101 84) scale(.76) translate(-104 -86)">{cathedral()}</g>'
     if vil:
         b += village(vil[0], vil[1])
     if t.get("place"):
@@ -547,7 +682,7 @@ def draw(t):
         b += f'<g transform="translate({ab[0]} {ab[1]}) scale({ab[2]})">{abbey()}</g>' if t.get("abbaye_pos") else abbey()
     if t.get("blason"):
         poly = cities[0][0]
-        for sx, sy in ((12, 10), (162, 10), (12, 84), (162, 84), (87, 84)):
+        for sx, sy in ((12, 10), (162, 10), (12, 84), (162, 84), (87, 84), (150, 84), (24, 80)):
             box = [(sx - 4, sy - 4), (sx + 30, sy - 4), (sx - 4, sy + 35), (sx + 30, sy + 35)]
             if all(inside_poly(p, poly) and dist_min(p, wall_pts) > 8 for p in box):
                 b += shield(sx, sy)
@@ -561,6 +696,7 @@ def draw(t):
 SETS = {
     "base": (TILES, "Tuiles du jeu de base"),
     "riviere": (RIVIERE, "Extension : la rivière"),
+    "auberges": (AUBERGES, "Extension : auberges et cathédrales"),
     "abbe": (ABBE, "Extension : l'abbé et ses jardins (tuiles du jeu de base avec jardin)"),
 }
 

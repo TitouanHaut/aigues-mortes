@@ -9,6 +9,7 @@
 import data from "../../design/tiles/base/tuiles.json";
 import riverData from "../../design/tiles/riviere/tuiles.json";
 import gardenData from "../../design/tiles/abbe/tuiles.json";
+import innData from "../../design/tiles/auberges/tuiles.json";
 
 export type ZoneType = "ville" | "route" | "pre" | "abbaye" | "jardin" | "riviere";
 /** Zones qui rapportent des points (la rivière n'en rapporte pas). */
@@ -23,8 +24,12 @@ export interface Zone {
   blason?: boolean;
   /** Pour un pré : rangs (parmi les zones de type ville de la tuile) des villes qu'il touche. */
   villes?: number[];
-  /** Pour un jardin : son centre, en unités de tuile (0 à 100). */
+  /** Pour un jardin (ou un pré qui ne touche aucun bord) : son centre, en unités de tuile (0 à 100). */
   centre?: [number, number];
+  /** Route qui passe près d'une auberge (extension auberges et cathédrales). */
+  auberge?: boolean;
+  /** Ville avec une cathédrale (extension auberges et cathédrales). */
+  cathedrale?: boolean;
 }
 
 export interface TileType {
@@ -45,8 +50,8 @@ export const START_TILE_ID = "ville-route-droite_VRPR";
 export const RIVER_START_ID = "riviere-source_RRAP";
 export const RIVER_END_ID = "riviere-lac_APPP";
 
-/** Extensions : la rivière ; l'abbé et ses jardins. */
-export type Extension = "riviere" | "abbe";
+/** Extensions : la rivière ; l'abbé et ses jardins ; auberges et cathédrales. */
+export type Extension = "riviere" | "abbe" | "auberges";
 
 interface RawTile {
   id: string;
@@ -58,7 +63,7 @@ interface RawTile {
 }
 
 export const TILE_TYPES: ReadonlyMap<string, TileType> = new Map(
-  [...(data.tuiles as RawTile[]), ...(riverData.tuiles as RawTile[]), ...(gardenData.tuiles as RawTile[])].map((t) => {
+  [...(data.tuiles as RawTile[]), ...(riverData.tuiles as RawTile[]), ...(innData.tuiles as RawTile[]), ...(gardenData.tuiles as RawTile[])].map((t) => {
     const cityZoneIndex = t.zones.flatMap((z, i) => (z.type === "ville" ? [i] : []));
     return [t.id, { id: t.id, nom: t.nom, exemplaires: t.exemplaires, blason: t.blason, zones: t.zones, cityZoneIndex, base: t.base }];
   }),
@@ -110,6 +115,7 @@ export function edgeKinds(type: TileType, rot: number): readonly EdgeKind[] {
 
 const BASE_IDS = new Set((data.tuiles as RawTile[]).map((t) => t.id));
 const RIVER_IDS = new Set((riverData.tuiles as RawTile[]).map((t) => t.id));
+const INN_IDS = new Set((innData.tuiles as RawTile[]).map((t) => t.id));
 
 const copies = (ids: Set<string>) =>
   [...TILE_TYPES.values()].filter((t) => ids.has(t.id)).flatMap((t) => new Array<string>(t.exemplaires).fill(t.id));
@@ -117,6 +123,11 @@ const copies = (ids: Set<string>) =>
 /** Pioche complète du jeu de base : chaque type répété selon son nombre d'exemplaires. */
 export function fullDeck(): string[] {
   return copies(BASE_IDS);
+}
+
+/** Les 18 tuiles de l'extension auberges et cathédrales. */
+export function innsDeck(): string[] {
+  return copies(INN_IDS);
 }
 
 /** Les tuiles de l'extension rivière (source et lac compris). */

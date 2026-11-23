@@ -26,12 +26,17 @@ export function expectedValue(state: GameState, root: string, f: Feature): numbe
     case "route": {
       // Une route ouverte peut encore s'allonger un peu.
       const growth = f.open > 0 ? 0.4 * f.open * supply : 0;
-      return f.tiles.length + growth;
+      if (!f.inn) return f.tiles.length + growth;
+      // Auberge : 2 par tuile si elle se termine, rien sinon.
+      const p = f.open === 0 ? 1 : clamp01(1 - 0.25 * (f.open - 1)) * clamp01(left / (4 * f.open));
+      return 2 * (f.tiles.length + growth) * p;
     }
     case "ville": {
       const base = f.tiles.length + f.shields;
       const p = clamp01(1 - 0.22 * (f.open - 1)) * clamp01(left / (6 * f.open));
       const growth = f.open > 0 ? 0.5 * f.open * supply : 0;
+      // Cathédrale : 3 par tuile et par blason si elle se termine, rien sinon.
+      if (f.cathedral) return 3 * (base + growth) * p;
       return base + growth + base * p;
     }
     case "abbaye":
@@ -66,6 +71,8 @@ export function playerValues(state: GameState, w: Weights = DEFAULT_WEIGHTS): nu
     values[i]! += reserve * p.meeples + (p.meeples === 0 ? -2 * reserve : 0);
     // L'abbé en réserve vaut un peu : il pourra prendre une abbaye ou un jardin.
     values[i]! += 0.8 * reserve * p.abbots;
+    // Le grand pion vaut un peu plus qu'un pion : il emporte les majorités.
+    values[i]! += 1.5 * reserve * p.bigs;
   });
   for (const root of Object.keys(state.features.data)) {
     const f = state.features.data[root] as Feature;

@@ -1,0 +1,887 @@
+{
+  "description": "Extension : auberges et cathédrales d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
+  "total_exemplaires": 18,
+  "tuiles": [
+    {
+      "id": "auberge-route-courbe_PPRR",
+      "nom": "Route courbe et auberge au bord du lac",
+      "fichier": "auberge-route-courbe_PPRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            10,
+            7
+          ],
+          "auberge": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            11
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "auberge-route-droite_PRPR",
+      "nom": "Route droite et auberge au bord du lac",
+      "fichier": "auberge-route-droite_PRPR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "P",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            4,
+            10
+          ],
+          "auberge": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "auberge-carrefour_PRRR",
+      "nom": "Carrefour sans village et auberge au bord du lac",
+      "fichier": "auberge-carrefour_PRRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            4
+          ],
+          "auberge": true
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ],
+          "auberge": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "abbaye-route-traversante_PRPR",
+      "nom": "Abbaye coupant une route",
+      "fichier": "abbaye-route-traversante_PRPR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "P",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "abbaye",
+          "segments": []
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "routes-double-courbe_RRRR",
+      "nom": "Deux routes courbes",
+      "fichier": "routes-double-courbe_RRRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "R",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            1,
+            10
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route-est_VRPV",
+      "nom": "Ville en angle, route de la porte vers l'est",
+      "fichier": "ville-angle-route-est_VRPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-diagonale_PPPV",
+      "nom": "Ville à l'ouest, en pointe jusqu'au coin",
+      "fichier": "ville-diagonale_PPPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-4-cotes_VVVV",
+      "nom": "Quatre villes, une par côté, autour d'un pré",
+      "fichier": "villes-4-cotes_VVVV.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [],
+          "villes": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "centre": [
+            50,
+            68
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-opposees-village_VRVR",
+      "nom": "Deux villes opposées, village et routes",
+      "fichier": "villes-opposees-village_VRVR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "V",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5
+          ],
+          "villes": [
+            1
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            9
+          ],
+          "villes": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-route-porte_VPRP",
+      "nom": "Ville sur un côté, route de la porte vers le sud",
+      "fichier": "ville-route-porte_VPRP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cathedrale_VVVV",
+      "nom": "Cathédrale",
+      "fichier": "cathedrale_VVVV.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "cathedrale": true
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route-auberge-blason_VRRV",
+      "nom": "Ville en angle avec blason, route courbe et auberge",
+      "fichier": "ville-angle-route-auberge-blason_VRRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            7
+          ],
+          "auberge": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-route-courbe-auberge_VPRR",
+      "nom": "Ville sur un côté, route courbe et auberge",
+      "fichier": "ville-route-courbe-auberge_VPRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            10,
+            7
+          ],
+          "auberge": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route-auberge_VPRV",
+      "nom": "Ville en angle, route de la porte vers le sud et auberge",
+      "fichier": "ville-angle-route-auberge_VPRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ],
+          "auberge": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-cap-blason_VPVV",
+      "nom": "Ville en angle avec blason et ville au sud",
+      "fichier": "ville-angle-cap-blason_VPVV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5
+          ],
+          "villes": [
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante-routes-blason_RVRV",
+      "nom": "Ville traversante avec blason, routes jusqu'aux portes",
+      "fichier": "ville-traversante-routes-blason_RVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": true,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": true
+        },
+        {
+          "type": "route",
+          "segments": [
+            1
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

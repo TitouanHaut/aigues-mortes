@@ -3,9 +3,9 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AI_LABEL, type AiLevel, figureAction } from "../ai";
 import { askAi } from "../ai/client";
 import {
-  type Action, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalMeeples, legalRecall, ranking, surroundingCount,
+  type Action, type FigureKind, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalMeeples, legalRecall, ranking, surroundingCount,
 } from "../engine";
-import { abbotChoice } from "./figures";
+import { FIGURE_LABEL, figureModes, figureSpots } from "./figures";
 import { Board, type BoardProps, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { Crenels } from "./Crenels";
@@ -15,7 +15,7 @@ import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
 import { tileUrl } from "./tileArt";
-import { type Finale, buildFinale, pendingAbbot, pendingMeeples, shownScore } from "./finale";
+import { type Finale, buildFinale, pendingAbbot, pendingBig, pendingMeeples, shownScore } from "./finale";
 import { RewardPanel } from "../account/AccountUI";
 import { type Reward, recordGame, useAccount } from "../account/account";
 import {
@@ -163,8 +163,8 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const [rot, setRot] = useState(0);
-  /** Extension de l'abbé : poser l'abbé plutôt qu'un pion (dans une abbaye). Remis à zéro à chaque tour. */
-  const [abbotMode, setAbbotMode] = useState(false);
+  /** Figure choisie pour ce tour : pion, grand pion, abbé (extensions). Remise à zéro à chaque tour. */
+  const [figureMode, setFigureMode] = useState<FigureKind>("pion");
   const [pending, setPending] = useState<Pending | null>(null);
   const [popups, setPopups] = useState<Popup[]>([]);
   const [showEnd, setShowEnd] = useState(true);
@@ -286,7 +286,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
       showScores(fresh);
       if (next.phase === "end" && g.state.phase !== "end") setTimeout(playFanfare, 900);
     }
-    if (a.type !== "place") { setRot(0); setAbbotMode(false); }
+    if (a.type !== "place") { setRot(0); setFigureMode("pion"); }
     setPending(null);
     // Aucun pion possible (plus de réserve, ou aucune zone libre) : un joueur humain passe tout seul.
     // Les IA, elles, passent d'elles-mêmes.
@@ -525,7 +525,8 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
         else if (state.phase === "meeple") act({ type: "pass" });
       } else if (e.key === "Escape") setPending(null);
       else if (e.key === "Backspace" && state.phase === "meeple") undo();
-      else if ((e.key === "a" || e.key === "A") && state.phase === "meeple" && abbotChoice(state)) setAbbotMode((m) => !m);
+      else if ((e.key === "a" || e.key === "A") && figureModes(state).includes("abbe")) setFigureMode((m) => (m === "abbe" ? "pion" : "abbe"));
+      else if ((e.key === "g" || e.key === "G") && figureModes(state).includes("grand")) setFigureMode((m) => (m === "grand" ? "pion" : "grand"));
       else return;
       e.preventDefault();
     };
@@ -536,7 +537,11 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
   const current = state.players[state.current]!;
   /** Extension de l'abbé : ce que le joueur peut faire de son abbé ce tour-ci. */
   const abbotExt = saved.extensions?.includes("abbe") ?? false;
-  const canChoose = state.phase === "meeple" && abbotChoice(state);
+  const modes = state.phase === "meeple" ? figureModes(state) : [];
+  /** La figure choisie, si elle est encore possible ici. */
+  const mode: FigureKind = modes.includes(figureMode) ? figureMode : "pion";
+  const spots = state.phase === "meeple" ? figureSpots(state, mode) : [];
+  const bigsExt = saved.extensions?.includes("auberges") ?? false;
   const recallTile = state.phase === "meeple" ? legalRecall(state) : null;
   const recallPoints = (() => {
     if (!recallTile) return 0;
@@ -544,7 +549,6 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
     const [x, y] = recallTile.split(",").map(Number) as [number, number];
     return t.meeple ? 1 + surroundingCount(state.board, x, y) : 0;
   })();
-  const canAbbot = state.phase === "meeple" && legalAbbot(state).length > 0;
   const color = playerColor(state.current);
   const shownRot = pending?.rot ?? rot;
 
@@ -565,8 +569,8 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
         onCell={onCell}
         onRotate={rotate}
         onConfirm={confirm}
-        onMeeple={(zone, abbot) => act(abbot ? { type: "meeple", zone, abbot: true } : { type: "meeple", zone })}
-        abbotMode={abbotMode && canChoose}
+        onMeeple={(zone, kind) => act(kind === "abbe" ? { type: "meeple", zone, abbot: true } : kind === "grand" ? { type: "meeple", zone, big: true } : { type: "meeple", zone })}
+        figureMode={mode}
         onPass={() => act({ type: "pass" })}
         interactive={!aiTurn}
       >
@@ -656,20 +660,24 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
             {!aiTurn && state.phase === "meeple" && (
               <>
                 <p className="hint">
-                  {current.meeples > 0 || canAbbot
-                    ? canAbbot && !canChoose && legalMeeples(state).length === 0
-                      ? "Posez l'abbé dans le jardin, ou passez."
-                      : `Posez ${abbotMode && canChoose ? "l'abbé" : canAbbot ? "un pion (ou l'abbé)" : "un pion"} sur un des cercles de la tuile, ou passez.`
-                    : recallTile ? "Plus de pion en réserve, mais vous pouvez rappeler votre abbé." : "Plus de pion en réserve."}
+                  {spots.length === 0
+                    ? recallTile ? "Plus de pion à poser ici, mais vous pouvez rappeler votre abbé." : "Plus de pion en réserve."
+                    : modes.length
+                      ? "Choisissez la figure, puis posez-la sur un des cercles de la tuile, ou passez."
+                      : spots.every((p) => p.kind === "abbe")
+                        ? "Posez l'abbé dans le jardin, ou passez."
+                        : spots.some((p) => p.kind === "grand")
+                          ? "Posez votre grand pion sur un des cercles de la tuile, ou passez."
+                          : "Posez un pion sur un des cercles de la tuile, ou passez."}
                 </p>
-                {canChoose && (
+                {modes.length > 0 && (
                   <div className="figure-choice" role="group" aria-label="Figure à poser">
-                    <button className={abbotMode ? "" : "on"} aria-pressed={!abbotMode} onClick={() => setAbbotMode(false)}>
-                      <MeepleIcon color={color} size={16} /> Pion
-                    </button>
-                    <button className={abbotMode ? "on" : ""} aria-pressed={abbotMode} onClick={() => setAbbotMode(true)}>
-                      <MeepleIcon color={color} size={16} abbot /> Abbé <kbd>A</kbd>
-                    </button>
+                    {modes.map((m) => (
+                      <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setFigureMode(m)}>
+                        <MeepleIcon color={color} size={m === "grand" ? 19 : 16} abbot={m === "abbe"} /> {FIGURE_LABEL[m]}
+                        {m === "abbe" && <kbd>A</kbd>}{m === "grand" && <kbd>G</kbd>}
+                      </button>
+                    ))}
                   </div>
                 )}
                 {recallTile && (
@@ -741,6 +749,12 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                 {/* Pendant le décompte, les pions encore sur le plateau ne sont pas rentrés. */}
                 <span className="reserve" title={`${p.meeples - pendingMeeples(finale, i)} pion${p.meeples - pendingMeeples(finale, i) > 1 ? "s" : ""} en réserve`}>
                   {p.meeples - pendingMeeples(finale, i)}<MeepleIcon color="var(--muted)" size={12} />
+                  {bigsExt && (
+                    <span className={`reserve-abbot${p.bigs > 0 && !pendingBig(finale, i) ? "" : " away"}`}
+                      title={p.bigs > 0 && !pendingBig(finale, i) ? "Grand pion en réserve" : "Grand pion sur le plateau"}>
+                      <MeepleIcon color="var(--muted)" size={16} />
+                    </span>
+                  )}
                   {abbotExt && (
                     <span className={`reserve-abbot${p.abbots > 0 && !pendingAbbot(finale, i) ? "" : " away"}`}
                       title={p.abbots > 0 && !pendingAbbot(finale, i) ? "Abbé en réserve" : "Abbé sur le plateau"}>

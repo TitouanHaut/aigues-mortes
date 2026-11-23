@@ -32,5 +32,20 @@
   "riviere-abbaye-pont_PARA": {"3": [17, 17], "4": [83, 83], "5": [17, 81]},
   "riviere-route-courbe_RAAR": {"2": [17, 17], "3": [82, 82], "4": [23, 74]},
   "riviere-pont_ARAR": {"2": [79, 20], "3": [79, 76], "4": [13, 69], "5": [20, 20]},
-  "riviere-lac_APPP": {"2": [20, 79]}
+  "riviere-lac_APPP": {"2": [20, 79]},
+  "auberge-route-courbe_PPRR": {"1": [17, 81], "2": [23, 23]},
+  "auberge-route-droite_PRPR": {"1": [12, 12], "2": [78, 77]},
+  "auberge-route-droite-jardin_PRPR": {"1": [12, 12], "2": [21, 78]},
+  "auberge-carrefour_PRRR": {"3": [17, 27], "4": [77, 77], "5": [21, 77]},
+  "abbaye-route-traversante_PRPR": {"3": [20, 20], "4": [18, 80]},
+  "routes-double-courbe_RRRR": {"2": [17, 17], "3": [75, 24], "4": [82, 81]},
+  "ville-angle-route-est_VRPV": {"2": [87, 31], "3": [46, 79]},
+  "ville-diagonale_PPPV": {"1": [41, 9], "2": [70, 68]},
+  "villes-opposees-village_VRVR": {"4": [11, 32], "5": [88, 32], "6": [11, 67], "7": [89, 68]},
+  "ville-route-porte_VPRP": {"2": [24, 60], "3": [79, 48]},
+  "ville-angle-route-auberge-blason_VRRV": {"2": [65, 89], "3": [86, 32]},
+  "ville-route-courbe-auberge_VPRR": {"2": [17, 81], "3": [86, 37]},
+  "ville-angle-route-auberge_VPRV": {"2": [31, 87], "3": [87, 29]},
+  "ville-angle-cap-blason_VPVV": {"2": [82, 41]},
+  "ville-traversante-routes-blason_RVRV": {"3": [35, 8], "4": [65, 8], "5": [65, 91], "6": [31, 91]}
 }

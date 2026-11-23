@@ -11,6 +11,7 @@ import {
   cloneState,
   createRng,
   legalAbbot,
+  legalBig,
   legalMeeples,
   legalPlacements,
   legalRecall,
@@ -30,22 +31,26 @@ export interface Turn {
   place: Placement;
   meeple: number | null;
   abbot?: boolean;
+  /** Le pion posé est le grand pion (extension auberges et cathédrales). */
+  big?: boolean;
   recall?: string;
 }
 
 /** Ce que fait le joueur après sa tuile : poser un pion ou l'abbé, rappeler l'abbé, ou passer. */
-export type Figure = Pick<Turn, "meeple" | "abbot" | "recall">;
+export type Figure = Pick<Turn, "meeple" | "abbot" | "big" | "recall">;
 
 export function figureAction(f: Figure): Action {
   if (f.recall) return { type: "recall", tile: f.recall };
   if (f.meeple === null) return { type: "pass" };
-  return f.abbot ? { type: "meeple", zone: f.meeple, abbot: true } : { type: "meeple", zone: f.meeple };
+  if (f.abbot) return { type: "meeple", zone: f.meeple, abbot: true };
+  return f.big ? { type: "meeple", zone: f.meeple, big: true } : { type: "meeple", zone: f.meeple };
 }
 
 /** Tous les choix possibles après la pose de la tuile (passer compris, en premier). */
 export function figureChoices(placed: GameState): Figure[] {
   const out: Figure[] = [{ meeple: null }];
   for (const z of legalMeeples(placed)) out.push({ meeple: z });
+  for (const z of legalBig(placed)) out.push({ meeple: z, big: true });
   for (const z of legalAbbot(placed)) out.push({ meeple: z, abbot: true });
   const r = legalRecall(placed);
   if (r) out.push({ meeple: null, recall: r });

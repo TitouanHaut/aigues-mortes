@@ -6,7 +6,7 @@ import { type Board, type PlacedTile, type Placement, canPlace, hasPlacement, le
 import { type Feature, type FeatureMeeple, type Features, addMeeple, addTile, featureOf, find, majority, nodeKey } from "./features";
 import { shuffle } from "./rng";
 import {
-  type Extension, RIVER_END_ID, RIVER_START_ID, START_TILE_ID, type ScoreKind, type ZoneType, fullDeck, isAbbotZone, isRiverTile, riverDeck,
+  type Extension, RIVER_END_ID, RIVER_START_ID, START_TILE_ID, type ScoreKind, type ZoneType, fullDeck, innsDeck, isAbbotZone, isRiverTile, riverDeck,
   tileType, withGardens,
 } from "./tiles";
 
@@ -19,6 +19,8 @@ export interface Player {
   meeples: number;
   /** Extension de l'abbé : 1 si l'abbé est dans la réserve, 0 s'il est sur le plateau (ou sans l'extension). */
   abbots: number;
+  /** Extension auberges et cathédrales : 1 si le grand pion est dans la réserve, 0 sinon. */
+  bigs: number;
   breakdown: Record<ScoreKind, number>;
 }
 
@@ -61,8 +63,11 @@ export interface GameState {
 
 export type Action =
   | { type: "place"; x: number; y: number; rot: number }
-  /** Pion dans une zone de la tuile posée ; `abbot` : c'est l'abbé (abbaye ou jardin seulement). */
-  | { type: "meeple"; zone: number; abbot?: boolean }
+  /**
+   * Pion dans une zone de la tuile posée ; `abbot` : c'est l'abbé (abbaye ou jardin seulement) ;
+   * `big` : c'est le grand pion (il compte pour deux).
+   */
+  | { type: "meeple"; zone: number; abbot?: boolean; big?: boolean }
   /** Au lieu d'un pion : l'abbé quitte sa tuile ("x,y") et rapporte aussitôt ses points. */
   | { type: "recall"; tile: string }
   | { type: "pass" };
@@ -79,6 +84,7 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
   if (players.length < 2 || players.length > 6) throw new Error("Il faut entre 2 et 6 joueurs.");
   const river = extensions.includes("riviere");
   const abbot = extensions.includes("abbe");
+  const inns = extensions.includes("auberges");
   const startId = river ? RIVER_START_ID : START_TILE_ID;
   const state: GameState = {
     seed,
@@ -88,13 +94,14 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
       score: 0,
       meeples: MEEPLES_PER_PLAYER,
       abbots: abbot ? 1 : 0,
+      bigs: inns ? 1 : 0,
       breakdown: { route: 0, ville: 0, abbaye: 0, jardin: 0, pre: 0 },
     })),
     current: 0,
     phase: "tile",
     board: {},
     features: { parent: {}, data: {} },
-    deck: deck ? [...deck] : river ? riverGameDeck(seed, abbot) : baseDeckWithoutStart(seed, abbot),
+    deck: deck ? [...deck] : river ? riverGameDeck(seed, abbot, inns) : baseDeckWithoutStart(seed, abbot, inns),
     tile: null,
     lastPlaced: null,
     discarded: [],
@@ -108,19 +115,23 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
   return state;
 }
 
-const basePool = (gardens: boolean) => (gardens ? withGardens(fullDeck()) : fullDeck());
+/** Le jeu de base, et les tuiles des extensions qui s'y mélangent. */
+function basePool(gardens: boolean, inns: boolean): string[] {
+  const pool = inns ? [...fullDeck(), ...innsDeck()] : fullDeck();
+  return gardens ? withGardens(pool) : pool;
+}
 
-function baseDeckWithoutStart(seed: number, gardens: boolean): string[] {
-  const pool = basePool(gardens);
+function baseDeckWithoutStart(seed: number, gardens: boolean, inns: boolean): string[] {
+  const pool = basePool(gardens, inns);
   pool.splice(pool.indexOf(START_TILE_ID), 1);
   return shuffle(pool, seed);
 }
 
 /** Rivière : ses tuiles mélangées, le lac en dernier, puis tout le jeu de base (tuile de départ comprise). */
-function riverGameDeck(seed: number, gardens: boolean): string[] {
+function riverGameDeck(seed: number, gardens: boolean, inns: boolean): string[] {
   const river = gardens ? withGardens(riverDeck()) : riverDeck();
   const middle = river.filter((id) => id !== RIVER_START_ID && id !== RIVER_END_ID);
-  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(gardens), seed + 1)];
+  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(gardens, inns), seed + 1)];
 }
 
 /**
@@ -144,12 +155,17 @@ export function legalPlacements(state: GameState): Placement[] {
 
 /** Zones de la dernière tuile posée où le joueur courant peut poser un pion (pas l'abbé). */
 export function legalMeeples(state: GameState): number[] {
-  return meepleZones({ ...state, features: shareData(state.features) }, false);
+  return meepleZones({ ...state, features: shareData(state.features) }, "pion");
 }
 
 /** Zones de la dernière tuile posée où le joueur courant peut poser son abbé (abbaye, jardin). */
 export function legalAbbot(state: GameState): number[] {
-  return meepleZones({ ...state, features: shareData(state.features) }, true);
+  return meepleZones({ ...state, features: shareData(state.features) }, "abbe");
+}
+
+/** Zones de la dernière tuile posée où le joueur courant peut poser son grand pion. */
+export function legalBig(state: GameState): number[] {
+  return meepleZones({ ...state, features: shareData(state.features) }, "grand");
 }
 
 /** Tuile ("x,y") où se trouve l'abbé du joueur courant, s'il peut le rappeler ce tour-ci. */
@@ -169,14 +185,18 @@ export function abbotTile(state: GameState, player: number): string | null {
 
 /** Le joueur courant a-t-il un choix à faire après avoir posé sa tuile ? */
 export function hasFigureChoice(state: GameState): boolean {
-  return legalMeeples(state).length > 0 || legalAbbot(state).length > 0 || legalRecall(state) !== null;
+  return legalMeeples(state).length > 0 || legalBig(state).length > 0 || legalAbbot(state).length > 0 || legalRecall(state) !== null;
 }
 
-/** Comme legalMeeples / legalAbbot, mais peut compresser les chemins de l'union-find de `state`. */
-function meepleZones(state: GameState, abbot: boolean): number[] {
+/** Les figures d'un joueur : pion, grand pion, abbé. */
+export type FigureKind = "pion" | "grand" | "abbe";
+
+/** Comme legalMeeples / legalBig / legalAbbot, mais peut compresser les chemins de l'union-find de `state`. */
+function meepleZones(state: GameState, figure: FigureKind): number[] {
   if (state.phase !== "meeple" || !state.lastPlaced) return [];
   const p = state.players[state.current] as Player;
-  if ((abbot ? p.abbots : p.meeples) === 0) return [];
+  const abbot = figure === "abbe";
+  if ((figure === "abbe" ? p.abbots : figure === "grand" ? p.bigs : p.meeples) === 0) return [];
   const tile = state.board[state.lastPlaced];
   if (!tile) return [];
   return tileType(tile.typeId).zones.flatMap((z, i) => {
@@ -214,6 +234,9 @@ export interface FeatureInfo {
   /** Pré : villes touchées, et combien sont terminées. */
   citiesTouched: number;
   citiesDone: number;
+  /** Route avec auberge, ville avec cathédrale : tout ou rien. */
+  inn: boolean;
+  cathedral: boolean;
 }
 
 /** Résumé d'une zone pour l'interface (taille, pions, valeur actuelle). */
@@ -240,6 +263,8 @@ export function featureInfo(state: GameState, x: number, y: number, zone: number
     around,
     citiesTouched: cityRoots.size,
     citiesDone,
+    inn: Boolean(f.inn),
+    cathedral: Boolean(f.cathedral),
   };
 }
 
@@ -293,17 +318,20 @@ export function applyInPlace(state: GameState, action: Action): GameState {
       return state;
     }
     case "meeple": {
-      const abbot = action.abbot === true;
-      if (!meepleZones(state, abbot).includes(action.zone)) {
-        throw new Error(abbot ? "Impossible de poser l'abbé ici." : "Impossible de poser un pion ici.");
+      const figure: FigureKind = action.abbot ? "abbe" : action.big ? "grand" : "pion";
+      if (action.abbot && action.big) throw new Error("Un seul pion à la fois.");
+      if (!meepleZones(state, figure).includes(action.zone)) {
+        throw new Error(figure === "abbe" ? "Impossible de poser l'abbé ici." : figure === "grand" ? "Impossible de poser le grand pion ici." : "Impossible de poser un pion ici.");
       }
       const key = state.lastPlaced as string;
       const tile = state.board[key];
       if (!tile) throw new Error("Aucune tuile posée.");
-      tile.meeple = abbot ? { player: state.current, zone: action.zone, abbot } : { player: state.current, zone: action.zone };
-      addMeeple(state.features, nodeKey(tile.x, tile.y, action.zone), abbot ? { player: state.current, tile: key, abbot } : { player: state.current, tile: key });
+      const extra = figure === "abbe" ? { abbot: true } : figure === "grand" ? { big: true } : {};
+      tile.meeple = { player: state.current, zone: action.zone, ...extra };
+      addMeeple(state.features, nodeKey(tile.x, tile.y, action.zone), { player: state.current, tile: key, ...extra });
       const p = state.players[state.current] as Player;
-      if (abbot) p.abbots--;
+      if (figure === "abbe") p.abbots--;
+      else if (figure === "grand") p.bigs--;
       else p.meeples--;
       endTurn(state);
       return state;
@@ -342,8 +370,12 @@ function pointsOf(state: GameState, f: Feature, root: string, complete: boolean)
     case "riviere":
       return 0;
     case "route":
+      // Auberge : 2 par tuile une fois la route terminée, rien si elle ne l'est pas.
+      if (f.inn) return complete ? 2 * f.tiles.length : 0;
       return f.tiles.length;
     case "ville":
+      // Cathédrale : 3 par tuile et par blason une fois la ville terminée, rien sinon.
+      if (f.cathedral) return complete ? 3 * (f.tiles.length + f.shields) : 0;
       return complete ? 2 * (f.tiles.length + f.shields) : f.tiles.length + f.shields;
     case "abbaye":
     case "jardin": {
@@ -376,8 +408,10 @@ function score(state: GameState, root: string, final: boolean): void {
   }
   // Les pions reviennent dans la réserve.
   for (const m of f.meeples) {
-    if (m.abbot) (state.players[m.player] as Player).abbots++;
-    else (state.players[m.player] as Player).meeples++;
+    const pl = state.players[m.player] as Player;
+    if (m.abbot) pl.abbots++;
+    else if (m.big) pl.bigs++;
+    else pl.meeples++;
     const t = state.board[m.tile];
     if (t) delete t.meeple;
   }
