@@ -66,7 +66,7 @@ export const EXAMPLES: Example[] = [
   {
     tab: "riviere",
     title: "La rivière se pose d'abord",
-    text: "La partie commence par la source. Chaque tuile de rivière prolonge la précédente, jusqu'au lac. On peut y poser des pions comme d'habitude, sauf sur l'eau.",
+    text: "La partie commence par la source. Chaque tuile de rivière prolonge la précédente, jusqu'au lac. On peut y poser des meeples comme d'habitude, sauf sur l'eau.",
     extensions: ["riviere"],
     deck: ["riviere-droite_APAP", "riviere-courbe_APPA", "riviere-lac_APPP"],
     moves: [place(0, 1, 0), pass, place(0, 2, 0), pass, place(-1, 2, 1)],
@@ -90,7 +90,7 @@ export const EXAMPLES: Example[] = [
   {
     tab: "abbe",
     title: "L'abbé dans un jardin",
-    text: "Rouge pose une tuile avec un jardin et y met son abbé : seul l'abbé peut aller dans un jardin. Deux tours plus tard, au lieu de poser un pion, il le rappelle.",
+    text: "Rouge pose une tuile avec un jardin et y met son abbé : seul l'abbé peut aller dans un jardin. Deux tours plus tard, au lieu de poser un meeple, il le rappelle.",
     extensions: ["abbe"],
     deck: [GARDEN_CURVE, "abbaye_PPPP", STRAIGHT],
     moves: [place(0, 1, 0), meeple(zoneOf(GARDEN_CURVE, "jardin"), { abbot: true }), place(1, 1, 0), pass, place(1, 0, 1), { type: "recall", tile: "0,1" }],
@@ -139,15 +139,15 @@ export const EXAMPLES: Example[] = [
   },
   {
     tab: "auberges",
-    title: "Le grand pion compte pour deux",
-    text: "Rouge met son grand pion sur la route de départ, Bleu un pion sur une autre route. Les deux routes se rejoignent.",
+    title: "Le grand meeple compte pour deux",
+    text: "Rouge met son grand meeple sur la route de départ, Bleu un meeple sur une autre route. Les deux routes se rejoignent.",
     extensions: ["auberges"],
     deck: [STRAIGHT, STRAIGHT, CURVE, CURVE],
     moves: [place(1, 0, 1), meeple(zoneOf(STRAIGHT, "route"), { big: true }), place(1, 1, 1), meeple(zoneOf(STRAIGHT, "route")), place(2, 0, 0), pass, place(2, 1, 1)],
     result: (s) => {
       const info = featureInfo(s, 2, 1, zoneOf(CURVE, "route"));
       const lead = info.leaders.map((p) => EXAMPLE_PLAYERS[p]).join(" et ");
-      return `Rouge a 2 (son grand pion), Bleu 1 : quand la route sera comptée, seul ${lead} marquera.`;
+      return `Rouge a 2 (son grand meeple), Bleu 1 : quand la route sera comptée, seul ${lead} marquera.`;
     },
   },
 ];

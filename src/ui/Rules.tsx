@@ -59,8 +59,8 @@ function BaseRules() {
         <h3>Votre tour</h3>
         <ol>
           <li><strong>Posez la tuile</strong> piochée à côté d'une tuile déjà posée. Chaque bord doit prolonger celui qu'il touche : route contre route, ville contre ville, pré contre pré.</li>
-          <li><strong>Posez un pion</strong> si vous le voulez, sur une zone de cette tuile où personne n'en a encore.</li>
-          <li>Les zones <strong>terminées</strong> par la tuile rapportent tout de suite, et leurs pions reviennent dans la réserve.</li>
+          <li><strong>Posez un meeple</strong> si vous le voulez, sur une zone de cette tuile où personne n'en a encore.</li>
+          <li>Les zones <strong>terminées</strong> par la tuile rapportent tout de suite, et leurs meeples reviennent dans la réserve.</li>
         </ol>
       </section>
 
@@ -68,7 +68,7 @@ function BaseRules() {
         <h3>Les zones</h3>
         <div className="table-wrap">
           <table>
-            <thead><tr><th>Pion</th><th>Terminée</th><th>À la fin, si inachevée</th></tr></thead>
+            <thead><tr><th>Meeple</th><th>Terminée</th><th>À la fin, si inachevée</th></tr></thead>
             <tbody>
               <tr><td><Role kind="route" /> sur une route</td><td>1 par tuile</td><td>1 par tuile</td></tr>
               <tr><td><Role kind="ville" /> dans une ville</td><td>2 par tuile et par blason</td><td>1 par tuile et par blason</td></tr>
@@ -81,10 +81,10 @@ function BaseRules() {
       </section>
 
       <section>
-        <h3>Plusieurs pions dans une zone</h3>
+        <h3>Plusieurs meeples dans une zone</h3>
         <p>
-          On ne peut pas poser un pion dans une zone déjà occupée, mais deux zones peuvent se rejoindre
-          plus tard. Le joueur qui y a le plus de pions marque les points ; en cas d'égalité, chacun
+          On ne peut pas poser un meeple dans une zone déjà occupée, mais deux zones peuvent se rejoindre
+          plus tard. Le joueur qui y a le plus de meeples marque les points ; en cas d'égalité, chacun
           marque la totalité.
         </p>
       </section>
@@ -106,7 +106,7 @@ function RiverRules() {
           <li><strong>12 tuiles de rivière.</strong> La source remplace la tuile de départ ; le lac termine la rivière.</li>
           <li>On pose <strong>d'abord toutes les tuiles de rivière</strong>, chacune dans le prolongement de la précédente, puis le jeu de base, tuile de départ comprise.</li>
           <li>La rivière <strong>ne tourne jamais deux fois de suite du même côté</strong> : après un virage à droite, le suivant va à gauche (ou tout droit).</li>
-          <li>On pose ses pions comme d'habitude sur les routes, villes, abbayes et prés de ces tuiles. L'<strong>eau</strong> ne reçoit pas de pion, ne rapporte rien et <strong>sépare les prés</strong>.</li>
+          <li>On pose ses meeples comme d'habitude sur les routes, villes, abbayes et prés de ces tuiles. L'<strong>eau</strong> ne reçoit pas de meeple, ne rapporte rien et <strong>sépare les prés</strong>.</li>
         </ul>
       </section>
     </>
@@ -119,11 +119,11 @@ function AbbotRules() {
       <section>
         <h3>Ce qui change</h3>
         <ul>
-          <li>Chaque joueur reçoit un <strong>abbé</strong>, en plus de ses 7 pions.</li>
+          <li>Chaque joueur reçoit un <strong>abbé</strong>, en plus de ses 7 meeples.</li>
           <li><strong>8 tuiles du jeu de base ont un jardin</strong> au milieu d'un pré (et, avec la rivière, une rivière courbe ; avec les auberges, 2 tuiles de plus).</li>
-          <li>Au lieu d'un pion, on peut poser son abbé sur la tuile qu'on vient de poser, <strong>dans une abbaye ou un jardin</strong>. Un jardin n'accueille que l'abbé ; un pion ordinaire n'y va jamais.</li>
+          <li>Au lieu d'un meeple, on peut poser son abbé sur la tuile qu'on vient de poser, <strong>dans une abbaye ou un jardin</strong>. Un jardin n'accueille que l'abbé ; un meeple ordinaire n'y va jamais.</li>
           <li>Un <strong>jardin se compte comme une abbaye</strong> : 9 points entouré de 8 tuiles, sinon 1 + 1 par tuile autour en fin de partie.</li>
-          <li><strong>Rappeler l'abbé</strong> : au lieu de poser un pion, on peut reprendre son abbé, où qu'il soit. Il rapporte aussitôt 1 point plus 1 par tuile autour de lui, puis revient dans la réserve.</li>
+          <li><strong>Rappeler l'abbé</strong> : au lieu de poser un meeple, on peut reprendre son abbé, où qu'il soit. Il rapporte aussitôt 1 point plus 1 par tuile autour de lui, puis revient dans la réserve.</li>
         </ul>
       </section>
     </>
@@ -139,7 +139,7 @@ function InnRules() {
           <li><strong>18 tuiles de plus</strong> se mélangent au jeu de base, dont 6 auberges au bord d'un lac et 2 cathédrales.</li>
           <li>Une <strong>route qui passe par une auberge</strong> rapporte <strong>2 points par tuile</strong> une fois terminée, mais <strong>rien</strong> si elle reste inachevée en fin de partie.</li>
           <li>Une <strong>ville avec une cathédrale</strong> rapporte <strong>3 points par tuile et par blason</strong> une fois terminée, mais <strong>rien</strong> si elle reste inachevée.</li>
-          <li>Chaque joueur reçoit un <strong>grand pion</strong>. Il se pose comme un pion (route, ville, abbaye ou pré) et <strong>compte pour deux</strong> dans les majorités.</li>
+          <li>Chaque joueur reçoit un <strong>grand meeple</strong>. Il se pose comme un meeple (route, ville, abbaye ou pré) et <strong>compte pour deux</strong> dans les majorités.</li>
         </ul>
       </section>
       <section>
@@ -148,7 +148,7 @@ function InnRules() {
           <li>Au <strong>carrefour sans village</strong>, les trois routes sont indépendantes ; l'auberge ne compte que pour les routes de gauche et de droite.</li>
           <li>L'<strong>abbaye</strong> posée sur une route la coupe en deux routes indépendantes.</li>
           <li>Les <strong>quatre villes</strong> d'une même tuile sont indépendantes, autour d'un pré.</li>
-          <li>Le <strong>village</strong> entre deux villes coupe la route en deux ; les petites routes vers les portes ne reçoivent pas de pion et ne servent qu'à séparer les prés.</li>
+          <li>Le <strong>village</strong> entre deux villes coupe la route en deux ; les petites routes vers les portes ne reçoivent pas de meeple et ne servent qu'à séparer les prés.</li>
         </ul>
       </section>
     </>

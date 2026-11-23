@@ -78,11 +78,11 @@ button.big { font-size: 1.15rem; padding: .6em 1.4em; }
   position: relative;
   overflow: hidden;
   background: var(--table);
-  cursor: grab;
+  cursor: var(--cur-arrow);
   touch-action: none;
   user-select: none;
 }
-.board:active { cursor: grabbing; }
+.board:active { cursor: var(--cur-move); }
 .board svg { display: block; }
 .grid-dot { fill: var(--table-dot); }
 .spot {
@@ -97,9 +97,10 @@ button.big { font-size: 1.15rem; padding: .6em 1.4em; }
 .ghost { pointer-events: none; }
 .last-tile { fill: none; stroke-width: 3; stroke-opacity: .9; pointer-events: none; }
 
-.meeple-spot { cursor: pointer; }
-.meeple-spot circle { fill: rgba(255, 255, 255, .85); stroke-width: 2.5; stroke-dasharray: 4 3; }
-.meeple-spot:hover circle { fill: #fff; }
+.meeple-spot .spot-disc { fill: rgba(255, 255, 255, .9); stroke-width: 2.5; }
+.meeple-spot:hover .spot-disc, .meeple-spot.armed .spot-disc { fill: #fff; stroke-width: 3.5; }
+.meeple-spot .spot-more { font: 700 11px var(--label); fill: #fff; pointer-events: none; }
+.zone-node { pointer-events: none; fill-opacity: .18; stroke-width: 4; stroke-opacity: .95; }
 
 .board-btn { cursor: pointer; }
 .board-btn circle { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
@@ -125,8 +126,8 @@ button.big { font-size: 1.15rem; padding: .6em 1.4em; }
 @media (prefers-reduced-motion: reduce) { .popup { animation-duration: 2.2s; animation-name: fade; } }
 @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
-.placed-meeple { cursor: help; }
-.zone-highlight { fill-opacity: .14; stroke-width: 2.5; stroke-opacity: .85; pointer-events: none; }
+.placed-meeple { cursor: var(--cur-arrow); }
+.zone-highlight { fill-opacity: .08; stroke-width: 2.5; stroke-opacity: .85; pointer-events: none; }
 .zone-card {
   position: absolute;
   width: 280px;
@@ -606,14 +607,9 @@ button, a, input, label { touch-action: manipulation; }
 }
 
 /* ---------- extension de l'abbé ---------- */
-.figure-choice { display: flex; gap: 6px; margin: 4px 0 10px; }
-.figure-choice button { display: inline-flex; align-items: center; gap: 6px; padding: .3em .8em; }
-.figure-choice button.on { background: var(--meadow); border-color: var(--meadow); color: var(--on-accent); }
-.figure-choice button.on .meeple-icon { fill: currentColor; }
 button.recall { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; }
 .reserve-abbot { display: inline-flex; margin-left: 4px; }
 .reserve-abbot.away { opacity: .3; }
-.meeple-spot .abbot-spot { stroke-dasharray: 3 2; }
 
 /* ---------- règle : onglets et exemples ---------- */
 .dialog.rules { width: min(760px, 100%); }
@@ -629,3 +625,67 @@ button.recall { display: inline-flex; align-items: center; gap: 6px; margin: 0 0
 .example-result { color: var(--meadow); font-weight: 600; }
 @media (max-width: 600px) { .example { grid-template-columns: 1fr; } .example-board { margin: 0 auto; } }
 .ext-rules { margin-left: auto; align-self: center; font-size: .85rem; white-space: nowrap; }
+
+/* ---------- menu de choix de la figure ---------- */
+.figure-menu {
+  position: absolute; z-index: 6; transform: translate(-50%, calc(-100% - 16px));
+  display: grid; gap: 4px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+}
+.figure-menu button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; padding: .35em .9em .35em .6em; white-space: nowrap; font-size: .95rem; }
+.figure-menu button:hover, .figure-menu button:focus-visible { background: var(--meadow-soft); }
+.figure-menu::after {
+  content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px;
+  background: var(--surface); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* ---------- intermède de fin de partie ---------- */
+.end-banner {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none;
+  animation: end-veil var(--ending) ease both;
+}
+.end-banner-card {
+  display: grid; justify-items: center; gap: 8px; padding: 22px 40px 20px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .25);
+  animation: end-card var(--ending) cubic-bezier(.2, .9, .3, 1.2) both;
+}
+.end-banner h2 { margin: 0; font: 600 clamp(1.8rem, 5vw, 2.6rem) var(--display); letter-spacing: .02em; }
+.end-banner p { margin: 0; color: var(--muted); font-style: italic; }
+.end-banner-meeples { display: flex; gap: 10px; margin-top: 6px; }
+.end-banner-meeples span { display: inline-block; animation: end-hop .5s ease-out 3 both; }
+@keyframes end-veil { 0% { background: rgba(20, 25, 21, 0); } 15%, 80% { background: rgba(20, 25, 21, .28); } 100% { background: rgba(20, 25, 21, 0); } }
+@keyframes end-card {
+  0% { opacity: 0; transform: translateY(-40px) scale(.85); }
+  14% { opacity: 1; transform: translateY(0) scale(1); }
+  84% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(10px) scale(.96); }
+}
+@keyframes end-hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .end-banner-card { animation-name: fade-inout; }
+  .end-banner-meeples span { animation: none; }
+}
+@keyframes fade-inout { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
+
+/* ---------- rappeler l'abbé, depuis le plateau ---------- */
+.recall-tag {
+  position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 14px));
+  display: inline-flex; align-items: center; gap: 5px; padding: .2em .7em .2em .5em;
+  font-size: .85rem; white-space: nowrap; border-width: 2px; border-radius: 999px;
+  background: var(--surface); box-shadow: 0 3px 10px rgba(0, 0, 0, .18);
+}
+.recall-tag strong { color: var(--meadow); }
+.recall-tag:hover { background: var(--meadow-soft); }
+
+/* Curseurs du jeu (voir cursors.ts) : flèche brun et crème, flèche dorée pour ce qui se clique, croix pour déplacer. */
+:root {
+  --cur-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M5 3v22l6-5.5 4.2 8.8 4-1.8-4.2-8.7H23z' fill='rgba%280,0,0,.3%29' transform='translate%281.5 2%29'/%3E%3Cpath d='M5 3v22l6-5.5 4.2 8.8 4-1.8-4.2-8.7H23z' fill='%233a2816' stroke='%23f7ecd0' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 5 3, default;
+  --cur-hand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M5 3v22l6-5.5 4.2 8.8 4-1.8-4.2-8.7H23z' fill='rgba%280,0,0,.3%29' transform='translate%281.5 2%29'/%3E%3Cpath d='M5 3v22l6-5.5 4.2 8.8 4-1.8-4.2-8.7H23z' fill='%23d9a441' stroke='%233a2816' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 5 3, pointer;
+  --cur-move: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath d='M16 2l5 6h-3.5v6.5H24V11l6 5-6 5v-3.5h-6.5V24H21l-5 6-5-6h3.5v-6.5H8V21l-6-5 6-5v3.5h6.5V8H11z' fill='rgba%280,0,0,.3%29' transform='translate%281 1.5%29'/%3E%3Cpath d='M16 2l5 6h-3.5v6.5H24V11l6 5-6 5v-3.5h-6.5V24H21l-5 6-5-6h3.5v-6.5H8V21l-6-5 6-5v3.5h6.5V8H11z' fill='%233a2816' stroke='%23f7ecd0' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 16 16, move;
+}
+body { cursor: var(--cur-arrow); }
+button:not(:disabled), a, summary, select, label.extension, [role="tab"], .board-btn, .spot, .help summary { cursor: var(--cur-hand); }
+input[type="checkbox"], input[type="radio"] { cursor: var(--cur-hand); }

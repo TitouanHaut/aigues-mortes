@@ -158,7 +158,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
           </ol>
         </fieldset>
 
-        <p className="hint small">Cliquez sur un pion pour changer sa couleur.</p>
+        <p className="hint small">Cliquez sur un meeple pour changer sa couleur.</p>
 
         <fieldset>
           <legend>Extensions</legend>
@@ -176,7 +176,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <img src={tileUrl("auberge-route-courbe_PPRR")} alt="" width={44} height={44} />
             <span>
               <strong>Auberges et cathédrales</strong>
-              <span className="muted small">18 tuiles de plus, dont 6 auberges au bord d'un lac et 2 cathédrales, et un grand pion par joueur, qui compte pour deux.</span>
+              <span className="muted small">18 tuiles de plus, dont 6 auberges au bord d'un lac et 2 cathédrales, et un grand meeple par joueur, qui compte pour deux.</span>
             </span>
             {rulesLink("auberges")}
           </label>
@@ -185,7 +185,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <img src={tileUrl("ville-1-cote-jardin_VPPP")} alt="" width={44} height={44} />
             <span>
               <strong>L'abbé et ses jardins</strong>
-              <span className="muted small">Chacun reçoit un abbé, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si la rivière est jouée). Au lieu d'un pion, on peut le rappeler : il rapporte aussitôt ses points.</span>
+              <span className="muted small">Chacun reçoit un abbé, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si la rivière est jouée). Au lieu d'un meeple, on peut le rappeler : il rapporte aussitôt ses points.</span>
             </span>
             {rulesLink("abbe")}
           </label>

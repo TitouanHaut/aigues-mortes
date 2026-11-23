@@ -218,3 +218,29 @@ export function playYourTurn() {
     tone(c, t + i * 0.14, { freq: f * 2.76, dur: 0.2, gain: 0.035 });
   }
 }
+
+/** La partie s'achève : un appel de cor (trois notes montantes), avant le décompte. */
+export function playEndHorn() {
+  const c = ready();
+  if (!c) return;
+  const t = c.currentTime + 0.02;
+  const seq: Array<[number, number, number]> = [[392, 0, 0.32], [523, 0.26, 0.32], [659, 0.52, 1.1]];
+  for (const [f, at, dur] of seq) {
+    const o = c.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(f * 0.985, t + at);
+    o.frequency.exponentialRampToValueAtTime(f, t + at + 0.06);
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(700, t + at);
+    lp.frequency.exponentialRampToValueAtTime(1900, t + at + 0.08);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t + at);
+    g.gain.exponentialRampToValueAtTime(0.09, t + at + 0.05);
+    g.gain.setValueAtTime(0.09, t + at + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    o.connect(lp).connect(g).connect(master!);
+    o.start(t + at);
+    o.stop(t + at + dur + 0.02);
+  }
+}

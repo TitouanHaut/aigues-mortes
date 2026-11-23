@@ -219,6 +219,8 @@ export interface FeatureInfo {
   type: ZoneType;
   /** Tuiles ("x,y") de la zone. */
   tiles: string[];
+  /** Les morceaux de la zone, tuile par tuile : [tuile "x,y", zone de la tuile]. */
+  nodes: Array<[string, number]>;
   shields: number;
   /** Route ou ville fermée, abbaye entourée. Toujours faux pour un pré. */
   complete: boolean;
@@ -251,9 +253,18 @@ export function featureInfo(state: GameState, x: number, y: number, zone: number
     const c = s.features.data[r] as Feature;
     return c.done || c.open === 0;
   }).length;
+  const nodes: Array<[string, number]> = [];
+  for (const k of f.tiles) {
+    const t = s.board[k];
+    if (!t) continue;
+    tileType(t.typeId).zones.forEach((_, z) => {
+      if (find(s.features, nodeKey(t.x, t.y, z)) === root) nodes.push([k, z]);
+    });
+  }
   return {
     type: f.type,
     tiles: [...f.tiles],
+    nodes,
     shields: f.shields,
     complete: isAbbotZone(f.type) ? around === 8 : f.type !== "pre" && f.open === 0,
     meeples: [...f.meeples],
@@ -319,9 +330,9 @@ export function applyInPlace(state: GameState, action: Action): GameState {
     }
     case "meeple": {
       const figure: FigureKind = action.abbot ? "abbe" : action.big ? "grand" : "pion";
-      if (action.abbot && action.big) throw new Error("Un seul pion à la fois.");
+      if (action.abbot && action.big) throw new Error("Un seul meeple à la fois.");
       if (!meepleZones(state, figure).includes(action.zone)) {
-        throw new Error(figure === "abbe" ? "Impossible de poser l'abbé ici." : figure === "grand" ? "Impossible de poser le grand pion ici." : "Impossible de poser un pion ici.");
+        throw new Error(figure === "abbe" ? "Impossible de poser l'abbé ici." : figure === "grand" ? "Impossible de poser le grand meeple ici." : "Impossible de poser un meeple ici.");
       }
       const key = state.lastPlaced as string;
       const tile = state.board[key];

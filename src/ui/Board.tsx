@@ -4,13 +4,15 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Action, type GameState, featureInfo, legalPlacements, posKey, tileType } from "../engine";
-import { figureSpots } from "./figures";
+import { figureSpots, recallInfo } from "./figures";
+import { FigureMenu, RecallTag } from "./FigureMenu";
 import type { FigureKind } from "../engine";
 import { zoneAnchor } from "./anchors";
 import { MeepleMark } from "./Meeple";
 import { playerColor } from "./players";
 import { tileUrl } from "./tileArt";
-import { ZoneCard } from "./ZoneCard";
+import { ZoneCard, besideTile, useDelayed } from "./ZoneCard";
+import { meepleCursor } from "./cursors";
 import type { Finale } from "./finale";
 
 export interface Pending {
@@ -38,8 +40,8 @@ export interface BoardProps {
   onConfirm: () => void;
   /** Poser une figure (pion, grand pion, abbé) dans une zone de la tuile posée. */
   onMeeple: (zone: number, kind: FigureKind) => void;
-  /** Extension de l'abbé : le joueur a choisi de poser l'abbé plutôt qu'un pion. */
-  figureMode?: FigureKind;
+  /** Extension de l'abbé : rappeler l'abbé (tuile "x,y") au lieu de poser un meeple. */
+  onRecall?: (tile: string) => void;
   onPass: () => void;
   /** Faux pendant le tour d'une IA : rien n'est cliquable sur le plateau. */
   interactive: boolean;
@@ -97,7 +99,7 @@ function BoardButton({ x, y, label, title, primary, onClick }: {
   );
 }
 
-export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView, figureMode = "pion" }: BoardProps) {
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView, onRecall }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
@@ -105,6 +107,11 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
   const [hoverZone, setHoverZone] = useState<number | null>(null);
   /** Pion posé survolé : tuile "x,y". */
   const [hoverMeeple, setHoverMeeple] = useState<string | null>(null);
+  /** La bulle d'un meeple déjà posé n'apparaît qu'après un court survol. */
+  const shownMeeple = useDelayed(hoverMeeple, 350);
+  /** Au doigt, pas de survol : un premier toucher choisit l'emplacement (zone éclairée, bulle), un second pose. */
+  const [armed, setArmed] = useState<number | null>(null);
+  const lastPointer = useRef("mouse");
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
   /** Doigts posés sur le plateau, et le pincement en cours (deux doigts : zoomer et déplacer). */
   const touches = useRef(new Map<number, { x: number; y: number }>());
@@ -175,8 +182,16 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
     return m;
   }, [state, interactive]);
 
-  const spots = useMemo(() => (interactive ? figureSpots(state, figureMode) : []), [state, interactive, figureMode]);
+  const spots = useMemo(() => (interactive ? figureSpots(state) : []), [state, interactive]);
   const meepleZones = spots.map((s) => s.zone);
+  /** Emplacement où plusieurs figures peuvent aller : le menu du choix est ouvert. */
+  const [menu, setMenu] = useState<number | null>(null);
+  useEffect(() => { setMenu(null); setArmed(null); }, [state]);
+  const pick = (zone: number, kinds: FigureKind[]) => {
+    if (lastPointer.current === "touch" && armed !== zone) { setArmed(zone); setMenu(null); return; }
+    if (kinds.length === 1) onMeeple(zone, kinds[0]!);
+    else setMenu(menu === zone ? null : zone);
+  };
   const last = state.lastPlaced ? state.board[state.lastPlaced] : undefined;
 
   const cellAt = (clientX: number, clientY: number) => {
@@ -192,7 +207,10 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
     return { d: Math.hypot(b!.x - a!.x, b!.y - a!.y), mx: (a!.x + b!.x) / 2 - r.left, my: (a!.y + b!.y) / 2 - r.top };
   };
   const onPointerDown = (e: React.PointerEvent) => {
+    lastPointer.current = e.pointerType;
     if (e.button !== 0) return;
+    setMenu(null);
+    setArmed(null);
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.current.size === 2) {
@@ -256,13 +274,14 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
 
   // Bulle d'information : pion posé survolé, ou emplacement de pion survolé.
   let card: { x: number; y: number; zone: number; player: number; preview: boolean; ax: number; ay: number } | null = null;
-  const hm = hoverMeeple ? state.board[hoverMeeple] : undefined;
-  if (hm?.meeple) {
+  const hm = shownMeeple ? state.board[shownMeeple] : undefined;
+  const focusZone = hoverZone ?? armed;
+  if (state.phase === "meeple" && last && focusZone !== null && meepleZones.includes(focusZone)) {
+    const [ax, ay] = zoneAnchor(last.typeId, focusZone, last.rot);
+    card = { x: last.x, y: last.y, zone: focusZone, player: state.current, preview: true, ax, ay };
+  } else if (hm?.meeple) {
     const [ax, ay] = zoneAnchor(hm.typeId, hm.meeple.zone, hm.rot);
     card = { x: hm.x, y: hm.y, zone: hm.meeple.zone, player: hm.meeple.player, preview: false, ax, ay };
-  } else if (state.phase === "meeple" && last && hoverZone !== null && meepleZones.includes(hoverZone)) {
-    const [ax, ay] = zoneAnchor(last.typeId, hoverZone, last.rot);
-    card = { x: last.x, y: last.y, zone: hoverZone, player: state.current, preview: true, ax, ay };
   }
   const info = card ? featureInfo(state, card.x, card.y, card.zone) : null;
 
@@ -310,6 +329,13 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
             return <rect key={`h${k}`} className="zone-highlight" x={x * T} y={y * T} width={T} height={T}
               style={{ stroke: playerColor(card.player), fill: playerColor(card.player) }} />;
           })}
+          {/* Les morceaux exacts de la zone, tuile par tuile. */}
+          {info && card && info.nodes.map(([k, z]) => {
+            const t = state.board[k];
+            if (!t) return null;
+            const [ax, ay] = zoneAnchor(t.typeId, z, t.rot);
+            return <circle key={`n${k}#${z}`} className="zone-node" cx={t.x * T + ax} cy={t.y * T + ay} r={14} style={{ fill: playerColor(card.player), stroke: playerColor(card.player) }} />;
+          })}
 
           {tiles.filter((t) => t.meeple).map((t) => {
             const m = t.meeple!;
@@ -325,17 +351,29 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
             );
           })}
 
-          {state.phase === "meeple" && last && spots.map(({ zone: z, kind }) => {
+          {state.phase === "meeple" && last && spots.map(({ zone: z, kinds }) => {
+            const kind = kinds[0]!;
             const [ax, ay] = zoneAnchor(last.typeId, z, last.rot);
-            const type = tileType(last.typeId).zones[z]!.type;
+            const lying = tileType(last.typeId).zones[z]!.type === "pre";
+            const abbot = kind === "abbe";
             const x = last.x * T + ax, y = last.y * T + ay;
+            const focused = focusZone === z;
             return (
-              <g key={`z${z}`} className="meeple-spot"
-                onPointerEnter={() => setHoverZone(z)} onPointerLeave={() => setHoverZone(null)}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); onMeeple(z, kind); }}>
-                <circle cx={x} cy={y} r={kind === "grand" ? 13 : 10} className={kind === "abbe" ? "abbot-spot" : undefined} style={{ stroke: color }} />
-                {hoverZone === z && <MeepleMark x={x} y={y} size={22} color={color} lying={type === "pre"} opacity={0.9} abbot={kind === "abbe"} big={kind === "grand"} />}
+              <g key={`z${z}`} className={`meeple-spot${armed === z ? " armed" : ""}`} style={{ cursor: meepleCursor(color, { lying, abbot }) }}
+                onPointerEnter={(e) => { if (e.pointerType !== "touch") setHoverZone(z); }} onPointerLeave={() => setHoverZone(null)}
+                onPointerDown={(e) => { lastPointer.current = e.pointerType; e.stopPropagation(); }}
+                onClick={(e) => { e.stopPropagation(); pick(z, kinds); }}>
+                <title>{kinds.length > 1 ? "Choisir la figure" : undefined}</title>
+                {/* Rond plus large que le dessin, pour viser facilement, avec la silhouette du rôle. */}
+                <circle cx={x} cy={y} r={16} fill="transparent" />
+                <circle cx={x} cy={y} r={13} className="spot-disc" style={{ stroke: color }} />
+                <MeepleMark x={x} y={y} size={focused ? 22 : 15} color={color} lying={lying} abbot={abbot} big={kind === "grand"} opacity={focused ? 0.95 : 0.8} />
+                {kinds.length > 1 && (
+                  <g>
+                    <circle cx={x + 11} cy={y - 11} r={6.5} style={{ fill: color }} stroke="#fff" strokeWidth={1.5} />
+                    <text className="spot-more" x={x + 11} y={y - 7.2} textAnchor="middle">{kinds.length}</text>
+                  </g>
+                )}
               </g>
             );
           })}
@@ -350,7 +388,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
           )}
 
           {interactive && state.phase === "meeple" && last && (
-            <BoardButton x={last.x * T + 50} y={(last.y + 1) * T + 16} label="✕" title="Ne pas poser de pion (Entrée)" onClick={onPass} />
+            <BoardButton x={last.x * T + 50} y={(last.y + 1) * T + 16} label="✕" title="Ne pas poser de meeple (Entrée)" onClick={onPass} />
           )}
 
           {popups.map((p) => (
@@ -360,10 +398,26 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
           ))}
         </g>
       </svg>
-      {info && card && (() => {
-        const sx = (card.x * T + card.ax) * view.s + view.tx, sy = (card.y * T + card.ay) * view.s + view.ty;
-        const left = Math.max(8, Math.min(sx + 18, size.w - 288));
-        const top = Math.max(8, Math.min(sy - 20, size.h - 170));
+      {interactive && onRecall && (() => {
+        const r = recallInfo(state);
+        const t = r ? state.board[r.tile] : undefined;
+        if (!r || !t) return null;
+        const [ax, ay] = zoneAnchor(t.typeId, r.zone, t.rot);
+        return <RecallTag x={(t.x * T + ax) * view.s + view.tx} y={(t.y * T + ay) * view.s + view.ty} points={r.points} color={color}
+          onClick={() => onRecall(r.tile)} />;
+      })()}
+      {menu !== null && last && (() => {
+        const spot = spots.find((p) => p.zone === menu);
+        if (!spot) return null;
+        const [ax, ay] = zoneAnchor(last.typeId, menu, last.rot);
+        return (
+          <FigureMenu x={(last.x * T + ax) * view.s + view.tx} y={(last.y * T + ay) * view.s + view.ty} kinds={spot.kinds} color={color}
+            onPick={(k) => { setMenu(null); onMeeple(menu, k); }} onClose={() => setMenu(null)} />
+        );
+      })()}
+      {menu === null && info && card && (() => {
+        const l = card.x * T * view.s + view.tx, t = card.y * T * view.s + view.ty;
+        const { left, top } = besideTile({ l, t, r: l + T * view.s, b: t + T * view.s }, size.w, size.h);
         return <ZoneCard state={state} info={info} player={card.player} preview={card.preview} left={left} top={top} />;
       })()}
 

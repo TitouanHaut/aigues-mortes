@@ -5,7 +5,7 @@ import { askAi } from "../ai/client";
 import {
   type Action, type FigureKind, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalMeeples, legalRecall, ranking, surroundingCount,
 } from "../engine";
-import { FIGURE_LABEL, figureModes, figureSpots } from "./figures";
+import { figureSpots } from "./figures";
 import { Board, type BoardProps, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { Crenels } from "./Crenels";
@@ -21,8 +21,9 @@ import { type Reward, recordGame, useAccount } from "../account/account";
 import {
   type Move, type Room, acceptMove, fetchMoves, fetchRoom, listen, playMoves, rematchRoom, rememberSeat, replayMoves, setStandIn,
 } from "../online/net";
-import { playDraw, playFanfare, playMeeple, playReturn, playRotate, playScore, playTile, playYourTurn, useMuted } from "./sound";
+import { playDraw, playEndHorn, playFanfare, playMeeple, playReturn, playRotate, playScore, playTile, playYourTurn, useMuted } from "./sound";
 import { callAttention } from "./attention";
+import { ENDING_MS, EndBanner } from "./EndBanner";
 
 interface Props {
   saved: SavedGame;
@@ -163,11 +164,11 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const [rot, setRot] = useState(0);
-  /** Figure choisie pour ce tour : pion, grand pion, abbé (extensions). Remise à zéro à chaque tour. */
-  const [figureMode, setFigureMode] = useState<FigureKind>("pion");
   const [pending, setPending] = useState<Pending | null>(null);
   const [popups, setPopups] = useState<Popup[]>([]);
   const [showEnd, setShowEnd] = useState(true);
+  /** Intermède « Fin de la partie », juste avant le décompte. */
+  const [ending, setEnding] = useState(false);
   /** Décompte final en cours sur la table 3D (le classement s'affiche ensuite). */
   const [finale, setFinale] = useState<Finale | null>(null);
   const view3dRef = useRef(view.on);
@@ -273,20 +274,29 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
     if (a.type === "place" && (flat || control(g.state.current) === "local")) playTile();
     if (a.type === "meeple" && flat) playMeeple();
     if (flat && Object.entries(g.state.board).some(([k, t]) => t.meeple && !next.board[k]?.meeple)) setTimeout(playReturn, 350);
-    // Fin de partie en 3D : le décompte final se joue pas à pas sur la table.
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    if (next.phase === "end" && g.state.phase !== "end" && view3dRef.current && !reduced) {
-      const f = buildFinale(g.state, a, next);
-      if (f.events.length || f.meeples.length) {
+    if (next.phase === "end" && g.state.phase !== "end") {
+      // Fin de partie : d'abord l'intermède « Fin de la partie », puis le décompte.
+      showScores(fresh.filter((e) => !e.final));
+      setShowEnd(false);
+      setEnding(true);
+      setTimeout(playEndHorn, 150);
+      const f = view3dRef.current && !reduced ? buildFinale(g.state, a, next) : null;
+      if (f && (f.events.length || f.meeples.length)) {
+        // En 3D, le décompte se joue pas à pas sur la table (il attend la fin de l'intermède).
         setFinale(f);
-        setShowEnd(false);
-        showScores(fresh.filter((e) => !e.final));
-      } else { showScores(fresh); setTimeout(playFanfare, 700); }
+      } else {
+        const finals = fresh.filter((e) => e.final);
+        setTimeout(() => {
+          setEnding(false);
+          showScores(finals);
+          setTimeout(() => { setShowEnd(true); playFanfare(); }, finals.length ? 1600 : 300);
+        }, ENDING_MS);
+      }
     } else {
       showScores(fresh);
-      if (next.phase === "end" && g.state.phase !== "end") setTimeout(playFanfare, 900);
     }
-    if (a.type !== "place") { setRot(0); setFigureMode("pion"); }
+    if (a.type !== "place") setRot(0);
     setPending(null);
     // Aucun pion possible (plus de réserve, ou aucune zone libre) : un joueur humain passe tout seul.
     // Les IA, elles, passent d'elles-mêmes.
@@ -398,8 +408,10 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
     if (!finale) return;
     const done = finale.step >= finale.events.length;
     const shown = finale.events[finale.step - 1];
-    const delay = finale.step === 0 ? 1300 : shown?.kind === "pre" ? 2300 : 1600;
+    // La première étape attend la fin de l'intermède « Fin de la partie ».
+    const delay = finale.step === 0 ? ENDING_MS + 300 : shown?.kind === "pre" ? 2300 : 1600;
     const t = setTimeout(() => {
+      if (finale.step === 0) setEnding(false);
       if (done) { setFinale(null); setShowEnd(true); playFanfare(); return; }
       const ev = finale.events[finale.step];
       if (ev) showScores([ev]);
@@ -407,7 +419,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
     }, delay);
     return () => clearTimeout(t);
   }, [finale, showScores]);
-  const skipFinale = () => { setFinale(null); setShowEnd(true); };
+  const skipFinale = () => { setFinale(null); setEnding(false); setShowEnd(true); };
 
   // Partie terminée, joueur connecté : elle compte pour son historique, son XP et ses succès.
   const account = useAccount();
@@ -430,7 +442,9 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
       setError(`Partie non enregistrée dans votre compte : ${e.message}`);
     }).finally(() => setRecording(false));
   }, [state, account.status, online, seats, saved]);
-  const score = (i: number) => shownScore(state, finale, i);
+  // Pendant l'intermède de fin, les points du décompte ne sont pas encore comptés.
+  const counting = finale ?? (ending ? { events: state.log.filter((e) => e.final), meeples: [], step: 0 } : null);
+  const score = (i: number) => shownScore(state, counting, i);
 
   // En ligne : confier la place d'un ami absent à une IA (l'hôte), ou la reprendre.
   const [standBusy, setStandBusy] = useState(false);
@@ -525,8 +539,6 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
         else if (state.phase === "meeple") act({ type: "pass" });
       } else if (e.key === "Escape") setPending(null);
       else if (e.key === "Backspace" && state.phase === "meeple") undo();
-      else if ((e.key === "a" || e.key === "A") && figureModes(state).includes("abbe")) setFigureMode((m) => (m === "abbe" ? "pion" : "abbe"));
-      else if ((e.key === "g" || e.key === "G") && figureModes(state).includes("grand")) setFigureMode((m) => (m === "grand" ? "pion" : "grand"));
       else return;
       e.preventDefault();
     };
@@ -537,10 +549,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
   const current = state.players[state.current]!;
   /** Extension de l'abbé : ce que le joueur peut faire de son abbé ce tour-ci. */
   const abbotExt = saved.extensions?.includes("abbe") ?? false;
-  const modes = state.phase === "meeple" ? figureModes(state) : [];
-  /** La figure choisie, si elle est encore possible ici. */
-  const mode: FigureKind = modes.includes(figureMode) ? figureMode : "pion";
-  const spots = state.phase === "meeple" ? figureSpots(state, mode) : [];
+  const spots = state.phase === "meeple" ? figureSpots(state) : [];
   const bigsExt = saved.extensions?.includes("auberges") ?? false;
   const recallTile = state.phase === "meeple" ? legalRecall(state) : null;
   const recallPoints = (() => {
@@ -557,7 +566,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
       <BoardView
         is3d={view.on}
         finale={finale}
-        shownScores={finale ? state.players.map((_, i) => score(i)) : undefined}
+        shownScores={counting ? state.players.map((_, i) => score(i)) : undefined}
         viewer={online ? online.mySeat : Math.max(0, seats.indexOf("human"))}
         lastAction={game.actions[game.actions.length - 1]}
         webgl={view.webgl}
@@ -570,8 +579,8 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
         onRotate={rotate}
         onConfirm={confirm}
         onMeeple={(zone, kind) => act(kind === "abbe" ? { type: "meeple", zone, abbot: true } : kind === "grand" ? { type: "meeple", zone, big: true } : { type: "meeple", zone })}
-        figureMode={mode}
         onPass={() => act({ type: "pass" })}
+        onRecall={(tile) => act({ type: "recall", tile })}
         interactive={!aiTurn}
       >
         <ScoreTrack
@@ -625,7 +634,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                   ? `${current.name} a quitté la partie ; elle reprendra à son retour`
                   : state.phase === "tile"
                     ? remoteTurn && seat === "human" && !standIn(state.current) ? "Choisit où poser sa tuile" : "Réfléchit"
-                    : "Choisit où poser un pion"}
+                    : "Choisit où poser un meeple"}
                 <span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
               </p>
             )}
@@ -661,34 +670,24 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
               <>
                 <p className="hint">
                   {spots.length === 0
-                    ? recallTile ? "Plus de pion à poser ici, mais vous pouvez rappeler votre abbé." : "Plus de pion en réserve."
-                    : modes.length
-                      ? "Choisissez la figure, puis posez-la sur un des cercles de la tuile, ou passez."
-                      : spots.every((p) => p.kind === "abbe")
+                    ? recallTile ? "Plus de meeple à poser ici, mais vous pouvez rappeler votre abbé." : "Plus de meeple en réserve."
+                    : spots.some((p) => p.kinds.length > 1)
+                      ? "Cliquez sur un cercle de la tuile : si plusieurs figures peuvent y aller, choisissez laquelle. Ou passez."
+                      : spots.every((p) => p.kinds[0] === "abbe")
                         ? "Posez l'abbé dans le jardin, ou passez."
-                        : spots.some((p) => p.kind === "grand")
-                          ? "Posez votre grand pion sur un des cercles de la tuile, ou passez."
-                          : "Posez un pion sur un des cercles de la tuile, ou passez."}
+                        : spots.every((p) => p.kinds[0] === "grand")
+                          ? "Posez votre grand meeple sur un des cercles de la tuile, ou passez."
+                          : "Posez un meeple sur un des cercles de la tuile, ou passez."}
                 </p>
-                {modes.length > 0 && (
-                  <div className="figure-choice" role="group" aria-label="Figure à poser">
-                    {modes.map((m) => (
-                      <button key={m} className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setFigureMode(m)}>
-                        <MeepleIcon color={color} size={m === "grand" ? 19 : 16} abbot={m === "abbe"} /> {FIGURE_LABEL[m]}
-                        {m === "abbe" && <kbd>A</kbd>}{m === "grand" && <kbd>G</kbd>}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 {recallTile && (
                   <button className="recall" onClick={() => act({ type: "recall", tile: recallTile })}
-                    title="Au lieu de poser un pion : l'abbé quitte sa tuile et rapporte ses points tout de suite">
+                    title="Au lieu de poser un meeple : l'abbé quitte sa tuile et rapporte ses points tout de suite">
                     <MeepleIcon color={color} size={16} abbot /> Rappeler l'abbé (+{recallPoints} point{recallPoints > 1 ? "s" : ""})
                   </button>
                 )}
                 <div className="actions">
                   <button onClick={undo} disabled={!game.prev}>Reprendre la tuile</button>
-                  <button className="primary" onClick={() => act({ type: "pass" })}>Sans pion <kbd>⏎</kbd></button>
+                  <button className="primary" onClick={() => act({ type: "pass" })}>Sans meeple <kbd>⏎</kbd></button>
                 </div>
               </>
             )}
@@ -711,6 +710,11 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
               <div className="actions">
                 <button className="primary" onClick={skipFinale}>Voir le classement</button>
               </div>
+            </section>
+          ) : ending ? (
+            <section className="turn">
+              <p><strong>Fin de la partie…</strong></p>
+              <p className="hint">Le décompte commence.</p>
             </section>
           ) : (
             <section className="turn">
@@ -747,11 +751,11 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                   )}
                 </span>
                 {/* Pendant le décompte, les pions encore sur le plateau ne sont pas rentrés. */}
-                <span className="reserve" title={`${p.meeples - pendingMeeples(finale, i)} pion${p.meeples - pendingMeeples(finale, i) > 1 ? "s" : ""} en réserve`}>
+                <span className="reserve" title={`${p.meeples - pendingMeeples(finale, i)} meeple${p.meeples - pendingMeeples(finale, i) > 1 ? "s" : ""} en réserve`}>
                   {p.meeples - pendingMeeples(finale, i)}<MeepleIcon color="var(--muted)" size={12} />
                   {bigsExt && (
                     <span className={`reserve-abbot${p.bigs > 0 && !pendingBig(finale, i) ? "" : " away"}`}
-                      title={p.bigs > 0 && !pendingBig(finale, i) ? "Grand pion en réserve" : "Grand pion sur le plateau"}>
+                      title={p.bigs > 0 && !pendingBig(finale, i) ? "Grand meeple en réserve" : "Grand meeple sur le plateau"}>
                       <MeepleIcon color="var(--muted)" size={16} />
                     </span>
                   )}
@@ -783,7 +787,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
             <p className="muted">Aucun pour l'instant.</p>
           ) : (
             <ol>
-              {[...state.log].filter((ev) => !finale || !finale.events.slice(finale.step).includes(ev)).reverse().slice(0, 12).map((ev, i) => (
+              {[...state.log].filter((ev) => !counting || !counting.events.slice(counting.step).includes(ev)).reverse().slice(0, 12).map((ev, i) => (
                 <li key={i}>
                   <span className="who">
                     {ev.players.map((p) => <MeepleIcon key={p} color={playerColor(p)} size={14} />)}
@@ -806,7 +810,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
               <li><kbd>C</kbd> : voir tout le plateau.</li>
               <li>En 3D : <kbd>Q</kbd> / <kbd>E</kbd>, ou Maj + glisser : tourner autour du plateau.</li>
               <li><kbd>R</kbd> ou clic droit : tourner la tuile.</li>
-              <li><kbd>⏎</kbd> : poser la tuile, ou passer le pion.</li>
+              <li><kbd>⏎</kbd> : poser la tuile, ou ne pas poser de meeple.</li>
               <li><kbd>Échap</kbd> : annuler la case choisie.</li>
               <li><kbd>P</kbd> : masquer ou afficher ce panneau.</li>
               <li><kbd>M</kbd> : couper ou remettre le son.</li>
@@ -820,6 +824,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
         </footer>
       </aside>
 
+      {ending && <EndBanner colors={state.players.map((_, i) => playerColor(i))} />}
       {state.phase === "end" && showEnd && (
         <EndScreen state={state} gardens={abbotExt} onClose={() => setShowEnd(false)} onHome={onHome} onNew={onNew}
           onReplay={online ? rematch ?? onReplay : onReplay} replayLabel={online ? rematchLabel : "Rejouer"} replayBusy={rematching}

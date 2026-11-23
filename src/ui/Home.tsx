@@ -57,7 +57,7 @@ export function Home({ saved, onResume, onNew, onOnline, onJoin, onProfile }: Pr
         </header>
         <p className="lede">
           Posez les tuiles une à une, tracez les routes, élevez les remparts des villes
-          et placez vos pions là où ils rapporteront le plus.
+          et placez vos meeples là où ils rapporteront le plus.
         </p>
 
         {saved && current && current.phase !== "end" && (

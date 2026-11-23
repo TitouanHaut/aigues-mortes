@@ -15,7 +15,7 @@ describe("exemples de la règle", () => {
         "Une route avec auberge, terminée → La route a 4 tuiles : avec l'auberge, Rouge marque 8 points (2 par tuile au lieu de 1).",
         "Une route avec auberge, inachevée → Fin de partie : la route n'est pas terminée, l'auberge ne rapporte rien. Rouge marque 0 point pour elle.",
         "Une ville avec cathédrale → La ville est terminée : 5 tuiles, 3 points chacune avec la cathédrale. Rouge marque 15 points. Inachevée, elle n'aurait rien rapporté.",
-        "Le grand pion compte pour deux → Rouge a 2 (son grand pion), Bleu 1 : quand la route sera comptée, seul Rouge marquera.",
+        "Le grand meeple compte pour deux → Rouge a 2 (son grand meeple), Bleu 1 : quand la route sera comptée, seul Rouge marquera.",
       ]
     `)
   });

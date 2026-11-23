@@ -1,4 +1,5 @@
 /** Bulle d'information sur une zone : ce que vaut le pion posé (ou à poser). */
+import { useEffect, useState } from "react";
 import type { ScoreKind } from "../engine";
 import { type FeatureInfo, type GameState } from "../engine";
 import { MeepleIcon } from "./Meeple";
@@ -76,7 +77,7 @@ export function ZoneCard({ state, info, player, preview, left, top }: Props) {
       <div className="zone-card-head">
         <MeepleIcon color={playerColor(player)} size={18} lying={info.type === "pre"} />
         <strong>{preview ? (isAbbot ? "Poser l'abbé" : `Poser un ${role.toLowerCase()}`)
-          : `${role}${info.meeples.some((m) => m.big && m.player === player) ? " (grand pion)" : ""} de ${name(player)}`}</strong>
+          : `${role}${info.meeples.some((m) => m.big && m.player === player) ? " (grand meeple)" : ""} de ${name(player)}`}</strong>
       </div>
       <p>{describe(info)}</p>
       <p className="zone-card-value">{value(info)}</p>
@@ -90,4 +91,28 @@ export function ZoneCard({ state, info, player, preview, left, top }: Props) {
       )}
     </div>
   );
+}
+
+const CARD_W = 280, MARGIN = 12, TOP_RIGHT = 72;
+
+/**
+ * Où mettre la bulle : dans un coin du plateau, du côté opposé à la tuile (rectangle à l'écran),
+ * pour ne jamais couvrir la tuile, ses emplacements ni la zone éclairée autour.
+ * En haut à gauche, sauf si la tuile y est ; alors en haut à droite, sous le bandeau.
+ */
+export function besideTile(box: { l: number; t: number; r: number; b: number }, w: number, h: number): { left: number; top: number } {
+  const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+  if (cx < w / 2 && cy < h / 2) return { left: Math.max(MARGIN, w - CARD_W - MARGIN), top: TOP_RIGHT };
+  return { left: MARGIN, top: MARGIN };
+}
+
+/** La valeur, avec un temps de retard pour apparaître (pas pour disparaître) : survoler en passant n'ouvre rien. */
+export function useDelayed<T>(value: T | null, ms: number): T | null {
+  const [shown, setShown] = useState<T | null>(null);
+  useEffect(() => {
+    if (value === null) { setShown(null); return; }
+    const id = setTimeout(() => setShown(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return value === null ? null : shown;
 }

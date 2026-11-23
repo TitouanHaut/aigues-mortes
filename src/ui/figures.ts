@@ -1,39 +1,35 @@
 /**
- * Où le joueur peut poser une figure sur la tuile qu'il vient de poser : ses pions, son grand pion
- * (auberges et cathédrales) et l'abbé (extension de l'abbé). Les jardins n'accueillent que l'abbé,
- * toujours proposé ; ailleurs, la figure choisie par le joueur (`mode`).
+ * Où le joueur peut poser une figure sur la tuile qu'il vient de poser, et lesquelles : ses pions,
+ * son grand pion (auberges et cathédrales) et l'abbé (extension de l'abbé). Un emplacement où
+ * plusieurs figures peuvent aller propose le choix au clic (FigureMenu).
  */
-import { type FigureKind, type GameState, legalAbbot, legalBig, legalMeeples, tileType } from "../engine";
+import { type FigureKind, type GameState, legalAbbot, legalBig, legalMeeples, legalRecall, surroundingCount } from "../engine";
 
 export interface FigureSpot {
   zone: number;
-  kind: FigureKind;
+  /** Les figures qui peuvent aller là, dans l'ordre du menu. */
+  kinds: FigureKind[];
 }
 
-export function figureSpots(state: GameState, mode: FigureKind): FigureSpot[] {
+export function figureSpots(state: GameState): FigureSpot[] {
   if (state.phase !== "meeple" || !state.lastPlaced) return [];
-  const tile = state.board[state.lastPlaced];
-  if (!tile) return [];
-  const abbot = legalAbbot(state);
-  if (mode === "abbe" && abbot.length) return abbot.map((zone) => ({ zone, kind: "abbe" }));
-  const gardens = abbot.filter((z) => tileType(tile.typeId).zones[z]?.type === "jardin").map((zone) => ({ zone, kind: "abbe" as const }));
-  // Plus de pion ordinaire : le grand pion prend le relais.
-  const big = legalBig(state), normal = legalMeeples(state);
-  const kind: FigureKind = mode === "grand" || (normal.length === 0 && big.length > 0) ? "grand" : "pion";
-  const zones = kind === "grand" ? big : normal;
-  return [...zones.map((zone) => ({ zone, kind })), ...gardens];
+  const by = new Map<number, FigureKind[]>();
+  const add = (zones: number[], kind: FigureKind) => {
+    for (const z of zones) by.set(z, [...(by.get(z) ?? []), kind]);
+  };
+  add(legalMeeples(state), "pion");
+  add(legalBig(state), "grand");
+  add(legalAbbot(state), "abbe");
+  return [...by].sort((a, b) => a[0] - b[0]).map(([zone, kinds]) => ({ zone, kinds }));
 }
 
-/** Les figures entre lesquelles le joueur choisit ce tour-ci (au moins deux, sinon aucun choix). */
-export function figureModes(state: GameState): FigureKind[] {
-  const normal = legalMeeples(state);
-  const modes: FigureKind[] = [];
-  if (normal.length) modes.push("pion");
-  if (legalBig(state).length) modes.push("grand");
-  // L'abbé ne fait l'objet d'un choix que là où un pion pourrait aussi aller (une abbaye).
-  const others = new Set([...normal, ...legalBig(state)]);
-  if (legalAbbot(state).some((z) => others.has(z))) modes.push("abbe");
-  return modes.length > 1 ? modes : [];
+/** L'abbé que le joueur peut rappeler ce tour-ci : sa tuile, sa zone, et ce qu'il rapporterait. */
+export function recallInfo(state: GameState): { tile: string; zone: number; points: number } | null {
+  const tile = legalRecall(state);
+  const m = tile ? state.board[tile]?.meeple : undefined;
+  if (!tile || !m) return null;
+  const [x, y] = tile.split(",").map(Number) as [number, number];
+  return { tile, zone: m.zone, points: 1 + surroundingCount(state.board, x, y) };
 }
 
-export const FIGURE_LABEL: Record<FigureKind, string> = { pion: "Pion", grand: "Grand pion", abbe: "Abbé" };
+export const FIGURE_LABEL: Record<FigureKind, string> = { pion: "Meeple", grand: "Grand meeple", abbe: "Abbé" };
