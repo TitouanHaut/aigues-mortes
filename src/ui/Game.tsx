@@ -115,7 +115,8 @@ function hasWebGL(): boolean {
 function useView3d() {
   const webgl = useMemo(hasWebGL, []);
   const [view3d, setView3d] = useState(() => {
-    try { return localStorage.getItem(VIEW_KEY) === "3d"; } catch { return false; }
+    // 3D par défaut ; la 2D seulement si le joueur l'a choisie (ou sans WebGL).
+    try { return localStorage.getItem(VIEW_KEY) !== "2d"; } catch { return true; }
   });
   const toggle = () => {
     setView3d(!view3d);
