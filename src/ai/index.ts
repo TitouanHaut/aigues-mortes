@@ -3,14 +3,17 @@
  * avant de simuler, la pioche est remélangée (seul son contenu est connu).
  */
 import {
+  type Action,
   type GameState,
   type Placement,
   apply,
   applyInPlace,
   cloneState,
   createRng,
+  legalAbbot,
   legalMeeples,
   legalPlacements,
+  legalRecall,
   reshuffleDeck,
 } from "../engine";
 import { evaluate } from "./evaluate";
@@ -19,10 +22,34 @@ export type AiLevel = "easy" | "medium" | "hard";
 
 export const AI_LABEL: Record<AiLevel, string> = { easy: "facile", medium: "moyenne", hard: "difficile" };
 
-/** Un tour complet : où poser la tuile, puis le pion (null = sans pion). */
+/**
+ * Un tour complet : où poser la tuile, puis le pion (null = sans pion).
+ * Extension de l'abbé : `abbot` si le pion posé est l'abbé, `recall` pour rappeler l'abbé (sans pion).
+ */
 export interface Turn {
   place: Placement;
   meeple: number | null;
+  abbot?: boolean;
+  recall?: string;
+}
+
+/** Ce que fait le joueur après sa tuile : poser un pion ou l'abbé, rappeler l'abbé, ou passer. */
+export type Figure = Pick<Turn, "meeple" | "abbot" | "recall">;
+
+export function figureAction(f: Figure): Action {
+  if (f.recall) return { type: "recall", tile: f.recall };
+  if (f.meeple === null) return { type: "pass" };
+  return f.abbot ? { type: "meeple", zone: f.meeple, abbot: true } : { type: "meeple", zone: f.meeple };
+}
+
+/** Tous les choix possibles après la pose de la tuile (passer compris, en premier). */
+export function figureChoices(placed: GameState): Figure[] {
+  const out: Figure[] = [{ meeple: null }];
+  for (const z of legalMeeples(placed)) out.push({ meeple: z });
+  for (const z of legalAbbot(placed)) out.push({ meeple: z, abbot: true });
+  const r = legalRecall(placed);
+  if (r) out.push({ meeple: null, recall: r });
+  return out;
 }
 
 export interface ThinkOptions {
@@ -55,10 +82,10 @@ export function determinize(state: GameState, rng: () => number): GameState {
 function easyTurn(state: GameState, rng: () => number): Turn {
   const legal = legalPlacements(state);
   const place = legal[Math.floor(rng() * legal.length)]!;
-  const zones = legalMeeples(apply(state, { type: "place", ...place }));
+  const choices = figureChoices(apply(state, { type: "place", ...place })).slice(1);
   // Légère préférence pour poser un pion.
-  const meeple = zones.length && rng() < 0.6 ? zones[Math.floor(rng() * zones.length)]! : null;
-  return { place, meeple };
+  const pick = choices.length && rng() < 0.6 ? choices[Math.floor(rng() * choices.length)]! : { meeple: null };
+  return { place, ...pick };
 }
 
 // ---------- moyen ----------
@@ -75,9 +102,9 @@ export function rankTurns(state: GameState, placements = legalPlacements(state))
   const out: RankedTurn[] = [];
   for (const place of placements) {
     const placed = apply(base, { type: "place", ...place });
-    for (const meeple of [null, ...legalMeeples(placed)]) {
-      const after = applyInPlace(cloneState(placed), meeple === null ? { type: "pass" } : { type: "meeple", zone: meeple });
-      out.push({ turn: { place, meeple }, score: evaluate(after, me) });
+    for (const fig of figureChoices(placed)) {
+      const after = applyInPlace(cloneState(placed), figureAction(fig));
+      out.push({ turn: { place, ...fig }, score: evaluate(after, me) });
     }
   }
   return out.sort((a, b) => b.score - a.score);
@@ -87,7 +114,7 @@ export function rankTurns(state: GameState, placements = legalPlacements(state))
 
 const playTurn = (s: GameState, t: Turn): GameState => {
   applyInPlace(s, { type: "place", ...t.place });
-  return applyInPlace(s, t.meeple === null ? { type: "pass" } : { type: "meeple", zone: t.meeple });
+  return applyInPlace(s, figureAction(t));
 };
 
 /** Politique rapide des simulations : la meilleure parmi quelques poses tirées au hasard. */

@@ -24,7 +24,10 @@ function hasWebGL(): boolean {
 
 function loadOpen(): boolean {
   try {
-    return localStorage.getItem(KEY) !== "fermee";
+    const saved = localStorage.getItem(KEY);
+    // Sur un petit écran, la piste cacherait le plateau : fermée tant qu'on ne l'ouvre pas.
+    if (saved === null) return !window.matchMedia?.("(max-width: 760px)").matches;
+    return saved !== "fermee";
   } catch {
     return true;
   }

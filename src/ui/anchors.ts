@@ -48,6 +48,7 @@ export function nonFieldAnchors(t: TileType): Point[] {
 function computeAnchors(t: TileType): Point[] {
   const out: Point[] = t.zones.map((z) => {
     if (z.type === "abbaye") return [50, 50];
+    if (z.type === "jardin") return (z.centre ?? [50, 50]) as Point;
     if (z.type === "route" || z.type === "riviere") {
       const exits = z.segments.filter((s) => s % 3 === 1);
       if (exits.length === 2) {
@@ -76,8 +77,9 @@ function computeAnchors(t: TileType): Point[] {
     out[i] = best;
     taken.push(best);
   });
-  const fields = FIELDS[t.id] ?? {};
-  const fix = OVERRIDES[t.id] ?? {};
+  // Tuile avec jardin : les paysans restent où ils sont sur la tuile de base.
+  const fields = FIELDS[t.id] ?? (t.base ? FIELDS[t.base] : undefined) ?? {};
+  const fix = OVERRIDES[t.id] ?? (t.base ? OVERRIDES[t.base] : undefined) ?? {};
   return out.map((p, i) => fix[i] ?? fields[i] ?? p);
 }
 

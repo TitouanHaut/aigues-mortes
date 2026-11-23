@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type GameState, apply, createGame, legalMeeples, legalPlacements } from "../engine";
-import { type AiLevel, chooseTurn, determinize } from "./index";
+import { type AiLevel, chooseTurn, determinize, figureAction } from "./index";
 import { evaluate } from "./evaluate";
 
 function playGame(levels: AiLevel[], seed: number, budgetMs = 20): GameState {
@@ -11,7 +11,7 @@ function playGame(levels: AiLevel[], seed: number, budgetMs = 20): GameState {
     expect(legalPlacements(s)).toContainEqual(t.place);
     s = apply(s, { type: "place", ...t.place });
     if (t.meeple !== null) expect(legalMeeples(s)).toContain(t.meeple);
-    s = apply(s, t.meeple === null ? { type: "pass" } : { type: "meeple", zone: t.meeple });
+    s = apply(s, figureAction(t));
     expect(s.turn).toBe(before.turn + 1);
   }
   return s;

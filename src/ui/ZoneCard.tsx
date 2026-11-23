@@ -18,6 +18,8 @@ function describe(info: FeatureInfo): string {
         info.complete ? ", fermée" : ", pas encore fermée"}.`;
     case "abbaye":
       return `Abbaye entourée de ${info.around} tuile${info.around > 1 ? "s" : ""} sur 8.`;
+    case "jardin":
+      return `Jardin entouré de ${info.around} tuile${info.around > 1 ? "s" : ""} sur 8.`;
     case "pre":
       return info.citiesTouched === 0
         ? "Pré qui ne touche aucune ville."
@@ -40,6 +42,8 @@ function value(info: FeatureInfo): string {
       return `Fermée : ${pts(info.completePoints)}. Si elle reste ouverte : ${pts(info.finalPoints)} en fin de partie.`;
     case "abbaye":
       return `Entourée : 9 points. Sinon ${pts(info.finalPoints)} en fin de partie.`;
+    case "jardin":
+      return `Entouré : 9 points. Sinon ${pts(info.finalPoints)} en fin de partie.`;
     case "pre":
       return `Compte seulement en fin de partie : 3 points par ville terminée, soit ${pts(info.finalPoints)} pour l'instant.`;
   }
@@ -61,12 +65,14 @@ export function ZoneCard({ state, info, player, preview, left, top }: Props) {
   const counts = new Map<number, number>();
   for (const m of info.meeples) counts.set(m.player, (counts.get(m.player) ?? 0) + 1);
   const contested = counts.size > 1;
+  const isAbbot = info.type === "jardin" || info.meeples.some((m) => m.abbot);
+  const role = isAbbot ? "Abbé" : ROLE_LABEL[info.type as ScoreKind];
 
   return (
     <div className="zone-card" style={{ left, top }} role="tooltip">
       <div className="zone-card-head">
         <MeepleIcon color={playerColor(player)} size={18} lying={info.type === "pre"} />
-        <strong>{preview ? `Poser un ${ROLE_LABEL[info.type as ScoreKind].toLowerCase()}` : `${ROLE_LABEL[info.type as ScoreKind]} de ${name(player)}`}</strong>
+        <strong>{preview ? (isAbbot ? "Poser l'abbé" : `Poser un ${role.toLowerCase()}`) : `${role} de ${name(player)}`}</strong>
       </div>
       <p>{describe(info)}</p>
       <p className="zone-card-value">{value(info)}</p>

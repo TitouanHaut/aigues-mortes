@@ -9,6 +9,8 @@ export interface FeatureMeeple {
   player: number;
   /** Clé de la tuile ("x,y") où se trouve le pion. */
   tile: string;
+  /** C'est l'abbé (extension de l'abbé). */
+  abbot?: boolean;
 }
 
 export interface Feature {

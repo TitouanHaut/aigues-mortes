@@ -3,13 +3,15 @@
  * Usage : npm run tournoi -- medium hard 10 300
  *         (niveaux, nombre de parties, temps de réflexion de l'IA difficile en ms)
  */
-import { apply, createGame } from "../src/engine";
-import { type AiLevel, chooseTurn } from "../src/ai";
+import { type Extension, apply, createGame } from "../src/engine";
+import { type AiLevel, chooseTurn, figureAction } from "../src/ai";
 
 const args = process.argv.slice(2).filter((a) => a !== "--");
 const levels = [args[0] ?? "medium", args[1] ?? "hard"] as AiLevel[];
 const games = Number(args[2] ?? 10);
 const budgetMs = Number(args[3] ?? 300);
+/** Extensions, par exemple EXT=abbe,riviere. */
+const extensions = (process.env.EXT ?? "").split(",").filter(Boolean) as Extension[];
 
 const wins = [0, 0];
 const totals = [0, 0];
@@ -17,14 +19,14 @@ const think: Record<string, number[]> = {};
 for (let g = 0; g < games; g++) {
   // On alterne qui commence.
   const order = g % 2 ? [1, 0] : [0, 1];
-  let s = createGame({ players: order.map((i) => levels[i]!), seed: 1000 + g });
+  let s = createGame({ players: order.map((i) => levels[i]!), seed: 1000 + g, extensions });
   while (s.phase !== "end") {
     const lvl = levels[order[s.current]!]!;
     const t0 = performance.now();
     const t = chooseTurn(s, lvl, { budgetMs });
     (think[lvl] ??= []).push(performance.now() - t0);
     s = apply(s, { type: "place", ...t.place });
-    s = apply(s, t.meeple === null ? { type: "pass" } : { type: "meeple", zone: t.meeple });
+    s = apply(s, figureAction(t));
   }
   const sc = order.map((_, seat) => s.players[seat]!.score);
   const byLevel = [sc[order.indexOf(0)]!, sc[order.indexOf(1)]!];

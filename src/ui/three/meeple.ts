@@ -1,17 +1,18 @@
-/** Le pion en volume : le même dessin que partout ailleurs (Meeple.tsx), extrudé. */
+/** Le pion et l'abbé en volume : les mêmes dessins que partout ailleurs (Meeple.tsx), extrudés. */
 import * as THREE from "three";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
-import { MEEPLE_PATH } from "../Meeple";
+import { ABBOT_PATH, MEEPLE_PATH } from "../Meeple";
 
-let geometry: THREE.BufferGeometry | null = null;
+const cache = new Map<string, THREE.BufferGeometry>();
 
 /**
- * Géométrie partagée par tous les pions : debout, 1 unité de haut, base posée en y = 0,
+ * Géométrie partagée : debout, 1 unité de haut, base posée en y = 0,
  * centrée en x et z, face tournée vers +z.
  */
-export function meepleGeometry(): THREE.BufferGeometry {
-  if (geometry) return geometry;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${MEEPLE_PATH}"/></svg>`;
+function extruded(path: string): THREE.BufferGeometry {
+  const hit = cache.get(path);
+  if (hit) return hit;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${path}"/></svg>`;
   const shapes = new SVGLoader().parse(svg).paths.flatMap((p) => SVGLoader.createShapes(p));
   const g = new THREE.ExtrudeGeometry(shapes, {
     depth: 24,
@@ -29,6 +30,16 @@ export function meepleGeometry(): THREE.BufferGeometry {
   g.translate(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
   g.scale(1 / h, 1 / h, 1 / h);
   g.computeVertexNormals();
-  geometry = g;
+  cache.set(path, g);
   return g;
 }
+
+export const meepleGeometry = (): THREE.BufferGeometry => extruded(MEEPLE_PATH);
+
+/** L'abbé : un peu plus haut qu'un pion (voir ABBOT_SCALE). */
+export const abbotGeometry = (): THREE.BufferGeometry => extruded(ABBOT_PATH);
+
+/** Taille de l'abbé par rapport à un pion. */
+export const ABBOT_SCALE = 1.15;
+
+export const figureGeometry = (abbot?: boolean) => (abbot ? abbotGeometry() : meepleGeometry());

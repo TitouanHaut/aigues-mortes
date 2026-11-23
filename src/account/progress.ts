@@ -17,6 +17,7 @@ export interface GameStats {
   route: number;
   ville: number;
   abbaye: number;
+  jardin: number;
   pre: number;
   /** Plus grande ville terminée où l'on a marqué (en tuiles). */
   biggestCity: number;
@@ -24,6 +25,8 @@ export interface GameStats {
   longestRoad: number;
   /** Abbayes terminées (entourées) où l'on a marqué. */
   abbeys: number;
+  /** Jardins terminés (entourés) où l'on a marqué. */
+  gardens: number;
   /** Niveau de la meilleure IA adverse battue (si l'on a gagné). */
   beatAi: AiLevel | null;
   online: boolean;
@@ -61,10 +64,12 @@ export function gameStats({ state, seat, seats, mode, extensions = [] }: GameCon
     route: me.breakdown.route,
     ville: me.breakdown.ville,
     abbaye: me.breakdown.abbaye,
+    jardin: me.breakdown.jardin ?? 0,
     pre: me.breakdown.pre,
     biggestCity: size("ville"),
     longestRoad: size("route"),
-    abbeys: mine.filter((e) => e.kind === "abbaye").length,
+    abbeys: mine.filter((e) => e.kind === "abbaye" && !e.recall).length,
+    gardens: mine.filter((e) => e.kind === "jardin" && !e.recall).length,
     beatAi,
     online: mode === "online",
     river: extensions.includes("riviere"),
@@ -110,6 +115,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { code: "prairies", title: "Seigneur des prés", description: "Marquer 20 points de prés dans une partie.", check: (s) => s.pre >= 20 },
   { code: "ecrasant", title: "Sans appel", description: "Gagner avec au moins 30 points d'avance.", check: (s) => s.won && s.margin >= 30 },
   { code: "ia-difficile", title: "Stratège", description: "Battre une IA difficile.", check: (s) => s.beatAi === "hard" },
+  { code: "jardinier", title: "Jardinier", description: "Terminer un jardin (extension de l'abbé).", check: (s) => s.gardens >= 1 },
   { code: "en-ligne", title: "Entre amis", description: "Terminer une partie en ligne.", check: (s) => s.online },
   { code: "riviere", title: "Au fil de l'eau", description: "Terminer une partie avec la rivière.", check: (s) => s.river },
   { code: "grande-tablee", title: "Grande tablée", description: "Terminer une partie à 5 joueurs ou plus.", check: (s) => s.players >= 5 },

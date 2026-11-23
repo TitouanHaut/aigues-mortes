@@ -53,6 +53,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
   );
   const shown = rows.slice(0, count);
   const [river, setRiver] = useState(false);
+  const [abbot, setAbbot] = useState(false);
 
   const update = (i: number, change: Partial<Row>) =>
     setRows(rows.map((r, j) => {
@@ -88,7 +89,8 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
 
   const start = (e: React.FormEvent) => {
     e.preventDefault();
-    onStart(shown.map((r, i) => r.name.trim() || defaultName(r.seat, i)), shown.map((r) => r.seat), shown.map((r) => r.color), river ? ["riviere"] : []);
+    onStart(shown.map((r, i) => r.name.trim() || defaultName(r.seat, i)), shown.map((r) => r.seat), shown.map((r) => r.color),
+      [...(river ? ["riviere" as const] : []), ...(abbot ? ["abbe" as const] : [])]);
   };
 
   return (
@@ -159,6 +161,14 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <span>
               <strong>La rivière</strong>
               <span className="muted small">La partie commence par 12 tuiles de rivière, de la source au lac, posées à la suite.</span>
+            </span>
+          </label>
+          <label className="extension">
+            <input type="checkbox" checked={abbot} onChange={(e) => setAbbot(e.target.checked)} />
+            <img src={tileUrl("ville-1-cote-jardin_VPPP")} alt="" width={44} height={44} />
+            <span>
+              <strong>L'abbé et ses jardins</strong>
+              <span className="muted small">Chacun reçoit un abbé, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si la rivière est jouée). Au lieu d'un pion, on peut le rappeler : il rapporte aussitôt ses points.</span>
             </span>
           </label>
         </fieldset>

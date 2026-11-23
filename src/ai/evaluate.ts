@@ -34,7 +34,8 @@ export function expectedValue(state: GameState, root: string, f: Feature): numbe
       const growth = f.open > 0 ? 0.5 * f.open * supply : 0;
       return base + growth + base * p;
     }
-    case "abbaye": {
+    case "abbaye":
+    case "jardin": {
       const [x, y] = root.split("#")[0]!.split(",").map(Number) as [number, number];
       const around = surroundingCount(state.board, x, y);
       return 1 + around + (8 - around) * 0.85 * clamp01(left / (2.5 * (8 - around) + 4));
@@ -63,6 +64,8 @@ export function playerValues(state: GameState, w: Weights = DEFAULT_WEIGHTS): nu
   state.players.forEach((p, i) => {
     // Les derniers pions sont plus précieux : sans pion, on ne peut plus rien prendre.
     values[i]! += reserve * p.meeples + (p.meeples === 0 ? -2 * reserve : 0);
+    // L'abbé en réserve vaut un peu : il pourra prendre une abbaye ou un jardin.
+    values[i]! += 0.8 * reserve * p.abbots;
   });
   for (const root of Object.keys(state.features.data)) {
     const f = state.features.data[root] as Feature;

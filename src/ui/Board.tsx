@@ -3,7 +3,8 @@
  * Une tuile mesure 100 unités. Glisser pour se déplacer, molette pour zoomer.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Action, type GameState, featureInfo, legalMeeples, legalPlacements, posKey, tileType } from "../engine";
+import { type Action, type GameState, featureInfo, legalPlacements, posKey, tileType } from "../engine";
+import { figureSpots } from "./figures";
 import { zoneAnchor } from "./anchors";
 import { MeepleMark } from "./Meeple";
 import { playerColor } from "./players";
@@ -34,7 +35,10 @@ export interface BoardProps {
   onCell: (x: number, y: number, rots: number[]) => void;
   onRotate: () => void;
   onConfirm: () => void;
-  onMeeple: (zone: number) => void;
+  /** Poser un pion (ou l'abbé, `abbot`) dans une zone de la tuile posée. */
+  onMeeple: (zone: number, abbot: boolean) => void;
+  /** Extension de l'abbé : le joueur a choisi de poser l'abbé plutôt qu'un pion. */
+  abbotMode?: boolean;
   onPass: () => void;
   /** Faux pendant le tour d'une IA : rien n'est cliquable sur le plateau. */
   interactive: boolean;
@@ -92,7 +96,7 @@ function BoardButton({ x, y, label, title, primary, onClick }: {
   );
 }
 
-export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView }: BoardProps) {
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView, abbotMode = false }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
@@ -101,6 +105,9 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
   /** Pion posé survolé : tuile "x,y". */
   const [hoverMeeple, setHoverMeeple] = useState<string | null>(null);
   const drag = useRef<{ x: number; y: number; tx: number; ty: number; moved: boolean } | null>(null);
+  /** Doigts posés sur le plateau, et le pincement en cours (deux doigts : zoomer et déplacer). */
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; mx: number; my: number; view: { tx: number; ty: number; s: number } } | null>(null);
   const centered = useRef(false);
   const boardRef = useRef(state.board);
   boardRef.current = state.board;
@@ -167,7 +174,8 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
     return m;
   }, [state, interactive]);
 
-  const meepleZones = useMemo(() => (interactive ? legalMeeples(state) : []), [state, interactive]);
+  const spots = useMemo(() => (interactive ? figureSpots(state, abbotMode) : []), [state, interactive, abbotMode]);
+  const meepleZones = spots.map((s) => s.zone);
   const last = state.lastPlaced ? state.board[state.lastPlaced] : undefined;
 
   const cellAt = (clientX: number, clientY: number) => {
@@ -176,23 +184,56 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
     return [Math.floor(wx / T), Math.floor(wy / T)] as const;
   };
 
+  /** Écart et milieu des deux premiers doigts, dans le repère du plateau. */
+  const spread = () => {
+    const [a, b] = [...touches.current.values()];
+    const r = wrap.current!.getBoundingClientRect();
+    return { d: Math.hypot(b!.x - a!.x, b!.y - a!.y), mx: (a!.x + b!.x) / 2 - r.left, my: (a!.y + b!.y) / 2 - r.top };
+  };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
-    drag.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false };
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.current.size === 2) {
+      // Un deuxième doigt : on pince (et ce n'est plus un toucher sur une case).
+      pinch.current = { ...spread(), view };
+      drag.current = null;
+      return;
+    }
+    if (touches.current.size === 1) drag.current = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false };
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const p = pinch.current;
+    if (p && touches.current.size >= 2) {
+      const now = spread();
+      const s = Math.min(3, Math.max(0.25, p.view.s * (now.d / Math.max(p.d, 1))));
+      // Le point du plateau sous les doigts reste sous les doigts.
+      const wx = (p.mx - p.view.tx) / p.view.s, wy = (p.my - p.view.ty) / p.view.s;
+      setView({ s, tx: now.mx - wx * s, ty: now.my - wy * s });
+      return;
+    }
     const d = drag.current;
     if (d) {
       const dx = e.clientX - d.x, dy = e.clientY - d.y;
-      if (!d.moved && Math.hypot(dx, dy) > 4) d.moved = true;
+      if (!d.moved && Math.hypot(dx, dy) > (e.pointerType === "touch" ? 10 : 4)) d.moved = true;
       if (d.moved) setView((v) => ({ ...v, tx: d.tx + dx, ty: d.ty + dy }));
     }
+    // Au doigt, pas de survol : la tuile fantôme suivrait le glissement.
+    if (e.pointerType === "touch") return;
     const [x, y] = cellAt(e.clientX, e.clientY);
     const k = posKey(x, y);
     setHover(legal.has(k) ? k : null);
   };
   const onPointerUp = (e: React.PointerEvent) => {
+    touches.current.delete(e.pointerId);
+    if (pinch.current) {
+      // Fin du pincement : le doigt qui reste continue de déplacer le plateau.
+      if (touches.current.size < 2) pinch.current = null;
+      const [rest] = [...touches.current.values()];
+      drag.current = rest ? { x: rest.x, y: rest.y, tx: view.tx, ty: view.ty, moved: true } : null;
+      return;
+    }
     const d = drag.current;
     drag.current = null;
     if (!d || d.moved) return;
@@ -231,6 +272,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerCancel={(e) => { touches.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
       onPointerLeave={() => setHover(null)}
       onContextMenu={(e) => { e.preventDefault(); if (interactive && state.phase === "tile") onRotate(); }}
     >
@@ -277,12 +319,12 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
               <g key={`m${k}`} className="placed-meeple"
                 onPointerEnter={() => setHoverMeeple(k)} onPointerLeave={() => setHoverMeeple(null)}>
                 <circle cx={t.x * T + ax} cy={t.y * T + ay} r={13} fill="transparent" />
-                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} />
+                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} abbot={m.abbot} />
               </g>
             );
           })}
 
-          {state.phase === "meeple" && last && meepleZones.map((z) => {
+          {state.phase === "meeple" && last && spots.map(({ zone: z, abbot }) => {
             const [ax, ay] = zoneAnchor(last.typeId, z, last.rot);
             const type = tileType(last.typeId).zones[z]!.type;
             const x = last.x * T + ax, y = last.y * T + ay;
@@ -290,9 +332,9 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
               <g key={`z${z}`} className="meeple-spot"
                 onPointerEnter={() => setHoverZone(z)} onPointerLeave={() => setHoverZone(null)}
                 onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); onMeeple(z); }}>
-                <circle cx={x} cy={y} r={10} style={{ stroke: color }} />
-                {hoverZone === z && <MeepleMark x={x} y={y} size={22} color={color} lying={type === "pre"} opacity={0.9} />}
+                onClick={(e) => { e.stopPropagation(); onMeeple(z, abbot); }}>
+                <circle cx={x} cy={y} r={10} className={abbot ? "abbot-spot" : undefined} style={{ stroke: color }} />
+                {hoverZone === z && <MeepleMark x={x} y={y} size={22} color={color} lying={type === "pre"} opacity={0.9} abbot={abbot} />}
               </g>
             );
           })}

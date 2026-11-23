@@ -8,8 +8,9 @@
  */
 import data from "../../design/tiles/base/tuiles.json";
 import riverData from "../../design/tiles/riviere/tuiles.json";
+import gardenData from "../../design/tiles/abbe/tuiles.json";
 
-export type ZoneType = "ville" | "route" | "pre" | "abbaye" | "riviere";
+export type ZoneType = "ville" | "route" | "pre" | "abbaye" | "jardin" | "riviere";
 /** Zones qui rapportent des points (la rivière n'en rapporte pas). */
 export type ScoreKind = Exclude<ZoneType, "riviere">;
 /** Nature d'un segment de bord : ville, route, pré, eau. */
@@ -22,6 +23,8 @@ export interface Zone {
   blason?: boolean;
   /** Pour un pré : rangs (parmi les zones de type ville de la tuile) des villes qu'il touche. */
   villes?: number[];
+  /** Pour un jardin : son centre, en unités de tuile (0 à 100). */
+  centre?: [number, number];
 }
 
 export interface TileType {
@@ -32,6 +35,8 @@ export interface TileType {
   zones: Zone[];
   /** Index, dans `zones`, de chaque ville (pour résoudre `Zone.villes`). */
   cityZoneIndex: number[];
+  /** Tuile avec jardin : le type du jeu de base qu'elle remplace. */
+  base?: string;
 }
 
 export const START_TILE_ID = "ville-route-droite_VRPR";
@@ -40,7 +45,8 @@ export const START_TILE_ID = "ville-route-droite_VRPR";
 export const RIVER_START_ID = "riviere-source_RRAP";
 export const RIVER_END_ID = "riviere-lac_APPP";
 
-export type Extension = "riviere";
+/** Extensions : la rivière ; l'abbé et ses jardins. */
+export type Extension = "riviere" | "abbe";
 
 interface RawTile {
   id: string;
@@ -48,12 +54,13 @@ interface RawTile {
   exemplaires: number;
   blason: boolean;
   zones: Zone[];
+  base?: string;
 }
 
 export const TILE_TYPES: ReadonlyMap<string, TileType> = new Map(
-  [...(data.tuiles as RawTile[]), ...(riverData.tuiles as RawTile[])].map((t) => {
+  [...(data.tuiles as RawTile[]), ...(riverData.tuiles as RawTile[]), ...(gardenData.tuiles as RawTile[])].map((t) => {
     const cityZoneIndex = t.zones.flatMap((z, i) => (z.type === "ville" ? [i] : []));
-    return [t.id, { id: t.id, nom: t.nom, exemplaires: t.exemplaires, blason: t.blason, zones: t.zones, cityZoneIndex }];
+    return [t.id, { id: t.id, nom: t.nom, exemplaires: t.exemplaires, blason: t.blason, zones: t.zones, cityZoneIndex, base: t.base }];
   }),
 );
 
@@ -83,7 +90,7 @@ export const SIDE_OFFSET: ReadonlyArray<readonly [number, number]> = [
   [-1, 0],
 ];
 
-const KIND: Record<Exclude<ZoneType, "abbaye">, EdgeKind> = { ville: "V", route: "R", pre: "P", riviere: "A" };
+const KIND: Record<Exclude<ZoneType, "abbaye" | "jardin">, EdgeKind> = { ville: "V", route: "R", pre: "P", riviere: "A" };
 
 /** Nature de chacun des 12 segments d'une tuile posée avec une rotation donnée. */
 const kindsCache = new Map<string, EdgeKind[]>();
@@ -94,7 +101,7 @@ export function edgeKinds(type: TileType, rot: number): readonly EdgeKind[] {
   if (cached) return cached;
   const kinds: EdgeKind[] = new Array(12).fill("P");
   for (const z of type.zones) {
-    if (z.type === "abbaye") continue;
+    if (z.type === "abbaye" || z.type === "jardin") continue;
     for (const s of z.segments) kinds[rotateSegment(s, rot)] = KIND[z.type];
   }
   kindsCache.set(key, kinds);
@@ -117,4 +124,25 @@ export function riverDeck(): string[] {
   return copies(RIVER_IDS);
 }
 
-export const isRiverTile = (id: string): boolean => RIVER_IDS.has(id);
+/** Tuile de rivière (avec ou sans jardin). */
+export const isRiverTile = (id: string): boolean => RIVER_IDS.has(id) || RIVER_IDS.has(TILE_TYPES.get(id)?.base ?? "");
+
+const GARDEN_TILES = (gardenData.tuiles as RawTile[]);
+
+/**
+ * Extension de l'abbé : certains exemplaires du jeu de base sont remplacés par la même tuile
+ * avec un jardin (même nombre de tuiles en tout).
+ */
+export function withGardens(pool: readonly string[]): string[] {
+  const out = [...pool];
+  for (const g of GARDEN_TILES) {
+    for (let i = 0; i < g.exemplaires; i++) {
+      const at = out.indexOf(g.base as string);
+      if (at >= 0) out[at] = g.id;
+    }
+  }
+  return out;
+}
+
+/** Zones où seul l'abbé peut aller (jardins), ou où il peut aller (abbayes et jardins). */
+export const isAbbotZone = (type: ZoneType): boolean => type === "abbaye" || type === "jardin";

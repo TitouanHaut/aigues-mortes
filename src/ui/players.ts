@@ -16,5 +16,5 @@ export const colorHex = (c: number): string => PLAYER_COLORS[c % PLAYER_COLORS.l
 export const playerColor = (i: number): string => colorHex(colorOf[i] ?? i);
 export const playerColorName = (i: number): string => PLAYER_COLOR_NAMES[(colorOf[i] ?? i) % 6] as string;
 
-export const KIND_LABEL = { route: "Route", ville: "Ville", abbaye: "Abbaye", pre: "Pré" } as const;
-export const ROLE_LABEL = { route: "Voyageur", ville: "Chevalier", abbaye: "Moine", pre: "Paysan" } as const;
+export const KIND_LABEL = { route: "Route", ville: "Ville", abbaye: "Abbaye", jardin: "Jardin", pre: "Pré" } as const;
+export const ROLE_LABEL = { route: "Voyageur", ville: "Chevalier", abbaye: "Moine", jardin: "Abbé", pre: "Paysan" } as const;

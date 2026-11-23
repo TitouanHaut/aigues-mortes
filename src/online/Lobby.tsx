@@ -21,9 +21,11 @@ interface Props {
   onHome: () => void;
   /** Nouvelle partie en ligne (depuis l'écran de fin). */
   onNew: () => void;
+  /** Ouvrir un autre salon (la revanche). */
+  onOpen: (code: string) => void;
 }
 
-export function OnlineRoom({ code, onHome, onNew }: Props) {
+export function OnlineRoom({ code, onHome, onNew, onOpen }: Props) {
   const [room, setRoom] = useState<Room | null | undefined>(undefined);
   const [seat, setSeat] = useState<number | null>(() => seatIn(code));
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export function OnlineRoom({ code, onHome, onNew }: Props) {
   useEffect(() => { void reload(); }, [reload]);
 
   if (room && room.status === "playing" && seat !== null) {
-    return <OnlineGame room={room} seat={seat} onHome={onHome} onNew={onNew} />;
+    return <OnlineGame room={room} seat={seat} onHome={onHome} onNew={onNew} onOpen={onOpen} />;
   }
   return <Lobby code={code} room={room} seat={seat} error={error} setError={setError} reload={reload}
     onJoined={(s) => { rememberSeat(code, s); setSeat(s); }} onHome={onHome} />;
@@ -167,7 +169,7 @@ function Lobby({ code, room, seat, error, setError, reload, onJoined, onHome }: 
 }
 
 /** Charge les coups déjà joués, puis affiche la partie. */
-function OnlineGame({ room, seat, onHome, onNew }: { room: Room; seat: number; onHome: () => void; onNew: () => void }) {
+function OnlineGame({ room, seat, onHome, onNew, onOpen }: { room: Room; seat: number; onHome: () => void; onNew: () => void; onOpen: (code: string) => void }) {
   const [loaded, setLoaded] = useState<{ saved: SavedGame; rows: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -196,5 +198,5 @@ function OnlineGame({ room, seat, onHome, onNew }: { room: Room; seat: number; o
     return <main className="setup"><div className="setup-card"><p className="error">{error}</p><button onClick={onHome}>Accueil</button></div></main>;
   }
   if (!loaded || !online) return <main className="setup"><div className="setup-card"><p className="muted">Chargement de la partie…</p></div></main>;
-  return <Game key={room.code} saved={loaded.saved} online={online} onHome={onHome} onReplay={onNew} onNew={onNew} />;
+  return <Game key={room.code} saved={loaded.saved} online={online} onHome={onHome} onReplay={onNew} onNew={onNew} onRematch={onOpen} />;
 }

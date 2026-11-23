@@ -90,7 +90,8 @@ function Screens() {
     return <Setup key="online" online onStart={createOnline} onBack={() => go({ name: "home" })} error={onlineError} busy={creating} />;
   }
   if (screen.name === "room") {
-    return <OnlineRoom key={screen.code} code={screen.code} onHome={home} onNew={() => go({ name: "online-setup" })} />;
+    return <OnlineRoom key={screen.code} code={screen.code} onHome={home} onNew={() => go({ name: "online-setup" })}
+      onOpen={(code) => go({ name: "room", code })} />;
   }
   if (screen.name === "game" && saved) {
     return (

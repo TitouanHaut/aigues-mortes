@@ -60,6 +60,20 @@ export function Rules({ onClose }: { onClose: () => void }) {
         </section>
 
         <section>
+          <h3>Extension : l'abbé et ses jardins</h3>
+          <p>
+            Chaque joueur reçoit un <strong>abbé</strong>, en plus de ses pions. 8 tuiles portent un
+            <strong> jardin</strong>, au milieu d'un pré (et, avec la rivière, une rivière courbe). Au lieu d'un pion, on peut poser son abbé sur la
+            tuile qu'on vient de poser, dans une abbaye ou un jardin ; un jardin n'accueille que l'abbé.
+            Un jardin compte comme une abbaye : 9 points entouré, sinon 1 + 1 par tuile autour en fin de partie.
+          </p>
+          <p>
+            <strong>Rappeler l'abbé</strong> : au lieu de poser un pion, on peut reprendre son abbé.
+            Il rapporte aussitôt 1 point plus 1 par tuile autour de lui, puis revient dans la réserve.
+          </p>
+        </section>
+
+        <section>
           <h3>Fin de partie</h3>
           <p>Quand la pioche est vide, les zones inachevées et les prés sont comptés. Le plus haut score l'emporte.</p>
         </section>

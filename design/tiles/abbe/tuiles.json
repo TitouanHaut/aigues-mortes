@@ -1,0 +1,480 @@
+{
+  "description": "Extension : l'abbé et ses jardins (tuiles du jeu de base avec jardin) d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
+  "total_exemplaires": 9,
+  "tuiles": [
+    {
+      "id": "ville-1-cote-jardin_VPPP",
+      "nom": "Ville sur un côté, avec jardin",
+      "fichier": "ville-1-cote-jardin_VPPP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "base": "ville-1-cote_VPPP",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            67.0,
+            73.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2-villes-opposees-jardin_VPVP",
+      "nom": "Deux villes sur des côtés opposés, avec jardin",
+      "fichier": "2-villes-opposees-jardin_VPVP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "V",
+        "O": "P"
+      },
+      "blason": false,
+      "base": "2-villes-opposees_VPVP",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            52.0,
+            50.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2-villes-en-angle-jardin_VPPV",
+      "nom": "Deux villes sur des côtés voisins, avec jardin",
+      "fichier": "2-villes-en-angle-jardin_VPPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "base": "2-villes-en-angle_VPPV",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            76.0,
+            75.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-blason-jardin_VVPP",
+      "nom": "Ville en angle, avec blason, avec jardin",
+      "fichier": "ville-angle-blason-jardin_VVPP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": true,
+      "base": "ville-angle-blason_VVPP",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "blason": true
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            56.0,
+            85.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-jardin_VVPP",
+      "nom": "Ville en angle, avec jardin",
+      "fichier": "ville-angle-jardin_VVPP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "base": "ville-angle_VVPP",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            56.0,
+            85.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-3-cotes-jardin_VVPV",
+      "nom": "Ville sur 3 côtés, avec jardin",
+      "fichier": "ville-3-cotes-jardin_VVPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "base": "ville-3-cotes_VVPV",
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            70.0,
+            90.5
+          ]
+        }
+      ]
+    },
+    {
+      "id": "route-droite-jardin_RPRP",
+      "nom": "Route droite, avec jardin",
+      "fichier": "route-droite-jardin_RPRP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "P",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "base": "route-droite_RPRP",
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "villes": []
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            25.0,
+            56.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "route-courbe-jardin_PPRR",
+      "nom": "Route courbe, avec jardin",
+      "fichier": "route-courbe-jardin_PPRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "base": "route-courbe_PPRR",
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            11
+          ],
+          "villes": []
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            74.0,
+            33.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "riviere-courbe-jardin_APPA",
+      "nom": "Rivière courbe, avec jardin",
+      "fichier": "riviere-courbe-jardin_APPA.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "A",
+        "E": "P",
+        "S": "P",
+        "O": "A"
+      },
+      "blason": false,
+      "base": "riviere-courbe_APPA",
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            1,
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            69.0,
+            78.0
+          ]
+        }
+      ]
+    }
+  ]
+}

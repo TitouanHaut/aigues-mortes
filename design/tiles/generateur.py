@@ -213,6 +213,32 @@ def abbey():
 <path d="M80 94v13M112 94v13" stroke="{C["mur"]}" stroke-width="1"/>
 <rect x="84" y="128" width="22" height="3" fill="#E8D6AE"/>'''
 
+def garden(x, y, sc=1):
+    """Jardin de l'abbé : potager clos d'une haie, quatre carrés de cultures autour d'une croix d'allées."""
+    if sc != 1:
+        return f'<g transform="translate({x} {y}) scale({sc}) translate({-x} {-y})">{garden(x, y)}</g>'
+    w, h = 54, 42
+    l, t = x - w / 2, y - h / 2
+    s = f'<ellipse cx="{x}" cy="{t+h+1}" rx="{w/2+3}" ry="5" fill="{C["ombre"]}"/>'
+    s += f'<rect x="{l}" y="{t}" width="{w}" height="{h}" rx="8" fill="{C["arbre_o"]}"/>'
+    s += f'<rect x="{l+2}" y="{t+1}" width="{w-4}" height="{h-6}" rx="7" fill="{C["arbre"]}"/>'
+    s += f'<rect x="{l+6}" y="{t+6}" width="{w-12}" height="{h-13}" rx="2" fill="#B9803F"/>'
+    # allées en croix, et l'entrée au sud
+    s += f'<path d="M{x} {t+6}V{t+h}M{l+6} {t+6+(h-13)/2:.1f}H{l+w-6}" stroke="{C["gravier"]}" stroke-width="4"/>'
+    s += f'<rect x="{x-4}" y="{t+h-8}" width="8" height="8" fill="{C["gravier"]}"/>'
+    # cultures : rangs de pousses, quelques fleurs et un chou
+    rows = ""
+    bx = (l + 9, x + 4)
+    by = (t + 9, t + 6 + (h - 13) / 2 + 4)
+    for i, cx in enumerate(bx):
+        for j, cy in enumerate(by):
+            for k in range(3):
+                rows += f'<circle cx="{cx+2+k*5.5:.1f}" cy="{cy+2:.1f}" r="2"/><circle cx="{cx+2+k*5.5:.1f}" cy="{cy+7:.1f}" r="2"/>'
+    s += f'<g fill="#4FA83F">{rows}</g>'
+    s += f'<g fill="{C["fl3"]}"><circle cx="{l+12:.1f}" cy="{t+12:.1f}" r="1.6"/><circle cx="{x+15:.1f}" cy="{t+h-15:.1f}" r="1.6"/></g>'
+    s += f'<g fill="{C["fl1"]}"><circle cx="{x+9:.1f}" cy="{t+10:.1f}" r="1.6"/><circle cx="{l+18:.1f}" cy="{t+h-12:.1f}" r="1.6"/></g>'
+    return s
+
 def tower(x, y, r=17):
     s = f'<rect x="{x-r}" y="{y-r*.4:.1f}" width="{2*r}" height="{r*1.3:.1f}" fill="{C["mur"]}"/>'
     s += f'<rect x="{x-r}" y="{y-r*.4:.1f}" width="{r*.5:.1f}" height="{r*1.3:.1f}" fill="{C["mur_o"]}"/>'
@@ -393,6 +419,34 @@ RIVIERE = [
          zones=[dict(type="abbaye", segments=[]), A([1]), P([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0])]),
 ]
 
+# ---------- extension : l'abbé et ses jardins ----------
+# 8 tuiles du jeu de base (un exemplaire de chacun de ces types) ont un jardin, comme dans la boîte
+# d'origine récente ; placé à peu près au même endroit, loin du pion des paysans.
+# (type de base, exemplaires avec jardin, centre du jardin en pixels sur 200)
+JARDINS = [
+    ("ville-1-cote_VPPP", 1, (134, 146)),
+    ("2-villes-opposees_VPVP", 1, (104, 100)),
+    ("2-villes-en-angle_VPPV", 1, (152, 150)),
+    ("ville-angle-blason_VVPP", 1, (112, 170)),
+    ("ville-angle_VVPP", 1, (112, 170)),
+    ("ville-3-cotes_VVPV", 1, (140, 181, .72)),  # pré étroit : jardin plus petit, à côté du paysan
+    ("route-droite_RPRP", 1, (50, 112)),
+    ("route-courbe_PPRR", 1, (148, 66)),
+    # avec la rivière : une des deux rivières courbes, jardin dans le coin opposé au virage
+    ("riviere-courbe_APPA", 1, (138, 156)),
+]
+
+def garden_variant(base_id, n, pos):
+    pos = (*pos, 1)[:3]  # (x, y, échelle)
+    t = next(t for t in TILES + RIVIERE if t["id"] == base_id)
+    name, edges = base_id.rsplit("_", 1)
+    v = dict(t, id=f"{name}-jardin_{edges}", nom=f"{t['nom']}, avec jardin", n=n, jardin=pos, base=base_id)
+    v.pop("depart", None)
+    v["zones"] = t["zones"] + [dict(type="jardin", segments=[], centre=[pos[0] / 2, pos[1] / 2])]
+    return v
+
+ABBE = [garden_variant(*j) for j in JARDINS]
+
 def edges_of(code):
     return list(code.split("_")[-1])
 
@@ -414,6 +468,8 @@ def draw(t):
         if dist_min((x, y), river_pts) < r + 22: return True
         if any(((x - cx) ** 2 / (rx + r + 8) ** 2 + (y - cy) ** 2 / (ry + r + 8) ** 2) < 1 for cx, cy, rx, ry in waters): return True
         if vil and ((x - vil[0]) ** 2 / 44 ** 2 + (y - vil[1]) ** 2 / 34 ** 2) < 1: return True
+        jd = t.get("jardin")
+        if jd and abs(x - jd[0]) < 27 * jd[2] + r + 6 and abs(y - jd[1]) < 21 * jd[2] + r + 8: return True
         if t.get("abbaye"):
             ax, ay = 100 * ab[2] + ab[0], 92 * ab[2] + ab[1]
             if ((x - ax) ** 2 / (66 * ab[2]) ** 2 + (y - ay) ** 2 / (56 * ab[2]) ** 2) < 1: return True
@@ -456,6 +512,12 @@ def draw(t):
         b += road_svg(d)
     if t.get("pont"):
         b += bridge(*t["pont"])
+    if t.get("jardin"):
+        gx, gy, sc = t["jardin"]
+        if any(inside_poly((gx + dx * sc, gy + dy * sc), poly) for poly, _ in cities for dx in (-30, 30) for dy in (-24, 24)) \
+                or dist_min((gx, gy), road_pts) < 40 * sc or dist_min((gx, gy), wall_pts) < 34 * sc:
+            raise SystemExit(f"jardin mal placé : {t['id']}")
+        b += garden(gx, gy, sc)
     # villes
     defs = ""
     for i, (poly, walls) in enumerate(cities):
@@ -499,6 +561,7 @@ def draw(t):
 SETS = {
     "base": (TILES, "Tuiles du jeu de base"),
     "riviere": (RIVIERE, "Extension : la rivière"),
+    "abbe": (ABBE, "Extension : l'abbé et ses jardins (tuiles du jeu de base avec jardin)"),
 }
 
 def main(name, out):
@@ -511,7 +574,7 @@ def main(name, out):
     for t in tiles:
         open(f"{out}/{t['id']}.svg", "w").write(draw(t))
         manifest.append(dict(id=t["id"], nom=t["nom"], fichier=f"{t['id']}.svg", exemplaires=t["n"],
-                             bords=dict(zip("NESO", edges_of(t["id"]))), blason=bool(t.get("blason")), **({"tuile_de_depart": "1 des exemplaires est la tuile de départ (verso foncé)"} if t.get("depart") else {}),
+                             bords=dict(zip("NESO", edges_of(t["id"]))), blason=bool(t.get("blason")), **({"base": t["base"]} if t.get("base") else {}), **({"tuile_de_depart": "1 des exemplaires est la tuile de départ (verso foncé)"} if t.get("depart") else {}),
                              zones=t["zones"]))
     data = dict(
         description=f"{titre} d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
@@ -536,5 +599,5 @@ def main(name, out):
 
 if __name__ == "__main__":
     here = os.path.dirname(os.path.abspath(__file__))
-    for name in SETS:
+    for name in sys.argv[1:] or SETS:
         main(name, os.path.join(here, name))

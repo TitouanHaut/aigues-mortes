@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseTurn } from "../ai";
+import { chooseTurn, figureAction } from "../ai";
 import { type GameState, apply, createGame } from "../engine";
 import { ACHIEVEMENTS, gameStats, gameXp, levelOf, newAchievements } from "./progress";
 
@@ -9,7 +9,7 @@ function finished(players: number, seed: number): GameState {
   while (s.phase !== "end") {
     const t = chooseTurn(s, "easy");
     s = apply(s, { type: "place", ...t.place });
-    if (s.phase === "meeple") s = apply(s, t.meeple === null ? { type: "pass" } : { type: "meeple", zone: t.meeple });
+    if (s.phase === "meeple") s = apply(s, figureAction(t));
   }
   return s;
 }
@@ -22,7 +22,7 @@ describe("progression", () => {
       const s = gameStats({ state, seat, seats: ["human", "medium", "hard"], mode: "ia" });
       const p = state.players[seat]!;
       expect(s.score).toBe(p.score);
-      expect(s.route + s.ville + s.abbaye + s.pre).toBe(p.score);
+      expect(s.route + s.ville + s.abbaye + s.jardin + s.pre).toBe(p.score);
       expect(s.rank).toBe(1 + state.players.filter((q) => q.score > p.score).length);
       expect(s.won).toBe(s.rank === 1);
       expect(s.beatAi).toBe(s.won ? "hard" : null);

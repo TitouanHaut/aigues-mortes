@@ -17,6 +17,8 @@ export interface RoomSeat {
   name: string;
   color: number;
   claimed: boolean;
+  /** Une IA joue cette place à la place de l'ami (décidé par l'hôte). */
+  stand_in: AiLevel | null;
 }
 
 export interface Room {
@@ -24,6 +26,8 @@ export interface Room {
   seed: number;
   extensions: Extension[];
   status: "lobby" | "playing";
+  /** Le salon de la revanche, une fois proposée. */
+  rematch: string | null;
   seats: RoomSeat[];
 }
 
@@ -95,7 +99,9 @@ export const roomLink = (code: string) => `${location.origin}${location.pathname
 
 /** Message d'erreur lisible, à partir d'une erreur Postgres levée par nos fonctions. */
 function fail(e: { message: string } | null): never {
-  throw new Error(e?.message.replace(/^conflit: .*/, "Un autre coup vient d'être joué.") ?? "Erreur réseau");
+  throw new Error(e?.message
+    .replace(/^conflit: .*/, "Un autre coup vient d'être joué.")
+    .replace(/^relevé: .*/, "Une IA joue désormais cette place.") ?? "Erreur réseau");
 }
 
 export async function createRoom(seats: Array<Pick<RoomSeat, "kind" | "name" | "color">>, extensions: Extension[]): Promise<string> {
@@ -121,11 +127,24 @@ export async function playMoves(code: string, n: number, moves: Array<{ seat: nu
   if (error) fail(error);
 }
 
+/** Revanche : le salon suivant, avec les mêmes joueurs (créé par le premier qui la demande). */
+export async function rematchRoom(code: string): Promise<string> {
+  const { data, error } = await (await db()).rpc("rematch_room", { p_code: code, p_secret: mySecret() });
+  if (error) fail(error);
+  return data as string;
+}
+
+/** Confie la place d'un ami à une IA (l'hôte), ou la lui rend (`null`, l'hôte ou l'ami). */
+export async function setStandIn(code: string, seat: number, level: AiLevel | null): Promise<void> {
+  const { error } = await (await db()).rpc("set_stand_in", { p_code: code, p_seat: seat, p_level: level, p_secret: mySecret() });
+  if (error) fail(error);
+}
+
 export async function fetchRoom(code: string): Promise<Room | null> {
   const c = await db();
   const [room, seats] = await Promise.all([
-    c.from("rooms").select("code, seed, extensions, status").eq("code", code).maybeSingle(),
-    c.from("room_seats").select("seat, kind, name, color, claimed").eq("code", code).order("seat"),
+    c.from("rooms").select("code, seed, extensions, status, rematch").eq("code", code).maybeSingle(),
+    c.from("room_seats").select("seat, kind, name, color, claimed, stand_in").eq("code", code).order("seat"),
   ]);
   if (room.error) fail(room.error);
   if (seats.error) fail(seats.error);

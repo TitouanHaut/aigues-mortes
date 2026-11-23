@@ -207,3 +207,14 @@ export function playFanfare() {
     tone(c, t + at, { freq: f * 2, dur: dur * 0.7, gain: 0.04 });
   }
 }
+
+/** En ligne, c'est à nous de jouer : deux notes claires, comme une clochette de comptoir. */
+export function playYourTurn() {
+  const c = ready();
+  if (!c || throttled("turn", 1500)) return;
+  const t = c.currentTime + 0.01;
+  for (const [i, f] of [988, 1319].entries()) {
+    tone(c, t + i * 0.14, { freq: f, dur: 0.8, gain: 0.15, attack: 0.003 });
+    tone(c, t + i * 0.14, { freq: f * 2.76, dur: 0.2, gain: 0.035 });
+  }
+}

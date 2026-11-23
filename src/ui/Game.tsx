@@ -1,8 +1,11 @@
 /** Une partie : à plusieurs sur le même écran, ou en ligne entre amis. Plateau + panneau latéral. */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AI_LABEL } from "../ai";
+import { AI_LABEL, type AiLevel, figureAction } from "../ai";
 import { askAi } from "../ai/client";
-import { type Action, type GameState, type ScoreEvent, apply, canPlace, isRiverTile, legalMeeples, ranking } from "../engine";
+import {
+  type Action, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalMeeples, legalRecall, ranking, surroundingCount,
+} from "../engine";
+import { abbotChoice } from "./figures";
 import { Board, type BoardProps, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { Crenels } from "./Crenels";
@@ -12,11 +15,14 @@ import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
 import { tileUrl } from "./tileArt";
-import { type Finale, buildFinale, pendingMeeples, shownScore } from "./finale";
+import { type Finale, buildFinale, pendingAbbot, pendingMeeples, shownScore } from "./finale";
 import { RewardPanel } from "../account/AccountUI";
 import { type Reward, recordGame, useAccount } from "../account/account";
-import { type Move, acceptMove, fetchMoves, listen, playMoves, replayMoves, type Room } from "../online/net";
-import { playDraw, playFanfare, playMeeple, playReturn, playRotate, playScore, playTile, useMuted } from "./sound";
+import {
+  type Move, type Room, acceptMove, fetchMoves, fetchRoom, listen, playMoves, rematchRoom, rememberSeat, replayMoves, setStandIn,
+} from "../online/net";
+import { playDraw, playFanfare, playMeeple, playReturn, playRotate, playScore, playTile, playYourTurn, useMuted } from "./sound";
+import { callAttention } from "./attention";
 
 interface Props {
   saved: SavedGame;
@@ -28,6 +34,8 @@ interface Props {
   onNew: () => void;
   /** Partie en ligne : le salon, notre place, et le nombre de coups déjà en ligne. */
   online?: OnlineLink;
+  /** En ligne : ouvrir le salon de la revanche. */
+  onRematch?: (code: string) => void;
 }
 
 export interface OnlineLink {
@@ -132,7 +140,7 @@ function BoardView({ is3d, webgl, toggle, ...props }: BoardProps & { is3d: boole
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
+export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Props) {
   const view = useView3d();
   const panel = usePanel();
   const [, toggleSound] = useMuted();
@@ -154,6 +162,8 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
   const speedRef = useRef(speed);
   speedRef.current = speed;
   const [rot, setRot] = useState(0);
+  /** Extension de l'abbé : poser l'abbé plutôt qu'un pion (dans une abbaye). Remis à zéro à chaque tour. */
+  const [abbotMode, setAbbotMode] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
   const [popups, setPopups] = useState<Popup[]>([]);
   const [showEnd, setShowEnd] = useState(true);
@@ -165,12 +175,20 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
   const [rules, setRules] = useState(false);
   const { state } = game;
   const seat = state.phase === "end" ? "human" : seats[state.current]!;
-  // En ligne, seul l'hôte (place 0) fait jouer les IA ; chacun ne joue que sa place.
+  /** En ligne : le salon tel qu'il est maintenant (relèves par une IA, revanche proposée). */
+  const [room, setRoom] = useState<Room | null>(online?.room ?? null);
+  /** L'IA qui tient la place d'un ami absent, s'il y en a une. */
+  const standIn = useCallback((i: number): AiLevel | null => room?.seats[i]?.stand_in ?? null, [room]);
+  // En ligne, seul l'hôte (place 0) fait jouer les IA, y compris celles qui relèvent un ami ;
+  // chacun ne joue que sa place.
   const control = useCallback((i: number): Control => {
     if (!online) return seats[i] === "human" ? "local" : "ai";
-    if (i === online.mySeat) return "local";
-    return seats[i] !== "human" && online.mySeat === 0 ? "ai" : "remote";
-  }, [online, seats]);
+    const ai = seats[i] !== "human" || standIn(i) !== null;
+    if (i === online.mySeat) return ai ? "remote" : "local";
+    return ai && online.mySeat === 0 ? "ai" : "remote";
+  }, [online, seats, standIn]);
+  /** Le niveau de l'IA qui joue cette place (la sienne, ou celle qui relève l'ami). */
+  const aiLevel = (i: number): AiLevel | null => standIn(i) ?? (seats[i] === "human" ? null : seats[i] as AiLevel);
   const ctrl: Control = state.phase === "end" ? "local" : control(state.current);
   /** Ce n'est pas à nous de jouer (IA, ou joueur à distance). */
   const aiTurn = ctrl !== "local";
@@ -219,8 +237,8 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
       setError(null);
     } catch (e) {
       rows.current = n;
-      if (/autre coup/.test((e as Error).message)) {
-        // Quelqu'un a joué entre-temps : on repart de la partie en ligne.
+      if (/autre coup|IA joue/.test((e as Error).message)) {
+        // Quelqu'un a joué entre-temps, ou la place a changé de mains : on repart de la partie en ligne.
         resyncRef.current(true);
       } else {
         outbox.current.unshift(...batch);
@@ -267,11 +285,11 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
       showScores(fresh);
       if (next.phase === "end" && g.state.phase !== "end") setTimeout(playFanfare, 900);
     }
-    if (a.type !== "place") setRot(0);
+    if (a.type !== "place") { setRot(0); setAbbotMode(false); }
     setPending(null);
     // Aucun pion possible (plus de réserve, ou aucune zone libre) : un joueur humain passe tout seul.
     // Les IA, elles, passent d'elles-mêmes.
-    if (!remote && a.type === "place" && next.phase === "meeple" && control(next.current) === "local" && legalMeeples(next).length === 0) {
+    if (!remote && a.type === "place" && next.phase === "meeple" && control(next.current) === "local" && !hasFigureChoice(next)) {
       act({ type: "pass" });
     }
   }, [commit, showScores, control, online, flush]);
@@ -324,24 +342,28 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
 
   useEffect(() => {
     if (!online) return;
-    return listen(online.room.code, online.mySeat, {
+    const code = online.room.code;
+    const refreshRoom = () => fetchRoom(code).then((r) => { if (r) setRoom(r); }, () => {});
+    return listen(code, online.mySeat, {
+      onRoom: () => void refreshRoom(),
       onMove: (m) => { inbox.current.push(m); void drain(); },
       onPresence: (p) => setPresent(new Set([...p, online.mySeat])),
-      onReconnect: () => resyncRef.current(false),
+      onReconnect: () => { resyncRef.current(false); void refreshRoom(); },
     });
   }, [online, drain]);
 
   // Tour d'une IA : elle réfléchit (dans un worker), pose sa tuile, puis son pion.
   // Clé du tour, et non de la phase : poser la tuile ne doit pas interrompre la suite.
   const aiKey = ctrl === "ai" ? state.turn : null;
+  const level = ctrl === "ai" ? aiLevel(state.current) : null;
   useEffect(() => {
-    if (aiKey === null || seat === "human" || live.current.state.phase !== "tile") return;
+    if (aiKey === null || level === null || live.current.state.phase !== "tile") return;
     let cancelled = false;
     const start = performance.now();
     (async () => {
       let turn;
       try {
-        turn = await askAi(live.current.state, seat);
+        turn = await askAi(live.current.state, level);
       } catch (e) {
         if (!cancelled) setError(`L'IA n'a pas pu jouer : ${(e as Error).message}`);
         return;
@@ -351,12 +373,24 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
       act({ type: "place", ...turn.place });
       await wait(SPEEDS[speedRef.current]);
       if (cancelled) return;
-      act(turn.meeple === null ? { type: "pass" } : { type: "meeple", zone: turn.meeple });
+      act(figureAction(turn));
     })();
     return () => { cancelled = true; };
-    // `seat` et `act` sont stables pour un même tour.
+    // `level` et `act` sont stables pour un même tour.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiKey]);
+  }, [aiKey, level]);
+
+  // En ligne : c'est à nous. Une clochette (pas au chargement de la page), et le titre de
+  // l'onglet clignote tant qu'il est caché.
+  const myTurn = !!online && state.phase === "tile" && ctrl === "local";
+  const wasMyTurn = useRef(myTurn);
+  useEffect(() => {
+    const was = wasMyTurn.current;
+    wasMyTurn.current = myTurn;
+    if (!myTurn) return;
+    if (!was) playYourTurn();
+    return callAttention("À vous !");
+  }, [myTurn]);
 
   // Décompte : une étape après l'autre (les prés, plus longs à lire, restent un peu plus).
   useEffect(() => {
@@ -396,6 +430,40 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
     }).finally(() => setRecording(false));
   }, [state, account.status, online, seats, saved]);
   const score = (i: number) => shownScore(state, finale, i);
+
+  // En ligne : confier la place d'un ami absent à une IA (l'hôte), ou la reprendre.
+  const [standBusy, setStandBusy] = useState(false);
+  const changeStandIn = async (i: number, lvl: AiLevel | null) => {
+    if (!online) return;
+    setStandBusy(true);
+    try {
+      await setStandIn(online.room.code, i, lvl);
+      const r = await fetchRoom(online.room.code);
+      if (r) setRoom(r);
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setStandBusy(false);
+    }
+  };
+  const myStandIn = online ? standIn(online.mySeat) : null;
+  const isHost = online?.mySeat === 0;
+
+  // Revanche : le même salon de joueurs, une nouvelle partie (le premier qui la demande la crée).
+  const [rematching, setRematching] = useState(false);
+  const rematch = online && onRematch ? async () => {
+    setRematching(true);
+    try {
+      const code = await rematchRoom(online.room.code);
+      rememberSeat(code, online.mySeat);
+      onRematch(code);
+    } catch (e) {
+      setError((e as Error).message);
+      setRematching(false);
+    }
+  } : null;
+  const rematchLabel = room?.rematch ? "Rejoindre la revanche" : "Revanche";
 
   const changeSpeed = (s: Speed) => {
     setSpeed(s);
@@ -456,14 +524,26 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
         else if (state.phase === "meeple") act({ type: "pass" });
       } else if (e.key === "Escape") setPending(null);
       else if (e.key === "Backspace" && state.phase === "meeple") undo();
+      else if ((e.key === "a" || e.key === "A") && state.phase === "meeple" && abbotChoice(state)) setAbbotMode((m) => !m);
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [state.phase, rotate, confirm, act, undo, aiTurn]);
+  }, [state, rotate, confirm, act, undo, aiTurn]);
 
   const current = state.players[state.current]!;
+  /** Extension de l'abbé : ce que le joueur peut faire de son abbé ce tour-ci. */
+  const abbotExt = saved.extensions?.includes("abbe") ?? false;
+  const canChoose = state.phase === "meeple" && abbotChoice(state);
+  const recallTile = state.phase === "meeple" ? legalRecall(state) : null;
+  const recallPoints = (() => {
+    if (!recallTile) return 0;
+    const t = state.board[recallTile]!;
+    const [x, y] = recallTile.split(",").map(Number) as [number, number];
+    return t.meeple ? 1 + surroundingCount(state.board, x, y) : 0;
+  })();
+  const canAbbot = state.phase === "meeple" && legalAbbot(state).length > 0;
   const color = playerColor(state.current);
   const shownRot = pending?.rot ?? rot;
 
@@ -484,7 +564,8 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
         onCell={onCell}
         onRotate={rotate}
         onConfirm={confirm}
-        onMeeple={(zone) => act({ type: "meeple", zone })}
+        onMeeple={(zone, abbot) => act(abbot ? { type: "meeple", zone, abbot: true } : { type: "meeple", zone })}
+        abbotMode={abbotMode && canChoose}
         onPass={() => act({ type: "pass" })}
         interactive={!aiTurn}
       >
@@ -522,7 +603,8 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
               <MeepleIcon color={color} size={22} />
               <span>Au tour de <strong>{current.name}</strong></span>
               {seat !== "human" && <span className="ai-tag">IA {AI_LABEL[seat]}</span>}
-              {remoteTurn && seat === "human" && <span className="ai-tag">{present.has(state.current) ? "en ligne" : "absent"}</span>}
+              {standIn(state.current) && <span className="ai-tag">relevé par l'IA</span>}
+              {remoteTurn && seat === "human" && !standIn(state.current) && <span className="ai-tag">{present.has(state.current) ? "en ligne" : "absent"}</span>}
             </div>
             <Pile
               count={state.deck.length}
@@ -534,13 +616,26 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
             />
             {aiTurn && (
               <p className="hint thinking">
-                {remoteTurn && seat === "human" && !present.has(state.current)
+                {remoteTurn && seat === "human" && !standIn(state.current) && !present.has(state.current)
                   ? `${current.name} a quitté la partie ; elle reprendra à son retour`
                   : state.phase === "tile"
-                    ? remoteTurn && seat === "human" ? "Choisit où poser sa tuile" : "Réfléchit"
+                    ? remoteTurn && seat === "human" && !standIn(state.current) ? "Choisit où poser sa tuile" : "Réfléchit"
                     : "Choisit où poser un pion"}
                 <span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
               </p>
+            )}
+            {isHost && remoteTurn && seat === "human" && !standIn(state.current) && !present.has(state.current) && (
+              <div className="actions">
+                <button onClick={() => void changeStandIn(state.current, "medium")} disabled={standBusy}>Faire jouer l'IA à sa place</button>
+              </div>
+            )}
+            {myStandIn && (
+              <div className="stand-in-note">
+                <p className="hint">Une IA joue à votre place depuis votre absence.</p>
+                <div className="actions">
+                  <button className="primary" onClick={() => void changeStandIn(online!.mySeat, null)} disabled={standBusy}>Reprendre la main</button>
+                </div>
+              </div>
             )}
             {!aiTurn && state.phase === "tile" && state.tile && (
               <>
@@ -560,10 +655,28 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
             {!aiTurn && state.phase === "meeple" && (
               <>
                 <p className="hint">
-                  {current.meeples > 0
-                    ? "Posez un pion sur un des cercles de la tuile, ou passez."
-                    : "Plus de pion en réserve."}
+                  {current.meeples > 0 || canAbbot
+                    ? canAbbot && !canChoose && legalMeeples(state).length === 0
+                      ? "Posez l'abbé dans le jardin, ou passez."
+                      : `Posez ${abbotMode && canChoose ? "l'abbé" : canAbbot ? "un pion (ou l'abbé)" : "un pion"} sur un des cercles de la tuile, ou passez.`
+                    : recallTile ? "Plus de pion en réserve, mais vous pouvez rappeler votre abbé." : "Plus de pion en réserve."}
                 </p>
+                {canChoose && (
+                  <div className="figure-choice" role="group" aria-label="Figure à poser">
+                    <button className={abbotMode ? "" : "on"} aria-pressed={!abbotMode} onClick={() => setAbbotMode(false)}>
+                      <MeepleIcon color={color} size={16} /> Pion
+                    </button>
+                    <button className={abbotMode ? "on" : ""} aria-pressed={abbotMode} onClick={() => setAbbotMode(true)}>
+                      <MeepleIcon color={color} size={16} abbot /> Abbé <kbd>A</kbd>
+                    </button>
+                  </div>
+                )}
+                {recallTile && (
+                  <button className="recall" onClick={() => act({ type: "recall", tile: recallTile })}
+                    title="Au lieu de poser un pion : l'abbé quitte sa tuile et rapporte ses points tout de suite">
+                    <MeepleIcon color={color} size={16} abbot /> Rappeler l'abbé (+{recallPoints} point{recallPoints > 1 ? "s" : ""})
+                  </button>
+                )}
                 <div className="actions">
                   <button onClick={undo} disabled={!game.prev}>Reprendre la tuile</button>
                   <button className="primary" onClick={() => act({ type: "pass" })}>Sans pion <kbd>⏎</kbd></button>
@@ -596,6 +709,7 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
               <div className="actions">
                 <button onClick={() => setShowEnd(true)}>Voir le classement</button>
                 {!online && <button className="primary" onClick={onReplay}>Rejouer</button>}
+                {rematch && <button className="primary" onClick={() => void rematch()} disabled={rematching}>{rematchLabel}</button>}
               </div>
             </section>
           )
@@ -611,13 +725,27 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
                   {p.name}
                   {seats[i] !== "human" && <span className="ai-mini" title={`IA ${AI_LABEL[seats[i] as Exclude<typeof seats[number], "human">]}`}> · IA</span>}
                   {online && i === online.mySeat && <span className="ai-mini"> · vous</span>}
+                  {standIn(i) && <span className="ai-mini" title="Une IA joue à sa place"> · IA</span>}
                   {online && seats[i] === "human" && i !== online.mySeat && (
                     <span className={`presence${present.has(i) ? " on" : ""}`} title={present.has(i) ? "En ligne" : "Absent"} aria-label={present.has(i) ? "en ligne" : "absent"} />
+                  )}
+                  {isHost && i !== 0 && seats[i] === "human" && state.phase !== "end" && (
+                    <button className="link stand-in-toggle" disabled={standBusy}
+                      title={standIn(i) ? "Lui rendre sa place" : "Faire jouer une IA à sa place"}
+                      onClick={() => void changeStandIn(i, standIn(i) ? null : "medium")}>
+                      {standIn(i) ? "rendre" : "relever"}
+                    </button>
                   )}
                 </span>
                 {/* Pendant le décompte, les pions encore sur le plateau ne sont pas rentrés. */}
                 <span className="reserve" title={`${p.meeples - pendingMeeples(finale, i)} pion${p.meeples - pendingMeeples(finale, i) > 1 ? "s" : ""} en réserve`}>
                   {p.meeples - pendingMeeples(finale, i)}<MeepleIcon color="var(--muted)" size={12} />
+                  {abbotExt && (
+                    <span className={`reserve-abbot${p.abbots > 0 && !pendingAbbot(finale, i) ? "" : " away"}`}
+                      title={p.abbots > 0 && !pendingAbbot(finale, i) ? "Abbé en réserve" : "Abbé sur le plateau"}>
+                      <MeepleIcon color="var(--muted)" size={13} abbot />
+                    </span>
+                  )}
                 </span>
                 <span className="score">{score(i)}</span>
               </li>
@@ -646,7 +774,7 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
                     {ev.players.map((p) => <MeepleIcon key={p} color={playerColor(p)} size={14} />)}
                     {ev.players.map((p) => state.players[p]!.name).join(" et ")}
                   </span>
-                  <span className="what">{KIND_LABEL[ev.kind]}{ev.final ? " (fin)" : ""}</span>
+                  <span className="what">{KIND_LABEL[ev.kind]}{ev.final ? " (fin)" : ev.recall ? " (abbé rappelé)" : ""}</span>
                   <span className="pts">+{ev.points}</span>
                 </li>
               ))}
@@ -658,6 +786,7 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
           <details className="help">
             <summary>Commandes</summary>
             <ul>
+              <li>Au doigt : glisser pour déplacer, pincer pour zoomer (et tourner à deux doigts en 3D). Toucher une case pour y poser la tuile.</li>
               <li>Glisser : déplacer le plateau. Molette : zoomer.</li>
               <li><kbd>C</kbd> : voir tout le plateau.</li>
               <li>En 3D : <kbd>Q</kbd> / <kbd>E</kbd>, ou Maj + glisser : tourner autour du plateau.</li>
@@ -677,7 +806,8 @@ export function Game({ saved, onHome, onReplay, onNew, online }: Props) {
       </aside>
 
       {state.phase === "end" && showEnd && (
-        <EndScreen state={state} onClose={() => setShowEnd(false)} onHome={onHome} onReplay={onReplay} onNew={onNew}
+        <EndScreen state={state} gardens={abbotExt} onClose={() => setShowEnd(false)} onHome={onHome} onNew={onNew}
+          onReplay={online ? rematch ?? onReplay : onReplay} replayLabel={online ? rematchLabel : "Rejouer"} replayBusy={rematching}
           reward={<RewardPanel reward={reward} pending={recording} />} />
       )}
       {rules && <Rules onClose={() => setRules(false)} />}
@@ -722,15 +852,19 @@ function legalRots(state: GameState, x: number, y: number): number[] {
 
 interface EndProps {
   state: GameState;
+  /** Extension de l'abbé : une colonne pour les jardins. */
+  gardens?: boolean;
   onClose: () => void;
   onHome: () => void;
-  onReplay: () => void;
+  onReplay: () => void | Promise<void>;
   onNew: () => void;
+  replayLabel: string;
+  replayBusy?: boolean;
   /** Bilan du compte (XP, succès). */
   reward?: React.ReactNode;
 }
 
-function EndScreen({ state, onClose, onHome, onReplay, onNew, reward }: EndProps) {
+function EndScreen({ state, gardens = false, onClose, onHome, onReplay, onNew, replayLabel, replayBusy, reward }: EndProps) {
   const order = ranking(state);
   const score = (i: number) => state.players[i]!.score;
   const winners = order.filter((i) => score(i) === score(order[0]!));
@@ -755,7 +889,7 @@ function EndScreen({ state, onClose, onHome, onReplay, onNew, reward }: EndProps
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Rang</th><th>Joueur</th><th>Routes</th><th>Villes</th><th>Abbayes</th><th>Prés</th><th>Total</th></tr>
+              <tr><th>Rang</th><th>Joueur</th><th>Routes</th><th>Villes</th><th>Abbayes</th>{gardens && <th>Jardins</th>}<th>Prés</th><th>Total</th></tr>
             </thead>
             <tbody>
               {order.map((i) => {
@@ -768,6 +902,7 @@ function EndScreen({ state, onClose, onHome, onReplay, onNew, reward }: EndProps
                     <td>{p.breakdown.route}</td>
                     <td>{p.breakdown.ville}</td>
                     <td>{p.breakdown.abbaye}</td>
+                    {gardens && <td>{p.breakdown.jardin}</td>}
                     <td>{p.breakdown.pre}</td>
                     <td className="total">{p.score}</td>
                   </tr>
@@ -781,7 +916,7 @@ function EndScreen({ state, onClose, onHome, onReplay, onNew, reward }: EndProps
           <button onClick={onClose}>Voir le plateau</button>
           <button onClick={onHome}>Menu</button>
           <button onClick={onNew}>Autres joueurs</button>
-          <button className="primary" onClick={onReplay} autoFocus>Rejouer</button>
+          <button className="primary" onClick={() => void onReplay()} disabled={replayBusy} autoFocus>{replayLabel}</button>
         </div>
       </div>
     </div>

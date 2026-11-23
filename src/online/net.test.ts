@@ -7,9 +7,10 @@ const room: Room = {
   seed: 1234,
   extensions: [],
   status: "playing",
+  rematch: null,
   seats: [
-    { seat: 0, kind: "host", name: "A", color: 0, claimed: true },
-    { seat: 1, kind: "friend", name: "B", color: 1, claimed: true },
+    { seat: 0, kind: "host", name: "A", color: 0, claimed: true, stand_in: null },
+    { seat: 1, kind: "friend", name: "B", color: 1, claimed: true, stand_in: null },
   ],
 };
 

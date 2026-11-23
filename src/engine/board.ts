@@ -5,6 +5,8 @@ export interface Meeple {
   player: number;
   /** Index de la zone (dans le type de tuile) où le pion est posé. */
   zone: number;
+  /** C'est l'abbé (extension de l'abbé). */
+  abbot?: boolean;
 }
 
 export interface PlacedTile {
