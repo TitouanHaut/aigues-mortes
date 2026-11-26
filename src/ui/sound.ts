@@ -159,6 +159,18 @@ export function playMeeple() {
   burst(c, t, { freq: jitter(2200), q: 3, dur: 0.03, gain: 0.3 });
 }
 
+/** Le dé de la machine volante qui roule sur la table : quelques chocs de bois de plus en plus proches. */
+export function playDice() {
+  const c = ready();
+  if (!c || throttled("dice", 300)) return;
+  const t = c.currentTime + 0.005;
+  [0, 0.22, 0.38, 0.5, 0.58, 0.63].forEach((dt, i) => {
+    const g = 0.28 * (1 - i * 0.12);
+    burst(c, t + dt, { freq: jitter(2600), q: 4, dur: 0.025, gain: g });
+    tone(c, t + dt, { freq: jitter(980), to: 700, dur: 0.05, gain: g * 0.5, type: "triangle" });
+  });
+}
+
 /** Le pion qui retombe dans la réserve, parmi les autres : un « toc » plus grave, doublé. */
 export function playReturn() {
   const c = ready();

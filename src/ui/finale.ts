@@ -16,6 +16,8 @@ export interface FinaleMeeple {
   big?: boolean;
   builder?: boolean;
   pig?: boolean;
+  /** Arrivé en machine volante : son rang parmi ceux de la tuile (PlacedTile.flyers). */
+  flyer?: number;
   /** Il rentre une fois l'étape `step` jouée (index dans `events`). */
   step: number;
 }
@@ -45,6 +47,12 @@ export function buildFinale(before: GameState, action: Action, next: GameState):
       const { zone, player, abbot, big, builder, pig } = t.meeple;
       candidates.push({ key, zone, player, abbot, big, builder, pig });
     }
+    t.flyers?.forEach((m, flyer) => candidates.push({ key, zone: m.zone, player: m.player, flyer }));
+  }
+  // Dernier meeple de la partie arrivé en machine volante.
+  const flown = before.flights?.at(-1);
+  if (action.type === "land" && flown) {
+    candidates.push({ key: flown.to, zone: action.zone, player: before.current, flyer: before.board[flown.to]?.flyers?.length ?? 0 });
   }
   if (action.type === "meeple" && before.lastPlaced) {
     const { abbot, big, builder, pig } = action;

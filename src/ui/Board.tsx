@@ -3,7 +3,8 @@
  * Une tuile mesure 100 unités. Glisser pour se déplacer, molette pour zoomer.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Action, type GameState, featureInfo, figureOf, legalPlacements, posKey, tileType } from "../engine";
+import { type Action, type GameState, featureInfo, figureOf, legalFly, legalLandings, legalPlacements, meeplesOn, posKey, tileType } from "../engine";
+import { PIPS, currentFlight, diePoint, machineAnchor, recentFlight } from "./flight";
 import { figureSpots, recallInfo } from "./figures";
 import { FigureMenu, RecallTag } from "./FigureMenu";
 import type { FigureKind } from "../engine";
@@ -43,6 +44,10 @@ export interface BoardProps {
   /** Extension de l'abbé : rappeler l'abbé (tuile "x,y") au lieu de poser un meeple. */
   onRecall?: (tile: string) => void;
   onPass: () => void;
+  /** Extension les ornithoptères : un meeple monte dans la machine volante de la tuile posée. */
+  onFly?: () => void;
+  /** Après le dé : la zone de la tuile visée où le meeple atterrit. */
+  onLand?: (zone: number) => void;
   /** Faux pendant le tour d'une IA : rien n'est cliquable sur le plateau. */
   interactive: boolean;
   /** Éléments posés par-dessus le plateau (piste de score). */
@@ -79,6 +84,18 @@ function TileImage({ typeId, rot, x, y, opacity }: { typeId: string; rot: number
   );
 }
 
+/** Le dé de vol, vu du dessus : il roule en arrivant (`key` différente à chaque lancer). */
+function Die2D({ x, y, roll }: { x: number; y: number; roll: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} pointerEvents="none">
+      <g className="die-2d">
+        <rect x={-11} y={-11} width={22} height={22} rx={5} className="die-face" />
+        {PIPS[roll]!.map(([px, py], i) => <circle key={i} cx={px * 11} cy={py * 11} r={2.6} className="die-pip" />)}
+      </g>
+    </g>
+  );
+}
+
 /** Bouton rond posé sur le plateau. */
 function BoardButton({ x, y, label, title, primary, onClick }: {
   x: number; y: number; label: string; title: string; primary?: boolean; onClick: () => void;
@@ -99,7 +116,7 @@ function BoardButton({ x, y, label, title, primary, onClick }: {
   );
 }
 
-export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView, onRecall }: BoardProps) {
+export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, children, onToggleView, onRecall, onFly, onLand }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState({ tx: 400, ty: 300, s: 1.1 });
@@ -276,9 +293,15 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
   let card: { x: number; y: number; zone: number; player: number; preview: boolean; ax: number; ay: number } | null = null;
   const hm = shownMeeple ? state.board[shownMeeple] : undefined;
   const focusZone = hoverZone ?? armed;
+  const flight = currentFlight(state);
+  const target = flight ? state.board[flight.to] : undefined;
+  const landings = interactive && target ? legalLandings(state) : [];
   if (state.phase === "meeple" && last && focusZone !== null && meepleZones.includes(focusZone)) {
     const [ax, ay] = zoneAnchor(last.typeId, focusZone, last.rot);
     card = { x: last.x, y: last.y, zone: focusZone, player: state.current, preview: true, ax, ay };
+  } else if (target && focusZone !== null && landings.includes(focusZone)) {
+    const [ax, ay] = zoneAnchor(target.typeId, focusZone, target.rot);
+    card = { x: target.x, y: target.y, zone: focusZone, player: state.current, preview: true, ax, ay };
   } else if (hm?.meeple) {
     const [ax, ay] = zoneAnchor(hm.typeId, hm.meeple.zone, hm.rot);
     card = { x: hm.x, y: hm.y, zone: hm.meeple.zone, player: hm.meeple.player, preview: false, ax, ay };
@@ -337,16 +360,83 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
             return <circle key={`n${k}#${z}`} className="zone-node" cx={t.x * T + ax} cy={t.y * T + ay} r={14} style={{ fill: playerColor(card.player), stroke: playerColor(card.player) }} />;
           })}
 
-          {tiles.filter((t) => t.meeple).map((t) => {
-            const m = t.meeple!;
-            const [ax, ay] = zoneAnchor(t.typeId, m.zone, t.rot);
-            const lying = tileType(t.typeId).zones[m.zone]?.type === "pre";
+          {tiles.filter((t) => t.meeple || t.flyers).flatMap((t) => {
             const k = posKey(t.x, t.y);
+            // Plusieurs meeples dans la même zone (arrivés en machine volante) : côte à côte.
+            const seen = new Map<number, number>();
+            return meeplesOn(t).map((m, j) => {
+              const n = seen.get(m.zone) ?? 0;
+              seen.set(m.zone, n + 1);
+              const [ax, ay] = zoneAnchor(t.typeId, m.zone, t.rot);
+              const lying = tileType(t.typeId).zones[m.zone]?.type === "pre";
+              const x = t.x * T + ax + n * 11, y = t.y * T + ay + n * 4;
+              const own = j === 0 && Boolean(t.meeple);
+              return (
+                <g key={`m${k}/${j}`} className="placed-meeple"
+                  onPointerEnter={own ? () => setHoverMeeple(k) : undefined} onPointerLeave={own ? () => setHoverMeeple(null) : undefined}>
+                  <circle cx={x} cy={y} r={13} fill="transparent" />
+                  <MeepleMark x={x} y={y} size={22} color={playerColor(m.player)} lying={lying} kind={figureOf(m)} />
+                </g>
+              );
+            });
+          })}
+
+          {/* Machine volante : le meeple qui attend d'atterrir, sa route et le dé. */}
+          {(() => {
+            const f = recentFlight(state);
+            const from = f ? state.board[f.from] : undefined;
+            if (!f || !from) return null;
+            const [mx, my] = machineAnchor(from.typeId, from.rot) ?? [50, 50];
+            const [dx, dy] = diePoint(from);
+            const [tx, ty] = f.to.split(",").map(Number) as [number, number];
+            const flying = state.phase === "vol";
             return (
-              <g key={`m${k}`} className="placed-meeple"
-                onPointerEnter={() => setHoverMeeple(k)} onPointerLeave={() => setHoverMeeple(null)}>
-                <circle cx={t.x * T + ax} cy={t.y * T + ay} r={13} fill="transparent" />
-                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} kind={figureOf(m)} />
+              <g>
+                {flying && (
+                  <>
+                    <path className="flight-path" d={`M${from.x * T + mx} ${from.y * T + my}L${tx * T + 50} ${ty * T + 50}`} style={{ stroke: color }} />
+                    <rect className="flight-target" x={tx * T + 3} y={ty * T + 3} width={T - 6} height={T - 6} rx={4} style={{ stroke: color }} />
+                    <MeepleMark x={from.x * T + mx} y={from.y * T + my} size={22} color={color} />
+                  </>
+                )}
+                <Die2D key={`d${state.flights!.length}`} x={from.x * T + dx} y={from.y * T + dy} roll={f.roll} />
+              </g>
+            );
+          })()}
+
+          {interactive && onFly && last && legalFly(state) && (() => {
+            const [mx, my] = machineAnchor(last.typeId, last.rot) ?? [50, 50];
+            const x = last.x * T + mx, y = last.y * T + my;
+            return (
+              <g className="meeple-spot fly-spot" style={{ cursor: meepleCursor(color) }}
+                onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onFly(); }}>
+                <title>Faire voler un meeple : le dé décide de la distance (1 à 3 tuiles)</title>
+                <circle cx={x} cy={y} r={17} fill="transparent" />
+                <circle cx={x} cy={y} r={14} className="spot-disc" style={{ stroke: color }} />
+                <MeepleMark x={x - 2} y={y + 1} size={15} color={color} opacity={0.85} />
+                <path d={`M${x + 3} ${y - 9}l9 -3l-3 9`} className="fly-arrow" />
+              </g>
+            );
+          })()}
+
+          {target && onLand && landings.map((z) => {
+            const [ax, ay] = zoneAnchor(target.typeId, z, target.rot);
+            // À côté des meeples déjà là, comme il s'y posera.
+            const n = meeplesOn(target).filter((m) => m.zone === z).length;
+            const x = target.x * T + ax + n * 11, y = target.y * T + ay + n * 4;
+            const focused = focusZone === z;
+            return (
+              <g key={`l${z}`} className="meeple-spot" style={{ cursor: meepleCursor(color) }}
+                onPointerEnter={(e) => { if (e.pointerType !== "touch") setHoverZone(z); }} onPointerLeave={() => setHoverZone(null)}
+                onPointerDown={(e) => { lastPointer.current = e.pointerType; e.stopPropagation(); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (lastPointer.current === "touch" && armed !== z) { setArmed(z); return; }
+                  onLand(z);
+                }}>
+                <circle cx={x} cy={y} r={16} fill="transparent" />
+                <circle cx={x} cy={y} r={13} className="spot-disc" style={{ stroke: color }} />
+                <MeepleMark x={x} y={y} size={focused ? 22 : 15} color={color} opacity={focused ? 0.95 : 0.8} />
               </g>
             );
           })}

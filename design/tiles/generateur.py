@@ -651,6 +651,55 @@ MARCHANDS = [
     ]),
 ]
 
+# ---------- extension : les ornithoptères ----------
+# Chaque tuile porte une machine volante ; sa flèche donne la direction du vol (droite ou diagonale).
+
+TOILE, TOILE_O, FLECHE, FLECHE_O = "#F6EBCB", "#DCC79A", "#E8642C", "#B8461A"
+
+def ornithopter(x, y, diag=False):
+    """Machine volante vue du ciel : poutre de bois, deux ailes de toile nervurées, queue en éventail,
+    et une grande flèche orange qui pointe vers l'ouest (ou le nord-ouest si diag)."""
+    wing = "M-4 -4C-10 -18 -6 -32 6 -40C10 -30 16 -22 22 -16C18 -12 12 -8 8 -4Z"
+    ribs = "M-2 -6L4 -36M2 -5L12 -28M5 -5L18 -19"
+    s = f'<ellipse cx="10" cy="14" rx="30" ry="12" fill="{C["ombre"]}" opacity=".8"/>'
+    for sy in (1, -1):  # aile du haut, puis aile du bas (symétrique)
+        s += f'<g transform="scale(1 {sy})"><path d="{wing}" fill="{TOILE}" stroke="{C["bois_o"]}" stroke-width="2" stroke-linejoin="round"/>'
+        s += f'<path d="{ribs}" stroke="{TOILE_O}" stroke-width="1.6"/></g>'
+    s += f'<path d="M22 0l12 -8v16z" fill="{TOILE}" stroke="{C["bois_o"]}" stroke-width="2" stroke-linejoin="round"/>'
+    s += f'<rect x="-20" y="-2.5" width="44" height="5" rx="2" fill="{C["bois"]}" stroke="{C["bois_o"]}" stroke-width="1.2"/>'
+    s += f'<circle cx="-4" cy="0" r="5" fill="{C["bois_o"]}"/><circle cx="-4" cy="0" r="2.4" fill="{C["fl3"]}"/>'
+    # la flèche, par-dessus, cernée de blanc pour se lire sur l'herbe
+    arrow = "M-40 0L-24 -11V-4H36V4H-24V11Z"
+    s += f'<path d="{arrow}" fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>'
+    s += f'<path d="{arrow}" fill="{FLECHE}" stroke="{FLECHE_O}" stroke-width="1.4" stroke-linejoin="round"/>'
+    return f'<g transform="translate({x} {y}) rotate({45 if diag else 0})">{s}</g>'
+
+R_N_O = "M100 -15V10C100 50 50 100 10 100H-15"
+R_ONDULE = "M-15 100H10C40 100 50 86 76 90S120 112 150 104S180 100 190 100H215"
+
+def O(tid, nom, pos, diag=False, **kw):
+    """Tuile ornithoptère : `pos` = centre de la machine volante (sur 200)."""
+    return dict(id=tid, nom=nom, n=1, orni=(*pos, diag), **kw)
+
+ORNITHOPTERES = [
+    O("orni-route-courbe_PPRR", "Route courbe, machine volante vers l'ouest", (124, 62),
+      routes=[R_O_S], zones=[R([10, 7]), P([8, 9]), P([11, 0, 1, 2, 3, 4, 5, 6])]),
+    O("orni-route-droite_PRPR", "Route droite, machine volante vers l'ouest", (62, 52),
+      routes=[R_ONDULE], zones=[R([4, 10]), P([11, 0, 1, 2, 3]), P([5, 6, 7, 8, 9])]),
+    O("orni-route-ferme_RPRP", "Route droite et ferme, machine volante vers l'ouest", (52, 62),
+      routes=[R_N_S], ferme=(150, 128), zones=[R([1, 7]), P([2, 3, 4, 5, 6]), P([8, 9, 10, 11, 0])]),
+    O("orni-route-droite-diagonale_PRPR", "Route droite, machine volante vers le nord-ouest", (128, 52),
+      diag=True, routes=[R_ONDULE], zones=[R([4, 10]), P([11, 0, 1, 2, 3]), P([5, 6, 7, 8, 9])]),
+    O("orni-route-courbe-diagonale_PRRP", "Route courbe, machine volante vers le nord-ouest", (60, 60),
+      diag=True, routes=[R_E_S], zones=[R([4, 7]), P([5, 6]), P([8, 9, 10, 11, 0, 1, 2, 3])]),
+    O("orni-route-courbe-nord_RPPR", "Route courbe vers le nord, machine volante vers l'ouest", (126, 140),
+      routes=[R_N_O], zones=[R([1, 10]), P([11, 0]), P([2, 3, 4, 5, 6, 7, 8, 9])]),
+    O("orni-ferme_PPPP", "Pré et ferme, machine volante vers l'ouest", (96, 136),
+      ferme=(136, 52), zones=[P(TOUS)]),
+    O("orni-jardin_PPPP", "Pré et jardin, machine volante vers le nord-ouest", (66, 66),
+      diag=True, jardin=(140, 150, 1), zones=[P(TOUS), dict(type="jardin", segments=[], centre=[70, 75])]),
+]
+
 # ---------- extension : l'abbé et ses jardins ----------
 # 8 tuiles du jeu de base (un exemplaire de chacun de ces types) ont un jardin, comme dans la boîte
 # d'origine récente ; placé à peu près au même endroit, loin du pion des paysans.
@@ -702,6 +751,7 @@ def draw(t):
     # Bâtiments isolés (auberge, ferme) et carrefour : le décor les évite.
     blocks = [(x, y - 20, 32, 30) for x, y in ([t["auberge"]] if t.get("auberge") else [])]
     blocks += [(x, y - 8, 28, 20) for x, y in ([t["ferme"]] if t.get("ferme") else [])]
+    blocks += [(x, y, 44, 44) for x, y, _ in ([t["orni"]] if t.get("orni") else [])]
     jc = t.get("carrefour")
     if jc:
         routes += [TO_CENTER[d](jc[0], jc[1]) for d in jc[2]]
@@ -809,6 +859,8 @@ def draw(t):
         kind, pos = t["bien"][0], t["bien"][1:]
         x, y = pos  # agrandi pour rester lisible sur une petite tuile
         b += f'<g transform="translate({x} {y}) scale(1.3) translate({-x} {-y})">{goods_icon(kind, x, y)}</g>'
+    if t.get("orni"):
+        b += ornithopter(*t["orni"])
     if t.get("blason"):
         poly = cities[0][0]
         for sx, sy in ((12, 10), (162, 10), (12, 84), (162, 84), (87, 84), (150, 84), (24, 80)):
@@ -827,6 +879,7 @@ SETS = {
     "riviere": (RIVIERE, "Extension : la rivière"),
     "auberges": (AUBERGES, "Extension : auberges et cathédrales"),
     "marchands": (MARCHANDS, "Extension : marchands et bâtisseurs"),
+    "ornithopteres": (ORNITHOPTERES, "Extension : les ornithoptères"),
     "abbe": (ABBE, "Extension : l'abbé et ses jardins (tuiles du jeu de base avec jardin)"),
 }
 
@@ -841,7 +894,7 @@ def main(name, out):
         open(f"{out}/{t['id']}.svg", "w").write(draw(t))
         manifest.append(dict(id=t["id"], nom=t["nom"], fichier=f"{t['id']}.svg", exemplaires=t["n"],
                              bords=dict(zip("NESO", edges_of(t["id"]))), blason=bool(t.get("blason")), **({"base": t["base"]} if t.get("base") else {}), **({"tuile_de_depart": "1 des exemplaires est la tuile de départ (verso foncé)"} if t.get("depart") else {}),
-                             zones=t["zones"]))
+                             zones=t["zones"], **({"ornithoptere": dict(centre=[t["orni"][0] / 2, t["orni"][1] / 2], direction=[-1, -1] if t["orni"][2] else [-1, 0])} if t.get("orni") else {})))
     data = dict(
         description=f"{titre} d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
         segments="12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). "

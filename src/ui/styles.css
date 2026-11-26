@@ -99,6 +99,20 @@ button.big { font-size: 1.15rem; padding: .6em 1.4em; }
 
 .meeple-spot .spot-disc { fill: rgba(255, 255, 255, .9); stroke-width: 2.5; }
 .meeple-spot:hover .spot-disc, .meeple-spot.armed .spot-disc { fill: #fff; stroke-width: 3.5; }
+/* Machine volante (extension les ornithoptères) : l'emplacement sur la machine, la route du vol, le dé. */
+.fly-arrow { fill: none; stroke: #E8642C; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.flight-path { fill: none; stroke-width: 3; stroke-dasharray: 2 7; stroke-linecap: round; opacity: .9; pointer-events: none; }
+.flight-target { fill: rgba(255, 255, 255, .14); stroke-width: 3; stroke-dasharray: 10 6; pointer-events: none; }
+.die-face { fill: #FBF6E8; stroke: #6E431E; stroke-width: 1.6; }
+.die-pip { fill: #3A2A1C; }
+.die-2d { animation: die-roll 1.1s cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes die-roll {
+  0% { transform: translate(-60px, 40px) rotate(-540deg) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  70% { transform: translate(4px, -3px) rotate(20deg) scale(1.08); }
+  100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) { .die-2d { animation: none; } }
 .meeple-spot .spot-more { font: 700 11px var(--label); fill: #fff; pointer-events: none; }
 .zone-node { pointer-events: none; fill-opacity: .18; stroke-width: 4; stroke-opacity: .95; }
 
@@ -608,6 +622,12 @@ button, a, input, label { touch-action: manipulation; }
 
 /* ---------- extension de l'abbé ---------- */
 button.recall { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+.flight-hint { display: flex; align-items: flex-start; gap: 10px; }
+.die-chip {
+  flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 7px;
+  background: #FBF6E8; border: 1.5px solid #6E431E; color: #3A2A1C; font: 700 16px var(--label);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, .15);
+}
 .reserve-abbot { display: inline-flex; margin-left: 4px; }
 .reserve-abbot.away { opacity: .3; }
 

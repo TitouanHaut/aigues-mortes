@@ -17,6 +17,8 @@ export interface FeatureMeeple {
   builder?: boolean;
   /** Le cochon : ne compte pas pour la majorité. */
   pig?: boolean;
+  /** Arrivé en machine volante : zone de la tuile où il s'est posé (voir PlacedTile.flyers). */
+  flyer?: number;
 }
 
 export interface Feature {

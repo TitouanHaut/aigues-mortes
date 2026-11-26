@@ -19,6 +19,8 @@ describe("exemples de la règle", () => {
         "Des marchandises pour qui ferme la ville → Rouge, majoritaire, marque 6 points. Bleu a fermé la ville : il prend 1 jeton de vin, même sans chevalier.",
         "Le bâtisseur fait rejouer → Rouge rejoue aussitôt un tour complet. Si ce tour-là prolonge encore la route, il n'en gagne pas un troisième.",
         "Le cochon dans le pré → Fin de partie : le pré touche une ville terminée. Avec son cochon, Rouge marque 4 points au lieu de 3.",
+        "Atterrir sur une route occupée → Le dé donne 1 : Bleu atterrit 1 tuile plus loin, sur la route de Rouge, même occupée. Ils sont à égalité (Rouge et Bleu) : chacun marquera la route.",
+        "Rien où se poser → Le dé donne 3 : 3 tuiles vers l'ouest, il n'y a pas de tuile où se poser. Le meeple retourne dans la réserve de Rouge et son tour s'arrête là.",
       ]
     `)
   });

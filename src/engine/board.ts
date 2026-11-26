@@ -22,7 +22,12 @@ export interface PlacedTile {
   x: number;
   y: number;
   meeple?: Meeple;
+  /** Meeples arrivés en machine volante (extension les ornithoptères) : il peut y en avoir plusieurs. */
+  flyers?: Meeple[];
 }
+
+/** Tous les meeples d'une tuile : le sien, puis ceux arrivés en vol. */
+export const meeplesOn = (t: PlacedTile): Meeple[] => [...(t.meeple ? [t.meeple] : []), ...(t.flyers ?? [])];
 
 export type Board = Record<string, PlacedTile>;
 

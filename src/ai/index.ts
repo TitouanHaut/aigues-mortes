@@ -10,9 +10,12 @@ import {
   applyInPlace,
   cloneState,
   createRng,
+  flyInPlace,
   legalAbbot,
   legalBig,
   legalBuilder,
+  legalFly,
+  legalLandings,
   legalMeeples,
   legalPig,
   legalPlacements,
@@ -39,13 +42,16 @@ export interface Turn {
   builder?: boolean;
   pig?: boolean;
   recall?: string;
+  /** Un meeple part en machine volante (extension les ornithoptères) ; où il atterrit se décide après le dé. */
+  fly?: boolean;
 }
 
 /** Ce que fait le joueur après sa tuile : poser un pion ou l'abbé, rappeler l'abbé, ou passer. */
-export type Figure = Pick<Turn, "meeple" | "abbot" | "big" | "builder" | "pig" | "recall">;
+export type Figure = Pick<Turn, "meeple" | "abbot" | "big" | "builder" | "pig" | "recall" | "fly">;
 
 export function figureAction(f: Figure): Action {
   if (f.recall) return { type: "recall", tile: f.recall };
+  if (f.fly) return { type: "fly" };
   if (f.meeple === null) return { type: "pass" };
   if (f.abbot) return { type: "meeple", zone: f.meeple, abbot: true };
   if (f.builder) return { type: "meeple", zone: f.meeple, builder: true };
@@ -63,7 +69,36 @@ export function figureChoices(placed: GameState): Figure[] {
   for (const z of legalPig(placed)) out.push({ meeple: z, pig: true });
   const r = legalRecall(placed);
   if (r) out.push({ meeple: null, recall: r });
+  if (legalFly(placed)) out.push({ meeple: null, fly: true });
   return out;
+}
+
+/** Après le dé de la machine volante : la zone où atterrir (la meilleure pour l'IA, au hasard pour l'IA facile). */
+export function chooseLanding(state: GameState, level: AiLevel = "medium"): number {
+  const zones = legalLandings(state);
+  if (!zones.length) throw new Error("Rien où atterrir.");
+  if (level === "easy") return zones[Math.floor(createRng(state.seed + state.turn)() * zones.length)]!;
+  return bestLanding(state, zones).zone;
+}
+
+function bestLanding(state: GameState, zones = legalLandings(state)): { zone: number; score: number } {
+  const me = state.current;
+  let best = { zone: zones[0]!, score: -Infinity };
+  for (const zone of zones) {
+    const score = evaluate(applyInPlace(cloneState(state), { type: "land", zone }), me);
+    if (score > best.score) best = { zone, score };
+  }
+  return best;
+}
+
+/** Valeur moyenne d'un vol : le dé donne 1, 2 ou 3 (une chance sur trois chacun), puis le meilleur atterrissage. */
+function flightValue(placed: GameState, me: number): number {
+  let total = 0;
+  for (const roll of [1, 2, 3]) {
+    const s = flyInPlace(cloneState(placed), roll);
+    total += s.phase === "vol" ? bestLanding(s).score : evaluate(s, me);
+  }
+  return total / 3;
 }
 
 export interface ThinkOptions {
@@ -86,9 +121,13 @@ export function chooseTurn(state: GameState, level: AiLevel, opts: ThinkOptions 
   }
 }
 
-/** État où la pioche est remélangée et l'historique vidé : ce que l'IA a le droit de savoir. */
+/**
+ * État où la pioche est remélangée et l'historique vidé : ce que l'IA a le droit de savoir.
+ * La graine change aussi, pour que le dé de la machine volante ne soit pas connu d'avance.
+ */
 export function determinize(state: GameState, rng: () => number): GameState {
-  return { ...cloneState({ ...state, log: [] }), deck: reshuffleDeck(state.deck, Math.floor(rng() * 2 ** 31)) };
+  const seed = Math.floor(rng() * 2 ** 31);
+  return { ...cloneState({ ...state, log: [] }), seed, deck: reshuffleDeck(state.deck, seed) };
 }
 
 // ---------- facile ----------
@@ -117,6 +156,10 @@ export function rankTurns(state: GameState, placements = legalPlacements(state))
   for (const place of placements) {
     const placed = apply(base, { type: "place", ...place });
     for (const fig of figureChoices(placed)) {
+      if (fig.fly) {
+        out.push({ turn: { place, ...fig }, score: flightValue(placed, me) });
+        continue;
+      }
       const after = applyInPlace(cloneState(placed), figureAction(fig));
       out.push({ turn: { place, ...fig }, score: evaluate(after, me) });
     }
@@ -128,7 +171,8 @@ export function rankTurns(state: GameState, placements = legalPlacements(state))
 
 const playTurn = (s: GameState, t: Turn): GameState => {
   applyInPlace(s, { type: "place", ...t.place });
-  return applyInPlace(s, figureAction(t));
+  applyInPlace(s, figureAction(t));
+  return s.phase === "vol" ? applyInPlace(s, { type: "land", zone: bestLanding(s).zone }) : s;
 };
 
 /** Politique rapide des simulations : la meilleure parmi quelques poses tirées au hasard. */

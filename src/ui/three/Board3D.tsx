@@ -9,10 +9,14 @@
  * placés en projetant les points 3D avec la même caméra que la scène.
  */
 import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { playDraw, playFlip, playMeeple, playReturn, playTile } from "../sound";
+import { playDice, playDraw, playFlip, playMeeple, playReturn, playTile } from "../sound";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { type FigureKind, GOODS, type GameState, type Good, type PlacedTile, featureInfo, figureOf, legalPlacements, posKey, reserveOf, tileType } from "../../engine";
+import {
+  type FigureKind, GOODS, type GameState, type Good, type Meeple, type PlacedTile, featureInfo, figureOf, legalFly, legalLandings, legalPlacements,
+  meeplesOn, posKey, reserveOf, tileType,
+} from "../../engine";
+import { DIE_ROLL, PIPS, currentFlight, diePoint, machineAnchor, recentFlight } from "../flight";
 import { figureSpots, recallInfo } from "../figures";
 import { FigureMenu, RecallTag } from "../FigureMenu";
 import { zoneAnchor } from "../anchors";
@@ -21,7 +25,7 @@ import { playerColor } from "../players";
 import { ZoneCard, besideTile, useDelayed } from "../ZoneCard";
 import { meepleCursor } from "../cursors";
 import { figurePath } from "../Meeple";
-import { pendingAbbot, pendingBig, pendingFigure, pendingMeeples } from "../finale";
+import { type FinaleMeeple, pendingAbbot, pendingBig, pendingFigure, pendingMeeples } from "../finale";
 import { figureGeometry, figureScale, meepleGeometry } from "./meeple";
 import { PileScene } from "./Pile3D";
 import { CELLS, TRACK_SIZE, TrackScene } from "./ScoreTrack3D";
@@ -278,7 +282,7 @@ const spotTexture = (() => {
 
 // ---------- composant ----------
 
-export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0, lastAction, finale, shownScores, onRecall }: BoardProps) {
+export default function Board3D({ state, rot, pending, popups, onCell, onRotate, onConfirm, onMeeple, onPass, interactive, onToggleView, viewer = 0, lastAction, finale, shownScores, onRecall, onFly, onLand }: BoardProps) {
   const wrap = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [view, setView] = useState<View>({ tx: 0.5, tz: 0.5, dist: 6, yaw: 0 });
@@ -509,9 +513,15 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
   let card: { x: number; y: number; zone: number; player: number; preview: boolean; ax: number; ay: number } | null = null;
   const hm = shownMeeple ? state.board[shownMeeple] : undefined;
   const focusZone = hoverZone ?? armed;
+  const flight = currentFlight(state);
+  const target = flight ? state.board[flight.to] : undefined;
+  const landings = interactive && target ? legalLandings(state) : [];
   if (state.phase === "meeple" && last && focusZone !== null && meepleZones.includes(focusZone)) {
     const [ax, ay] = zoneAnchor(last.typeId, focusZone, last.rot);
     card = { x: last.x, y: last.y, zone: focusZone, player: state.current, preview: true, ax, ay };
+  } else if (target && focusZone !== null && landings.includes(focusZone)) {
+    const [ax, ay] = zoneAnchor(target.typeId, focusZone, target.rot);
+    card = { x: target.x, y: target.y, zone: focusZone, player: state.current, preview: true, ax, ay };
   } else if (hm?.meeple) {
     const [ax, ay] = zoneAnchor(hm.typeId, hm.meeple.zone, hm.rot);
     card = { x: hm.x, y: hm.y, zone: hm.meeple.zone, player: hm.meeple.player, preview: false, ax, ay };
@@ -558,12 +568,40 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
     if (!reduced && before.board !== state.board) {
       const slot = (player: number, n: number, i: number) => reserveSlot(layout.seats[player], n, i);
       // Pions gardés pour le décompte final : ils restent sur le plateau jusqu'à leur étape.
-      const kept = (k: string) => Boolean(finale?.meeples.some((m) => m.key === k));
+      const kept = (k: string) => Boolean(finale?.meeples.some((m) => finaleId(m) === k));
       // Les pions qui rentrent, par joueur : ils prendront les dernières places du rang.
       const back: Array<{ key: string; player: number; out: Pose | null; at: Pose; kind?: Special }> = [];
       for (const [k, t] of Object.entries(before.board)) {
         const now = state.board[k];
         if (t.meeple && now && !now.meeple && !kept(k)) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone, specialOf(t.meeple)), kind: specialOf(t.meeple) });
+        // Meeples arrivés en machine volante dont la zone vient d'être évaluée.
+        if (t.flyers && now) {
+          const left = [...(now.flyers ?? [])];
+          flyerPoses(t).forEach((f) => {
+            const i = left.findIndex((m) => m.player === f.m.player && m.zone === f.m.zone);
+            if (i >= 0) { left.splice(i, 1); return; }
+            if (!kept(f.id)) back.push({ key: f.id, player: f.m.player, out: null, at: f.pose });
+          });
+        }
+      }
+      // Machine volante : le meeple quitte la réserve pour la machine ; s'il n'a rien où se poser,
+      // il y attend la fin du dé puis rentre.
+      const flown = state.flights?.at(-1);
+      if (lastAction?.type === "fly" && flown && before.lastPlaced) {
+        const tile = state.board[flown.from];
+        const n = before.players[flown.player]?.meeples ?? 1;
+        const from = slot(flown.player, n, n - 1);
+        if (tile && from) {
+          const seat = machinePose(tile);
+          const legs: Leg[] = flown.landed === null ? [{ from, to: seat }, { from: seat, to: from }] : [{ from, to: seat }];
+          flights.current.set(`p:${state.flights!.length}`, { legs, color: playerColor(flown.player), player: flown.player, returning: flown.landed === null, delay: 0, stay: DIE_ROLL - FLIGHT_TIME + 0.4 });
+        }
+      }
+      // Atterrissage : de la machine à la zone choisie, en un grand vol plané.
+      if (lastAction?.type === "land" && flown?.landed != null) {
+        const from = state.board[flown.from], to = state.board[flown.to];
+        const f = to && flyerPoses(to).at(-1);
+        if (from && f) flights.current.set(`o:${f.id}`, { legs: [{ from: machinePose(from), to: f.pose }], color: playerColor(flown.player), player: flown.player, returning: false, delay: 0, soar: true });
       }
       // Posé puis rendu dans la même action : on le voit quand même partir et revenir.
       if (lastAction?.type === "meeple" && before.phase === "meeple" && before.lastPlaced) {
@@ -622,12 +660,13 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       for (const m of going) {
         const t = state.board[m.key];
         if (!t) continue;
+        const id = finaleId(m);
         const kind = specialOf(m);
         if (kind) {
           const home = specialSlot(layout.seats[m.player], kind, inPlay);
           if (!home) continue;
-          flights.current.delete(`o:${m.key}`);
-          flights.current.set(`r:${m.key}`, { legs: [{ from: tilePose(t, m.zone, kind), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5, kind });
+          flights.current.delete(`o:${id}`);
+          flights.current.set(`r:${id}`, { legs: [{ from: tilePose(t, m.zone, kind), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5, kind });
           continue;
         }
         const n = (state.players[m.player]?.meeples ?? 0) - pendingMeeples(finale, m.player);
@@ -635,8 +674,8 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         used.set(m.player, u + 1);
         const home = reserveSlot(layout.seats[m.player], n, n - r + u);
         if (!home) continue;
-        flights.current.delete(`o:${m.key}`);
-        flights.current.set(`r:${m.key}`, { legs: [{ from: tilePose(t, m.zone), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5 });
+        flights.current.delete(`o:${id}`);
+        flights.current.set(`r:${id}`, { legs: [{ from: finalePose(t, m), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5 });
       }
     }
   } else if (!finale) seenStep.current = 0;
@@ -716,7 +755,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           const seat = layout.seats[i]!;
           return (
             <Glide key={`r${i}`} x={seat.x} z={seat.z} reduced={reduced}>
-              <Reserve rot={seat.rot} left={p.meeples - pendingMeeples(finale, i)} away={incoming(i)} score={scoreOf(i)} reduced={reduced} color={playerColor(i)} current={i === state.current && state.phase !== "end"}
+              <Reserve rot={seat.rot} left={p.meeples - pendingMeeples(finale, i) - (flight && i === state.current ? 1 : 0)} away={incoming(i)} score={scoreOf(i)} reduced={reduced} color={playerColor(i)} current={i === state.current && state.phase !== "end"}
                 specials={specialsHome(i)} inPlay={inPlay} goods={state.trades ? p.goods : undefined} />
             </Glide>
           );
@@ -795,11 +834,12 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         })}
 
         {/* Décompte : les pions qui attendent leur étape, et la zone comptée en ce moment. */}
-        {finale?.meeples.filter((m) => m.step >= finale.step && !flights.current.has(`o:${m.key}`)).map((m) => {
+        {finale?.meeples.filter((m) => m.step >= finale.step && !flights.current.has(`o:${finaleId(m)}`)).map((m) => {
           const t = state.board[m.key];
           if (!t) return null;
           const { x, z, lying } = meeplePose(t, m.zone);
-          return <MeepleBody key={`fm${m.key}`} x={x} z={z} lying={lying} color={playerColor(m.player)} kind={specialOf(m)} />;
+          const n = m.flyer ?? 0;
+          return <MeepleBody key={`fm${finaleId(m)}`} x={x + n * FLYER_DX} z={z + n * FLYER_DZ} lying={lying} color={playerColor(m.player)} kind={specialOf(m)} />;
         })}
         {finaleEvent && finaleEvent.tiles.map((k) => {
           const [x, y] = k.split(",").map(Number) as [number, number];
@@ -821,6 +861,44 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
               onOver={() => setHoverMeeple(k)} onOut={() => setHoverMeeple(null)} />
           );
         })}
+
+        {Object.values(state.board).filter((t) => t.flyers).flatMap((t) => flyerPoses(t).map((f) => (
+          flights.current.has(`o:${f.id}`) ? null
+            : <MeepleBody key={`v${f.id}`} x={f.pose.x} z={f.pose.z - (f.pose.lying ? MEEPLE / 2 : 0)} lying={f.pose.lying} color={playerColor(f.m.player)} />
+        )))}
+
+        {/* Machine volante : le meeple qui attend d'atterrir, la case visée, et le dé sur la table. */}
+        {flight && (() => {
+          const from = state.board[flight.from];
+          if (!from || [...flights.current.keys()].some((k) => k.startsWith("p:"))) return null;
+          const p = machinePose(from);
+          return <MeepleBody x={p.x} z={p.z} lying={false} color={color} />;
+        })()}
+        {flight && (() => {
+          const [tx, ty] = flight.to.split(",").map(Number) as [number, number];
+          return <Outline x={tx} y={ty} color={color} lift={0.004} />;
+        })()}
+        {(() => {
+          const f = recentFlight(state);
+          const from = f ? state.board[f.from] : undefined;
+          if (!f || !from) return null;
+          const [dx, dy] = diePoint(from);
+          const seat = layout.seats[f.player];
+          return <Die3D key={`d${state.flights!.length}`} roll={f.roll} x={from.x + dx / 100} z={from.y + dy / 100}
+            from={seat ? [seat.x, seat.z] : [from.x, from.y + 3]} reduced={reduced} />;
+        })()}
+        {interactive && onFly && last && legalFly(state) && (
+          <FlySpot tile={last} color={color} onPick={onFly} />
+        )}
+        {target && onLand && landings.map((z) => (
+          <MeepleSpot key={`l${z}`} tile={target} zone={z} color={color} hover={focusZone === z} choices={1}
+            offset={meeplesOn(target).filter((m) => m.zone === z).length}
+            onOver={() => { if (lastPointer.current !== "touch") setHoverZone(z); }} onOut={() => setHoverZone(null)}
+            onPick={() => {
+              if (lastPointer.current === "touch" && armed !== z) { setArmed(z); return; }
+              onLand(z);
+            }} />
+        ))}
 
         {state.phase === "meeple" && last && spots.map(({ zone: z, kinds }) => (
           <MeepleSpot key={`z${z}`} tile={last} zone={z} color={color} hover={focusZone === z && menu === null} kind={kinds[0] === "pion" ? undefined : kinds[0]}
@@ -1290,6 +1368,10 @@ interface Flight {
   delay: number;
   /** C'est l'abbé ou le grand pion. */
   kind?: Special;
+  /** Pause entre deux trajets, en secondes (par défaut STAY). */
+  stay?: number;
+  /** Vol en machine volante : plus haut, plus lent. */
+  soar?: boolean;
 }
 const FLIGHT_TIME = 0.8;
 /** Pause sur la tuile entre l'aller et le retour. */
@@ -1345,20 +1427,22 @@ function FlyingMeeple({ flight, onLanded }: { flight: Flight; onLanded: () => vo
     start.current ??= clock.elapsedTime;
     // Temps écoulé, découpé en : attente, puis chaque trajet suivi d'une pause sur la tuile.
     let t = clock.elapsedTime - start.current - flight.delay;
+    const time = flight.soar ? 1.3 : FLIGHT_TIME, stay = flight.stay ?? STAY;
     let leg = flight.legs[0]!, p = 0, at = 0;
     for (let i = 0; i < flight.legs.length; i++) {
       leg = flight.legs[i]!;
       at = i;
-      p = Math.min(1, Math.max(0, t / FLIGHT_TIME));
-      if (t < FLIGHT_TIME || i === flight.legs.length - 1) break;
-      t -= FLIGHT_TIME;
-      if (t < STAY) { p = 1; break; }
-      t -= STAY;
+      p = Math.min(1, Math.max(0, t / time));
+      if (t < time || i === flight.legs.length - 1) break;
+      t -= time;
+      if (t < stay) { p = 1; break; }
+      t -= stay;
     }
     const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
     const { from: a, to: b } = leg;
     const dist = Math.hypot(b.x - a.x, b.z - a.z);
-    m.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(Math.PI * e) * (0.6 + dist * 0.12), a.z + (b.z - a.z) * e);
+    const height = flight.soar ? 1.1 + dist * 0.25 : 0.6 + dist * 0.12;
+    m.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + Math.sin(Math.PI * e) * height, a.z + (b.z - a.z) * e);
     // Se relève en partant, se couche en arrivant ; tourne dans le sens de son point d'arrivée.
     const lie = (a.lying ? 1 - Math.min(1, e / 0.4) : 0) + (b.lying ? Math.max(0, (e - 0.6) / 0.4) : 0);
     const dRot = Math.atan2(Math.sin(b.rot - a.rot), Math.cos(b.rot - a.rot));
@@ -1407,10 +1491,14 @@ function spotIcon(color: string, lying: boolean, kind: FigureKind, choices: numb
   return t;
 }
 
-function MeepleSpot({ tile, zone, color, hover, onOver, onOut, onPick, kind, choices }: {
+function MeepleSpot({ tile, zone, color, hover, onOver, onOut, onPick, kind, choices, offset = 0 }: {
   tile: PlacedTile; zone: number; color: string; hover: boolean; onOver: () => void; onOut: () => void; onPick: () => void; kind?: Special; choices: number;
+  /** Meeples déjà dans cette zone de la tuile : l'emplacement se met à côté d'eux. */
+  offset?: number;
 }) {
-  const { x, z, lying } = meeplePose(tile, zone);
+  const pose = meeplePose(tile, zone);
+  const { lying } = pose;
+  const x = pose.x + offset * FLYER_DX, z = pose.z + offset * FLYER_DZ;
   return (
     <group>
       {!hover && (
@@ -1428,5 +1516,143 @@ function MeepleSpot({ tile, zone, color, hover, onOver, onOut, onPick, kind, cho
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
     </group>
+  );
+}
+
+// ---------- machine volante (extension les ornithoptères) ----------
+
+/** Décalage d'un meeple arrivé en vol dans une zone déjà occupée de sa tuile. */
+const FLYER_DX = 0.11, FLYER_DZ = 0.04;
+
+/** Identifiant d'un meeple du décompte : sa tuile, et son rang parmi ceux arrivés en vol. */
+const finaleId = (m: Pick<FinaleMeeple, "key" | "flyer">) => (m.flyer !== undefined ? `${m.key}~v${m.flyer}` : m.key);
+
+/** Les meeples arrivés en vol sur une tuile, avec leur place (à côté de ceux déjà dans la même zone). */
+function flyerPoses(t: PlacedTile): Array<{ id: string; m: Meeple; pose: Pose }> {
+  const k = posKey(t.x, t.y);
+  const seen = new Map<number, number>();
+  if (t.meeple) seen.set(t.meeple.zone, 1);
+  return (t.flyers ?? []).map((m, j) => {
+    const n = seen.get(m.zone) ?? 0;
+    seen.set(m.zone, n + 1);
+    const p = tilePose(t, m.zone);
+    return { id: `${k}~v${j}`, m, pose: { ...p, x: p.x + n * FLYER_DX, z: p.z + n * FLYER_DZ } };
+  });
+}
+
+/** Où se trouve un meeple du décompte (ceux arrivés en vol, décalés comme sur le plateau). */
+function finalePose(t: PlacedTile, m: FinaleMeeple): Pose {
+  if (m.flyer === undefined) return tilePose(t, m.zone);
+  return flyerPoses(t)[m.flyer]?.pose ?? tilePose(t, m.zone);
+}
+
+/** Le meeple debout sur la machine volante de sa tuile. */
+function machinePose(t: PlacedTile): Pose {
+  const [ax, ay] = machineAnchor(t.typeId, t.rot) ?? [50, 50];
+  return { x: t.x + ax / 100, y: TH, z: t.y + ay / 100, rot: 0, lying: false };
+}
+
+/** Rond sur la machine volante : un meeple et une flèche orange. */
+const flyIcons = new Map<string, THREE.Texture>();
+function flyIcon(color: string): THREE.Texture {
+  const hit = flyIcons.get(color);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d") as CanvasRenderingContext2D;
+  g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2);
+  g.fillStyle = "rgba(255,255,255,.92)"; g.fill();
+  g.lineWidth = 9; g.strokeStyle = color; g.stroke();
+  g.save();
+  g.translate(58, 68); g.scale(0.52, 0.52); g.translate(-50, -50);
+  g.fillStyle = color; g.fill(new Path2D(figurePath("pion")));
+  g.restore();
+  g.strokeStyle = "#E8642C"; g.lineWidth = 9; g.lineCap = "round"; g.lineJoin = "round";
+  g.beginPath(); g.moveTo(70, 46); g.lineTo(96, 30); g.moveTo(80, 28); g.lineTo(96, 30); g.lineTo(92, 46); g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  flyIcons.set(color, t);
+  return t;
+}
+
+function FlySpot({ tile, color, onPick }: { tile: PlacedTile; color: string; onPick: () => void }) {
+  const [hover, setHover] = useState(false);
+  const { x, z } = machinePose(tile);
+  return (
+    <group>
+      {hover ? <MeepleBody x={x} z={z} lying={false} color={color} opacity={0.85} /> : (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, TH + 0.006, z]} raycast={() => null}>
+          <planeGeometry args={[0.26, 0.26]} />
+          <meshBasicMaterial map={flyIcon(color)} transparent depthWrite={false} />
+        </mesh>
+      )}
+      <mesh position={[x, TH + 0.1, z]}
+        onPointerOver={(e) => { e.stopPropagation(); setHover(true); }}
+        onPointerOut={() => setHover(false)}
+        onClick={(e) => { e.stopPropagation(); onPick(); }}>
+        <cylinderGeometry args={[0.14, 0.14, 0.2, 16]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Faces du dé, dans l'ordre de three.js (+x, -x, +y, -y, +z, -z) : 1, 1, 2, 2, 3, 3. */
+const DIE_FACES = [1, 1, 2, 2, 3, 3];
+const DIE = 0.21;
+let dieMats: THREE.Material[] | null = null;
+function dieMaterials(): THREE.Material[] {
+  if (dieMats) return dieMats;
+  dieMats = DIE_FACES.map((v) => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d") as CanvasRenderingContext2D;
+    g.fillStyle = "#e9dcbc"; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = "#fbf6e8";
+    g.beginPath(); g.roundRect(5, 5, 118, 118, 26); g.fill();
+    g.fillStyle = "#3a2a1c";
+    for (const [px, py] of PIPS[v]!) { g.beginPath(); g.arc(64 + px * 64, 64 + py * 64, 13, 0, Math.PI * 2); g.fill(); }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 });
+  });
+  return dieMats;
+}
+
+/** Orientation finale : la face du résultat vers le haut, tournée un peu au hasard. */
+function dieRest(roll: number, yaw: number): THREE.Quaternion {
+  const face = new THREE.Quaternion();
+  if (roll === 1) face.setFromEuler(new THREE.Euler(0, 0, Math.PI / 2));
+  else if (roll === 3) face.setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(face);
+}
+
+/** Le dé de vol : lancé depuis la place du joueur, il roule, rebondit et s'arrête sur son résultat. */
+function Die3D({ roll, x, z, from, reduced }: { roll: number; x: number; z: number; from: [number, number]; reduced: boolean }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const start = useRef<number | null>(null);
+  const done = useRef(false);
+  const invalidate = useThree((st) => st.invalidate);
+  const rest = useMemo(() => dieRest(roll, (x * 7.3 + z * 3.1) % (Math.PI / 2) - Math.PI / 4), [roll, x, z]);
+  const axis = useMemo(() => new THREE.Vector3(z - from[1], 0, from[0] - x).normalize(), [x, z, from]);
+  useEffect(() => { invalidate(); if (!reduced) playDice(); }, [invalidate, reduced]);
+  useFrame(({ clock }) => {
+    const m = ref.current;
+    if (!m || done.current) return;
+    start.current ??= clock.elapsedTime;
+    const p = reduced ? 1 : Math.min(1, (clock.elapsedTime - start.current) / DIE_ROLL);
+    // Il arrive vite, puis ralentit ; trois rebonds de plus en plus petits.
+    const e = 1 - (1 - p) ** 3;
+    const bounce = Math.abs(Math.sin(Math.PI * p * 3)) * (1 - p) ** 1.6 * 0.5;
+    m.position.set(from[0] + (x - from[0]) * e, TH + DIE / 2 + bounce, from[1] + (z - from[1]) * e);
+    const spin = new THREE.Quaternion().setFromAxisAngle(axis, -(1 - e) * 6 * Math.PI);
+    m.quaternion.copy(spin.multiply(rest));
+    if (p >= 1) done.current = true;
+    else invalidate();
+  });
+  return (
+    <mesh ref={ref} material={dieMaterials()} position={[from[0], TH + DIE / 2, from[1]]} castShadow raycast={() => null}>
+      <boxGeometry args={[DIE, DIE, DIE]} />
+    </mesh>
   );
 }

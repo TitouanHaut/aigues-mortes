@@ -1,11 +1,12 @@
 /** Une partie : à plusieurs sur le même écran, ou en ligne entre amis. Plateau + panneau latéral. */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AI_LABEL, type AiLevel, figureAction } from "../ai";
+import { AI_LABEL, type AiLevel, chooseLanding, figureAction } from "../ai";
 import { askAi } from "../ai/client";
 import {
-  type Action, type FigureKind, GOODS, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalMeeples, legalRecall, ranking, surroundingCount,
+  type Action, type FigureKind, GOODS, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalFly, legalMeeples, legalRecall, meeplesOn, ranking, surroundingCount,
 } from "../engine";
 import { figureSpots, meepleAction } from "./figures";
+import { DIE_ROLL, currentFlight } from "./flight";
 import { Board, type BoardProps, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
 import { GoodIcon } from "./GoodIcon";
@@ -273,8 +274,18 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
     // En 3D, les bruits des pions (et des tuiles des IA) viennent de la table, à leur arrivée.
     const flat = !view3dRef.current;
     if (a.type === "place" && (flat || control(g.state.current) === "local")) playTile();
-    if (a.type === "meeple" && flat) playMeeple();
-    if (flat && Object.entries(g.state.board).some(([k, t]) => t.meeple && !next.board[k]?.meeple)) setTimeout(playReturn, 350);
+    if ((a.type === "meeple" || a.type === "land") && flat) playMeeple();
+    if (flat && Object.entries(g.state.board).some(([k, t]) => meeplesOn(t).length > (next.board[k] ? meeplesOn(next.board[k]!).length : 0))) setTimeout(playReturn, 350);
+    // Machine volante sans rien où se poser : le meeple rentre, on le dit une fois le dé arrêté.
+    const flown = a.type === "fly" ? next.flights?.at(-1) : undefined;
+    if (flown && flown.landed === null) {
+      const [tx, ty] = flown.to.split(",").map(Number) as [number, number];
+      const id = ++popupId;
+      setTimeout(() => {
+        setPopups((ps) => [...ps, { id, x: tx * 100 + 50, y: ty * 100 + 50, text: "Raté !", color: playerColor(flown.player) }]);
+        setTimeout(() => setPopups((ps) => ps.filter((p) => p.id !== id)), 2200);
+      }, DIE_ROLL * 1000);
+    }
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     if (next.phase === "end" && g.state.phase !== "end") {
       // Fin de partie : d'abord l'intermède « Fin de la partie », puis le décompte.
@@ -391,6 +402,18 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
     // `level` et `act` sont stables pour un même tour.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aiKey, level]);
+
+  // Machine volante d'une IA : le dé roule, puis elle choisit où atterrir (aussi après un rechargement).
+  const aiLanding = ctrl === "ai" && state.phase === "vol" ? state.turn : null;
+  useEffect(() => {
+    if (aiLanding === null || level === null) return;
+    const t = setTimeout(() => {
+      const s = live.current.state;
+      if (s.phase === "vol" && s.turn === aiLanding) act({ type: "land", zone: chooseLanding(s, level) });
+    }, DIE_ROLL * 1000 + SPEEDS[speedRef.current]);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiLanding, level]);
 
   // En ligne : c'est à nous. Une clochette (pas au chargement de la page), et le titre de
   // l'onglet clignote tant qu'il est caché.
@@ -583,6 +606,8 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
         onMeeple={(zone, kind) => act(meepleAction(zone, kind))}
         onPass={() => act({ type: "pass" })}
         onRecall={(tile) => act({ type: "recall", tile })}
+        onFly={() => act({ type: "fly" })}
+        onLand={(zone) => act({ type: "land", zone })}
         interactive={!aiTurn}
       >
         <ScoreTrack
@@ -637,7 +662,9 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                   ? `${current.name} a quitté la partie ; elle reprendra à son retour`
                   : state.phase === "tile"
                     ? remoteTurn && seat === "human" && !standIn(state.current) ? "Choisit où poser sa tuile" : "Réfléchit"
-                    : "Choisit où poser un meeple"}
+                    : state.phase === "vol"
+                      ? `Machine volante, le dé donne ${currentFlight(state)?.roll ?? "?"} : choisit où atterrir`
+                      : "Choisit où poser un meeple"}
                 <span className="dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
               </p>
             )}
@@ -674,10 +701,27 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                 </div>
               </>
             )}
+            {!aiTurn && state.phase === "vol" && (() => {
+              const f = currentFlight(state)!;
+              return (
+                <p className="hint flight-hint">
+                  <span className="die-chip" aria-label={`Le dé donne ${f.roll}`}>{f.roll}</span>
+                  Votre meeple vole de {f.roll} tuile{f.roll > 1 ? "s" : ""}. Choisissez où il atterrit : une route, une ville ou une abbaye pas encore terminée, même occupée.
+                </p>
+              );
+            })()}
             {!aiTurn && state.phase === "meeple" && (
               <>
+                {legalFly(state) && (
+                  <button className="recall fly" onClick={() => act({ type: "fly" })}
+                    title="Au lieu de poser un meeple ici : il monte dans la machine volante, le dé décide de la distance (1 à 3 tuiles) dans le sens de la flèche">
+                    <MeepleIcon color={color} size={16} /> Faire voler un meeple
+                  </button>
+                )}
                 <p className="hint">
-                  {spots.length === 0
+                  {spots.length === 0 && legalFly(state)
+                    ? "Envoyez un meeple dans la machine volante, ou passez."
+                    : spots.length === 0
                     ? recallTile ? "Plus de meeple à poser ici, mais vous pouvez rappeler votre abbé." : "Plus de meeple en réserve."
                     : spots.some((p) => p.kinds.length > 1)
                       ? "Cliquez sur un cercle de la tuile : si plusieurs figures peuvent y aller, choisissez laquelle. Ou passez."

@@ -40,9 +40,10 @@ const OVERRIDES: Record<string, Record<number, Point>> = {
 
 const FIELDS = fieldData as unknown as Record<string, Record<string, [number, number]>>;
 
-/** Emplacements des zones autres que les prés (pour que les paysans les évitent). */
+/** Emplacements des zones autres que les prés, et la machine volante (pour que les paysans les évitent). */
 export function nonFieldAnchors(t: TileType): Point[] {
-  return computeAnchors(t).filter((_, i) => t.zones[i]?.type !== "pre");
+  const out = computeAnchors(t).filter((_, i) => t.zones[i]?.type !== "pre");
+  return t.ornithoptere ? [...out, t.ornithoptere.centre] : out;
 }
 
 function computeAnchors(t: TileType): Point[] {

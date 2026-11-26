@@ -1,6 +1,6 @@
 /** Règle en bref, pour l'accueil et la partie : un onglet pour le jeu de base et un par extension, avec des exemples. */
 import { useEffect, useMemo, useState } from "react";
-import { type GameState, figureOf, posKey, tileType, tradersDeck } from "../engine";
+import { type GameState, figureOf, flyersDeck, meeplesOn, posKey, tileType, tradersDeck } from "../engine";
 import { zoneAnchor } from "./anchors";
 import { EXAMPLES, type PlayedExample, type RulesTab, playExample } from "./examples";
 import { MeepleIcon, MeepleMark } from "./Meeple";
@@ -15,6 +15,7 @@ const TABS: Array<{ id: RulesTab; label: string }> = [
   { id: "abbe", label: "L'abbé" },
   { id: "auberges", label: "Auberges et cathédrales" },
   { id: "marchands", label: "Marchands et bâtisseurs" },
+  { id: "ornithopteres", label: "Les ornithoptères" },
 ];
 
 export function Rules({ onClose, tab: initial = "base" }: { onClose: () => void; tab?: RulesTab }) {
@@ -43,6 +44,7 @@ export function Rules({ onClose, tab: initial = "base" }: { onClose: () => void;
           {tab === "abbe" && <AbbotRules />}
           {tab === "auberges" && <InnRules />}
           {tab === "marchands" && <TraderRules />}
+          {tab === "ornithopteres" && <FlyerRules />}
           <Examples tab={tab} />
         </div>
 
@@ -196,6 +198,29 @@ function TraderRules() {
   );
 }
 
+function FlyerRules() {
+  return (
+    <>
+      <section>
+        <h3>Ce qui change</h3>
+        <ul>
+          <li><strong>{flyersDeck().length} tuiles de plus</strong> se mélangent au jeu de base. Chacune porte une <strong>machine volante</strong> dont la flèche montre un sens de vol : tout droit, ou en diagonale. Elle tourne avec la tuile.</li>
+          <li>Après avoir posé une de ces tuiles, au lieu d'y poser un meeple comme d'habitude, vous pouvez le <strong>faire monter dans la machine</strong> (cliquez sur le rond posé sur elle).</li>
+          <li>On lance alors le <strong>dé</strong> (faces 1, 1, 2, 2, 3, 3) : le meeple vole d'<strong>autant de tuiles</strong>, en ligne droite, dans le sens de la flèche.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>L'atterrissage</h3>
+        <ul>
+          <li>Le meeple se pose sur la tuile ainsi désignée, dans la zone de votre choix : une <strong>route, une ville ou une abbaye pas encore terminée</strong>, <strong>même déjà occupée</strong>, par vous ou par un autre. Deux meeples peuvent ainsi se retrouver dans la même abbaye.</li>
+          <li><strong>Jamais dans un pré</strong>, même vide.</li>
+          <li>S'il n'y a <strong>pas de tuile</strong> à l'arrivée, ou seulement des zones terminées et des prés, le meeple <strong>retourne dans la réserve</strong> et votre tour s'arrête là.</li>
+        </ul>
+      </section>
+    </>
+  );
+}
+
 function Examples({ tab }: { tab: RulesTab }) {
   const list = useMemo(() => EXAMPLES.filter((e) => e.tab === tab).map((e) => ({ e, played: playExample(e) })), [tab]);
   if (!list.length) return null;
@@ -235,13 +260,23 @@ function ExampleBoard({ state, placed }: { state: GameState; placed: PlayedExamp
         </g>
       ))}
       {last && <rect x={(last.x - minX) * T + 1} y={(last.y - minY) * T + 1} width={T - 2} height={T - 2} fill="none" stroke={colorHex(state.current)} strokeWidth={2.5} />}
-      {[...tiles.filter((t) => t.meeple), ...(placed ? [{ ...state.board[placed.key]!, meeple: placed }] : [])].map((t) => {
-        const m = t.meeple!;
-        const [ax, ay] = zoneAnchor(t.typeId, m.zone, t.rot);
-        return (
-          <MeepleMark key={`m${posKey(t.x, t.y)}`} x={(t.x - minX) * T + (ax * T) / 100} y={(t.y - minY) * T + (ay * T) / 100}
-            size={19} color={colorHex(m.player)} lying={tileType(t.typeId).zones[m.zone]?.type === "pre"} kind={figureOf(m)} />
-        );
+      {tiles.flatMap((t) => {
+        // Les meeples de la tuile (ceux arrivés en machine volante côte à côte), et celui qu'on vient de poser.
+        const list = [...meeplesOn(t)];
+        if (placed?.key === posKey(t.x, t.y)) {
+          if (placed.flyer) list.push(placed);
+          else list.splice(0, t.meeple ? 1 : 0, placed);
+        }
+        const seen = new Map<number, number>();
+        return list.map((m, j) => {
+          const n = seen.get(m.zone) ?? 0;
+          seen.set(m.zone, n + 1);
+          const [ax, ay] = zoneAnchor(t.typeId, m.zone, t.rot);
+          return (
+            <MeepleMark key={`m${posKey(t.x, t.y)}/${j}`} x={(t.x - minX) * T + (ax * T) / 100 + n * 8} y={(t.y - minY) * T + (ay * T) / 100 + n * 3}
+              size={19} color={colorHex(m.player)} lying={tileType(t.typeId).zones[m.zone]?.type === "pre"} kind={figureOf(m)} />
+          );
+        });
       })}
     </svg>
   );

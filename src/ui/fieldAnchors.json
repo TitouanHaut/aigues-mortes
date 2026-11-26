@@ -70,5 +70,13 @@
   "ville-angle-2-routes-vin_VRRV": {"3": [88, 28], "4": [59, 59], "5": [28, 88]},
   "ville-3-cotes-route-vin_VVRV": {"2": [67, 90], "3": [33, 89]},
   "ville-angle-route-est-vin_VRPV": {"2": [88, 28], "3": [64, 72]},
-  "villes-diagonale-vin_VVVV": {}
+  "villes-diagonale-vin_VVVV": {},
+  "orni-ferme_PPPP": {"0": [28, 28]},
+  "orni-jardin_PPPP": {"0": [31, 73]},
+  "orni-route-courbe-diagonale_PRRP": {"1": [82, 81], "2": [70, 25]},
+  "orni-route-courbe-nord_RPPR": {"1": [17, 17], "2": [74, 27]},
+  "orni-route-courbe_PPRR": {"1": [17, 81], "2": [74, 72]},
+  "orni-route-droite-diagonale_PRPR": {"1": [20, 20], "2": [32, 74]},
+  "orni-route-droite_PRPR": {"1": [73, 23], "2": [32, 74]},
+  "orni-route-ferme_RPRP": {"1": [77, 21], "2": [21, 70]}
 }

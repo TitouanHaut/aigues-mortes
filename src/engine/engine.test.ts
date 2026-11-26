@@ -28,7 +28,7 @@ describe("tuiles", () => {
   it("72 tuiles et 24 types dans le jeu de base, 12 tuiles et 10 types dans la rivière", () => {
     expect(fullDeck()).toHaveLength(72);
     expect(riverDeck()).toHaveLength(12);
-    expect(TILE_TYPES.size).toBe(24 + 10 + 16 + 23 + 11); // base, rivière, auberges, marchands, tuiles avec jardin
+    expect(TILE_TYPES.size).toBe(24 + 10 + 16 + 23 + 8 + 11); // base, rivière, auberges, marchands, ornithoptères, tuiles avec jardin
   });
 
   it("chaque segment de bord appartient à exactement une zone", () => {

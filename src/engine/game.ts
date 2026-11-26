@@ -4,9 +4,9 @@
  */
 import { type Board, type PlacedTile, type Placement, canPlace, hasPlacement, legalPlacementsFor, posKey, riverTurnOf, surroundingCount } from "./board";
 import { type Feature, type FeatureMeeple, type Features, addMeeple, addTile, featureOf, find, isFollower, majority, nodeKey } from "./features";
-import { shuffle } from "./rng";
+import { createRng, shuffle } from "./rng";
 import {
-  type Extension, GOODS, type Good, RIVER_END_ID, RIVER_START_ID, START_TILE_ID, type ScoreKind, type ZoneType, fullDeck, innsDeck, isAbbotZone, isRiverTile,
+  FLIGHT_DIE, type Extension, GOODS, flightDirection, flyersDeck, type Good, RIVER_END_ID, RIVER_START_ID, START_TILE_ID, type ScoreKind, type ZoneType, fullDeck, innsDeck, isAbbotZone, isRiverTile,
   riverDeck, tileType, tradersDeck, withGardens,
 } from "./tiles";
 
@@ -55,7 +55,22 @@ export interface ScoreEvent {
   good?: Good;
 }
 
-export type Phase = "tile" | "meeple" | "end";
+/** Un vol en machine volante (extension les ornithoptères). */
+export interface FlightEvent {
+  turn: number;
+  player: number;
+  /** Tuile de départ ("x,y"). */
+  from: string;
+  /** Résultat du dé (1 à 3). */
+  roll: number;
+  /** Case visée ("x,y"), qu'il y ait une tuile ou non. */
+  to: string;
+  /** Zone où le meeple s'est posé ; null s'il est retourné dans la réserve ; absent tant qu'il n'a pas atterri. */
+  landed?: number | null;
+}
+
+/** "vol" : le dé est lancé, le joueur choisit où son meeple atterrit. */
+export type Phase = "tile" | "meeple" | "vol" | "end";
 
 export interface GameState {
   seed: number;
@@ -82,6 +97,8 @@ export interface GameState {
   bonus?: boolean;
   /** La tuile posée ce tour prolonge une route ou une ville où se trouve le bâtisseur du joueur. */
   builderTrigger?: boolean;
+  /** Vols en machine volante, du premier au dernier (extension les ornithoptères). */
+  flights?: FlightEvent[];
 }
 
 export type Action =
@@ -93,6 +110,10 @@ export type Action =
   | { type: "meeple"; zone: number; abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean }
   /** Au lieu d'un pion : l'abbé quitte sa tuile ("x,y") et rapporte aussitôt ses points. */
   | { type: "recall"; tile: string }
+  /** Au lieu d'un pion : un meeple monte dans la machine volante de la tuile posée, le dé décide de la distance. */
+  | { type: "fly" }
+  /** Après le dé : zone de la tuile visée où le meeple atterrit. */
+  | { type: "land"; zone: number }
   | { type: "pass" };
 
 export interface NewGameOptions {
@@ -109,6 +130,7 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
   const abbot = extensions.includes("abbe");
   const inns = extensions.includes("auberges");
   const traders = extensions.includes("marchands");
+  const flyers = extensions.includes("ornithopteres");
   const startId = river ? RIVER_START_ID : START_TILE_ID;
   const state: GameState = {
     seed,
@@ -128,13 +150,14 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
     phase: "tile",
     board: {},
     features: { parent: {}, data: {} },
-    deck: deck ? [...deck] : river ? riverGameDeck(seed, abbot, inns, traders) : baseDeckWithoutStart(seed, abbot, inns, traders),
+    deck: deck ? [...deck] : river ? riverGameDeck(seed, abbot, inns, traders, flyers) : baseDeckWithoutStart(seed, abbot, inns, traders, flyers),
     tile: null,
     lastPlaced: null,
     discarded: [],
     riverTurn: 0,
     log: [],
     ...(traders ? { trades: [] } : {}),
+    ...(flyers ? { flights: [] } : {}),
   };
   const start = { typeId: startId, rot: 0, x: 0, y: 0 };
   state.board[posKey(0, 0)] = start;
@@ -144,22 +167,22 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
 }
 
 /** Le jeu de base, et les tuiles des extensions qui s'y mélangent. */
-function basePool(gardens: boolean, inns: boolean, traders: boolean): string[] {
-  const pool = [...fullDeck(), ...(inns ? innsDeck() : []), ...(traders ? tradersDeck() : [])];
+function basePool(gardens: boolean, inns: boolean, traders: boolean, flyers: boolean): string[] {
+  const pool = [...fullDeck(), ...(inns ? innsDeck() : []), ...(traders ? tradersDeck() : []), ...(flyers ? flyersDeck() : [])];
   return gardens ? withGardens(pool) : pool;
 }
 
-function baseDeckWithoutStart(seed: number, gardens: boolean, inns: boolean, traders: boolean): string[] {
-  const pool = basePool(gardens, inns, traders);
+function baseDeckWithoutStart(seed: number, gardens: boolean, inns: boolean, traders: boolean, flyers: boolean): string[] {
+  const pool = basePool(gardens, inns, traders, flyers);
   pool.splice(pool.indexOf(START_TILE_ID), 1);
   return shuffle(pool, seed);
 }
 
 /** Rivière : ses tuiles mélangées, le lac en dernier, puis tout le jeu de base (tuile de départ comprise). */
-function riverGameDeck(seed: number, gardens: boolean, inns: boolean, traders: boolean): string[] {
+function riverGameDeck(seed: number, gardens: boolean, inns: boolean, traders: boolean, flyers: boolean): string[] {
   const river = gardens ? withGardens(riverDeck()) : riverDeck();
   const middle = river.filter((id) => id !== RIVER_START_ID && id !== RIVER_END_ID);
-  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(gardens, inns, traders), seed + 1)];
+  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(gardens, inns, traders, flyers), seed + 1)];
 }
 
 /**
@@ -224,7 +247,71 @@ export function abbotTile(state: GameState, player: number): string | null {
 /** Le joueur courant a-t-il un choix à faire après avoir posé sa tuile ? */
 export function hasFigureChoice(state: GameState): boolean {
   return legalMeeples(state).length > 0 || legalBig(state).length > 0 || legalAbbot(state).length > 0 || legalRecall(state) !== null
-    || legalBuilder(state).length > 0 || legalPig(state).length > 0;
+    || legalBuilder(state).length > 0 || legalPig(state).length > 0 || legalFly(state);
+}
+
+// ---------- machine volante ----------
+
+/** Le joueur courant peut-il envoyer un meeple en machine volante (tuile posée avec machine, meeple en réserve) ? */
+export function legalFly(state: GameState): boolean {
+  if (state.phase !== "meeple" || !state.flights || !state.lastPlaced) return false;
+  const tile = state.board[state.lastPlaced];
+  return Boolean(tile && tileType(tile.typeId).ornithoptere) && (state.players[state.current] as Player).meeples > 0;
+}
+
+/** Case ("x,y") visée par la machine volante de la tuile posée, pour un résultat du dé. */
+export function flightTarget(state: GameState, roll: number): string | null {
+  const tile = state.lastPlaced ? state.board[state.lastPlaced] : undefined;
+  const dir = tile && flightDirection(tileType(tile.typeId), tile.rot);
+  return tile && dir ? posKey(tile.x + dir[0] * roll, tile.y + dir[1] * roll) : null;
+}
+
+/**
+ * Zones d'une tuile où un meeple peut atterrir : route, ville ou abbaye pas encore terminée,
+ * même déjà occupée. Jamais un pré (ni un jardin, ni la rivière).
+ */
+export function landingZones(state: GameState, key: string): number[] {
+  const tile = state.board[key];
+  if (!tile) return [];
+  const features = shareData(state.features);
+  return tileType(tile.typeId).zones.flatMap((z, i) => {
+    if (z.type !== "route" && z.type !== "ville" && z.type !== "abbaye") return [];
+    const f = featureOf(features, nodeKey(tile.x, tile.y, i));
+    if (f.done) return [];
+    if (z.type === "abbaye") return surroundingCount(state.board, tile.x, tile.y) < 8 ? [i] : [];
+    return f.open > 0 ? [i] : [];
+  });
+}
+
+/** Zones où le meeple en vol peut atterrir (phase "vol"). */
+export function legalLandings(state: GameState): number[] {
+  const f = state.flights?.at(-1);
+  return state.phase === "vol" && f ? landingZones(state, f.to) : [];
+}
+
+/** Le dé de vol, tiré de la graine et du tour : le même pour tous les joueurs d'une partie en ligne. */
+export function flightRoll(state: GameState): number {
+  const r = createRng((state.seed ^ Math.imul(state.turn, 0x9e3779b1)) >>> 0 ^ 0x51ed)();
+  return FLIGHT_DIE[Math.floor(r * FLIGHT_DIE.length)] as number;
+}
+
+/**
+ * Fait voler un meeple avec un résultat de dé imposé (l'IA s'en sert pour peser chaque résultat ;
+ * une partie passe par l'action "fly", qui lance le vrai dé).
+ */
+export function flyInPlace(state: GameState, roll: number): GameState {
+  if (!legalFly(state)) throw new Error("Pas de machine volante à prendre.");
+  const to = flightTarget(state, roll) as string;
+  const event: FlightEvent = { turn: state.turn, player: state.current, from: state.lastPlaced as string, roll, to };
+  state.flights!.push(event);
+  if (landingZones(state, to).length) {
+    state.phase = "vol";
+  } else {
+    // Rien où se poser : le meeple retourne dans la réserve, le tour s'arrête là.
+    event.landed = null;
+    endTurn(state);
+  }
+  return state;
 }
 
 /** Les figures d'un joueur : pion, grand pion, abbé, bâtisseur, cochon. */
@@ -358,6 +445,7 @@ export function cloneState(s: GameState): GameState {
   for (const k in s.board) {
     const t = s.board[k] as PlacedTile;
     board[k] = t.meeple ? { ...t, meeple: { ...t.meeple } } : { ...t };
+    if (t.flyers) board[k]!.flyers = t.flyers.map((m) => ({ ...m }));
   }
   const data: Features["data"] = {};
   for (const k in s.features.data) {
@@ -373,6 +461,7 @@ export function cloneState(s: GameState): GameState {
     discarded: [...s.discarded],
     log: s.log.map((e) => ({ ...e, players: [...e.players], tiles: [...e.tiles] })),
     ...(s.trades ? { trades: s.trades.map((t) => ({ ...t, goods: { ...t.goods }, tiles: [...t.tiles] })) } : {}),
+    ...(s.flights ? { flights: s.flights.map((f) => ({ ...f })) } : {}),
   };
 }
 
@@ -435,8 +524,22 @@ export function applyInPlace(state: GameState, action: Action): GameState {
       state.log.push({ turn: state.turn, players: [state.current], points, kind: f.type as ScoreKind, final: false, tiles: [...f.tiles], recall: true });
       p.abbots++;
       delete tile.meeple;
-      f.meeples = [];
-      f.done = true;
+      // Un meeple arrivé en machine volante reste dans l'abbaye, qui pourra encore être terminée.
+      f.meeples = f.meeples.filter((m) => !m.abbot);
+      if (!f.meeples.length) f.done = true;
+      endTurn(state);
+      return state;
+    }
+    case "fly":
+      return flyInPlace(state, flightRoll(state));
+    case "land": {
+      const event = state.flights?.at(-1);
+      if (!event || !legalLandings(state).includes(action.zone)) throw new Error("Impossible d'atterrir ici.");
+      const tile = state.board[event.to] as PlacedTile;
+      (tile.flyers ??= []).push({ player: state.current, zone: action.zone });
+      addMeeple(state.features, nodeKey(tile.x, tile.y, action.zone), { player: state.current, tile: event.to, flyer: action.zone });
+      (state.players[state.current] as Player).meeples--;
+      event.landed = action.zone;
       endTurn(state);
       return state;
     }
@@ -506,7 +609,12 @@ function score(state: GameState, root: string, final: boolean): void {
     else if (m.pig) pl.pigs++;
     else pl.meeples++;
     const t = state.board[m.tile];
-    if (t) delete t.meeple;
+    if (!t) continue;
+    if (m.flyer !== undefined) {
+      const i = t.flyers?.findIndex((f) => f.player === m.player && f.zone === m.flyer) ?? -1;
+      if (i >= 0) t.flyers!.splice(i, 1);
+      if (!t.flyers?.length) delete t.flyers;
+    } else delete t.meeple;
   }
   f.meeples = [];
   f.done = true;

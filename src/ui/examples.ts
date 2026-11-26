@@ -5,7 +5,7 @@
  */
 import { type Action, type Extension, type GameState, apply, createGame, featureInfo, tileType } from "../engine";
 
-export type RulesTab = "base" | "riviere" | "abbe" | "auberges" | "marchands";
+export type RulesTab = "base" | "riviere" | "abbe" | "auberges" | "marchands" | "ornithopteres";
 
 export interface Example {
   tab: RulesTab;
@@ -44,6 +44,8 @@ const INN_CURVE = "auberge-route-courbe_PPRR";
 const CATHEDRAL = "cathedrale_VVVV";
 const ABBEY = "abbaye_PPPP";
 const WINE_BAND = "ville-traversante-vin_PVPV";
+/** Route droite, machine volante vers l'ouest (extension les ornithoptères). */
+const FLYER = "orni-route-droite_PRPR";
 /** Le pré au nord d'une route droite posée est-ouest. */
 const NORTH_FIELD = 2;
 
@@ -185,6 +187,33 @@ export const EXAMPLES: Example[] = [
     moves: [place(1, 0, 1), meeple(NORTH_FIELD), place(0, 1, 0), pass, place(2, 0, 1), meeple(NORTH_FIELD, { pig: true }), place(0, -1, 2), pass],
     result: (s, a) => `Fin de partie : le pré touche une ville terminée. Avec son cochon, Rouge marque ${pts(gained(s, a)[0]!)} au lieu de 3.`,
   },
+
+  // ---------- les ornithoptères ----------
+  {
+    tab: "ornithopteres",
+    title: "Atterrir sur une route occupée",
+    text: "Rouge a un voyageur sur la route. Bleu pose une machine volante au bout, flèche vers l'ouest, et y fait monter un meeple.",
+    extensions: ["ornithopteres"],
+    deck: [STRAIGHT, FLYER, ABBEY],
+    moves: [place(1, 0, 1), meeple(0), place(2, 0, 0), { type: "fly" }, { type: "land", zone: 0 }],
+    result: (_, a) => {
+      const roll = a.flights!.at(-1)!.roll;
+      const lead = featureInfo(a, 1, 0, 0).leaders.map((p) => EXAMPLE_PLAYERS[p]).join(" et ");
+      return `Le dé donne ${roll} : Bleu atterrit ${roll} tuile plus loin, sur la route de Rouge, même occupée. Ils sont à égalité (${lead}) : chacun marquera la route.`;
+    },
+  },
+  {
+    tab: "ornithopteres",
+    title: "Rien où se poser",
+    text: "Rouge pose une machine volante à l'est de la tuile de départ, flèche vers l'ouest, et y fait monter un meeple.",
+    extensions: ["ornithopteres"],
+    deck: [ABBEY, ABBEY, FLYER],
+    moves: [place(0, 1, 0), pass, place(1, 1, 0), pass, place(1, 0, 0), { type: "fly" }],
+    result: (_, a) => {
+      const f = a.flights!.at(-1)!;
+      return `Le dé donne ${f.roll} : ${f.roll} tuile${f.roll > 1 ? "s" : ""} vers l'ouest, il n'y a ${f.landed === null ? "pas de tuile où se poser" : "une tuile"}. Le meeple retourne dans la réserve de Rouge et son tour s'arrête là.`;
+    },
+  },
 ];
 
 export interface PlayedExample {
@@ -193,7 +222,7 @@ export interface PlayedExample {
   after: GameState;
   result: string;
   /** Le pion posé par le dernier coup, à dessiner sur l'état montré (il a pu rentrer aussitôt). */
-  placed: { key: string; zone: number; player: number; abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean } | null;
+  placed: { key: string; zone: number; player: number; abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean; flyer?: boolean } | null;
 }
 
 /** Joue un exemple ; l'état montré est celui d'avant le dernier coup, sauf si c'est une tuile. */
@@ -205,6 +234,7 @@ export function playExample(ex: Example): PlayedExample {
     const last = i === ex.moves.length - 1;
     if (last && m.type !== "place") shown = s;
     if (last && m.type === "meeple" && s.lastPlaced) placed = { key: s.lastPlaced, zone: m.zone, player: s.current, abbot: m.abbot, big: m.big, builder: m.builder, pig: m.pig };
+    if (last && m.type === "land" && s.flights?.length) placed = { key: s.flights.at(-1)!.to, zone: m.zone, player: s.current, flyer: true };
     s = apply(s, m);
     if (last && m.type === "place") shown = s;
   });

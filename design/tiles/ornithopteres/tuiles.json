@@ -1,0 +1,425 @@
+{
+  "description": "Extension : les ornithoptères d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
+  "total_exemplaires": 8,
+  "tuiles": [
+    {
+      "id": "orni-route-courbe_PPRR",
+      "nom": "Route courbe, machine volante vers l'ouest",
+      "fichier": "orni-route-courbe_PPRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            10,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          62.0,
+          31.0
+        ],
+        "direction": [
+          -1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "orni-route-droite_PRPR",
+      "nom": "Route droite, machine volante vers l'ouest",
+      "fichier": "orni-route-droite_PRPR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "P",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            4,
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          31.0,
+          26.0
+        ],
+        "direction": [
+          -1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "orni-route-ferme_RPRP",
+      "nom": "Route droite et ferme, machine volante vers l'ouest",
+      "fichier": "orni-route-ferme_RPRP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "P",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          26.0,
+          31.0
+        ],
+        "direction": [
+          -1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "orni-route-droite-diagonale_PRPR",
+      "nom": "Route droite, machine volante vers le nord-ouest",
+      "fichier": "orni-route-droite-diagonale_PRPR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "P",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            4,
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          64.0,
+          26.0
+        ],
+        "direction": [
+          -1,
+          -1
+        ]
+      }
+    },
+    {
+      "id": "orni-route-courbe-diagonale_PRRP",
+      "nom": "Route courbe, machine volante vers le nord-ouest",
+      "fichier": "orni-route-courbe-diagonale_PRRP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            4,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          30.0,
+          30.0
+        ],
+        "direction": [
+          -1,
+          -1
+        ]
+      }
+    },
+    {
+      "id": "orni-route-courbe-nord_RPPR",
+      "nom": "Route courbe vers le nord, machine volante vers l'ouest",
+      "fichier": "orni-route-courbe-nord_RPPR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "P",
+        "S": "P",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            1,
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          63.0,
+          70.0
+        ],
+        "direction": [
+          -1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "orni-ferme_PPPP",
+      "nom": "Pré et ferme, machine volante vers l'ouest",
+      "fichier": "orni-ferme_PPPP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": []
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          48.0,
+          68.0
+        ],
+        "direction": [
+          -1,
+          0
+        ]
+      }
+    },
+    {
+      "id": "orni-jardin_PPPP",
+      "nom": "Pré et jardin, machine volante vers le nord-ouest",
+      "fichier": "orni-jardin_PPPP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "P",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": []
+        },
+        {
+          "type": "jardin",
+          "segments": [],
+          "centre": [
+            70,
+            75
+          ]
+        }
+      ],
+      "ornithoptere": {
+        "centre": [
+          33.0,
+          33.0
+        ],
+        "direction": [
+          -1,
+          -1
+        ]
+      }
+    }
+  ]
+}
