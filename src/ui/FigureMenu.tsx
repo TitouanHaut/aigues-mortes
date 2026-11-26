@@ -1,4 +1,4 @@
-/** Petit menu au-dessus d'un emplacement : quelle figure y poser (pion, grand pion, abbé). */
+/** Petit menu au-dessus d'un emplacement : quelle figure y poser (pion, grand pion, abbé, bâtisseur, cochon). */
 import { useEffect } from "react";
 import type { FigureKind } from "../engine";
 import { FIGURE_LABEL } from "./figures";
@@ -19,7 +19,7 @@ export function FigureMenu({ x, y, kinds, color, onPick, onClose }: {
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
       {kinds.map((k, i) => (
         <button key={k} role="menuitem" autoFocus={i === 0} onClick={() => onPick(k)}>
-          <MeepleIcon color={color} size={k === "grand" ? 20 : 16} abbot={k === "abbe"} />
+          <MeepleIcon color={color} size={k === "grand" ? 20 : 16} kind={k} />
           {FIGURE_LABEL[k]}
         </button>
       ))}

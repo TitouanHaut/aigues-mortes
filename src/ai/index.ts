@@ -12,7 +12,9 @@ import {
   createRng,
   legalAbbot,
   legalBig,
+  legalBuilder,
   legalMeeples,
+  legalPig,
   legalPlacements,
   legalRecall,
   reshuffleDeck,
@@ -33,16 +35,21 @@ export interface Turn {
   abbot?: boolean;
   /** Le pion posé est le grand pion (extension auberges et cathédrales). */
   big?: boolean;
+  /** Le bâtisseur, le cochon (extension marchands et bâtisseurs). */
+  builder?: boolean;
+  pig?: boolean;
   recall?: string;
 }
 
 /** Ce que fait le joueur après sa tuile : poser un pion ou l'abbé, rappeler l'abbé, ou passer. */
-export type Figure = Pick<Turn, "meeple" | "abbot" | "big" | "recall">;
+export type Figure = Pick<Turn, "meeple" | "abbot" | "big" | "builder" | "pig" | "recall">;
 
 export function figureAction(f: Figure): Action {
   if (f.recall) return { type: "recall", tile: f.recall };
   if (f.meeple === null) return { type: "pass" };
   if (f.abbot) return { type: "meeple", zone: f.meeple, abbot: true };
+  if (f.builder) return { type: "meeple", zone: f.meeple, builder: true };
+  if (f.pig) return { type: "meeple", zone: f.meeple, pig: true };
   return f.big ? { type: "meeple", zone: f.meeple, big: true } : { type: "meeple", zone: f.meeple };
 }
 
@@ -52,6 +59,8 @@ export function figureChoices(placed: GameState): Figure[] {
   for (const z of legalMeeples(placed)) out.push({ meeple: z });
   for (const z of legalBig(placed)) out.push({ meeple: z, big: true });
   for (const z of legalAbbot(placed)) out.push({ meeple: z, abbot: true });
+  for (const z of legalBuilder(placed)) out.push({ meeple: z, builder: true });
+  for (const z of legalPig(placed)) out.push({ meeple: z, pig: true });
   const r = legalRecall(placed);
   if (r) out.push({ meeple: null, recall: r });
   return out;

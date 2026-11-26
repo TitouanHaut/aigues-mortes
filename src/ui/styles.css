@@ -689,3 +689,16 @@ button.recall { display: inline-flex; align-items: center; gap: 6px; margin: 0 0
 body { cursor: var(--cur-arrow); }
 button:not(:disabled), a, summary, select, label.extension, [role="tab"], .board-btn, .spot, .help summary { cursor: var(--cur-hand); }
 input[type="checkbox"], input[type="radio"] { cursor: var(--cur-hand); }
+
+/* Extension marchands et bâtisseurs : jetons de marchandise et tour en plus. */
+.players .goods { grid-column: 2 / -1; display: flex; gap: .6em; margin-top: -4px; font-size: .8rem; color: var(--muted); }
+.players .good { display: inline-flex; align-items: center; gap: .2em; font-variant-numeric: tabular-nums; }
+.bonus-turn { display: flex; align-items: center; gap: .4em; margin: 0 0 .5em; font-weight: 600; color: var(--ink, inherit); }
+
+/* Barre réduite : réserve et marchandises sous chaque score (2D), tour en plus du bâtisseur. */
+.mini-scores li { flex-direction: column; align-items: flex-start; gap: 0; }
+.mini-score { display: flex; align-items: center; gap: 3px; }
+.mini-reserve { display: flex; align-items: center; gap: 4px; font-size: .72rem; font-weight: 400; color: var(--muted); }
+.mini-reserve > span { display: inline-flex; align-items: center; gap: 1px; }
+.mini-reserve .away { opacity: .3; }
+.mini-bonus { display: inline-flex; align-items: center; gap: 1px; font-size: .8rem; font-weight: 700; color: var(--player); }

@@ -10,10 +10,14 @@ import data from "../../design/tiles/base/tuiles.json";
 import riverData from "../../design/tiles/riviere/tuiles.json";
 import gardenData from "../../design/tiles/abbe/tuiles.json";
 import innData from "../../design/tiles/auberges/tuiles.json";
+import tradersData from "../../design/tiles/marchands/tuiles.json";
 
 export type ZoneType = "ville" | "route" | "pre" | "abbaye" | "jardin" | "riviere";
-/** Zones qui rapportent des points (la rivière n'en rapporte pas). */
-export type ScoreKind = Exclude<ZoneType, "riviere">;
+/** Ce qui rapporte des points : les zones (sauf la rivière) et, en fin de partie, les marchandises. */
+export type ScoreKind = Exclude<ZoneType, "riviere"> | "marchandise";
+/** Marchandises (extension marchands et bâtisseurs). */
+export type Good = "vin" | "ble" | "tissu";
+export const GOODS: readonly Good[] = ["vin", "ble", "tissu"];
 /** Nature d'un segment de bord : ville, route, pré, eau. */
 export type EdgeKind = "V" | "R" | "P" | "A";
 
@@ -30,6 +34,8 @@ export interface Zone {
   auberge?: boolean;
   /** Ville avec une cathédrale (extension auberges et cathédrales). */
   cathedrale?: boolean;
+  /** Ville avec un symbole de marchandise (extension marchands et bâtisseurs). */
+  marchandise?: Good;
 }
 
 export interface TileType {
@@ -50,8 +56,8 @@ export const START_TILE_ID = "ville-route-droite_VRPR";
 export const RIVER_START_ID = "riviere-source_RRAP";
 export const RIVER_END_ID = "riviere-lac_APPP";
 
-/** Extensions : la rivière ; l'abbé et ses jardins ; auberges et cathédrales. */
-export type Extension = "riviere" | "abbe" | "auberges";
+/** Extensions : la rivière ; l'abbé et ses jardins ; auberges et cathédrales ; marchands et bâtisseurs. */
+export type Extension = "riviere" | "abbe" | "auberges" | "marchands";
 
 interface RawTile {
   id: string;
@@ -63,7 +69,7 @@ interface RawTile {
 }
 
 export const TILE_TYPES: ReadonlyMap<string, TileType> = new Map(
-  [...(data.tuiles as RawTile[]), ...(riverData.tuiles as RawTile[]), ...(innData.tuiles as RawTile[]), ...(gardenData.tuiles as RawTile[])].map((t) => {
+  [...(data.tuiles as RawTile[]), ...(riverData.tuiles as RawTile[]), ...(innData.tuiles as RawTile[]), ...(tradersData.tuiles as RawTile[]), ...(gardenData.tuiles as RawTile[])].map((t) => {
     const cityZoneIndex = t.zones.flatMap((z, i) => (z.type === "ville" ? [i] : []));
     return [t.id, { id: t.id, nom: t.nom, exemplaires: t.exemplaires, blason: t.blason, zones: t.zones, cityZoneIndex, base: t.base }];
   }),
@@ -116,6 +122,7 @@ export function edgeKinds(type: TileType, rot: number): readonly EdgeKind[] {
 const BASE_IDS = new Set((data.tuiles as RawTile[]).map((t) => t.id));
 const RIVER_IDS = new Set((riverData.tuiles as RawTile[]).map((t) => t.id));
 const INN_IDS = new Set((innData.tuiles as RawTile[]).map((t) => t.id));
+const TRADER_IDS = new Set((tradersData.tuiles as RawTile[]).map((t) => t.id));
 
 const copies = (ids: Set<string>) =>
   [...TILE_TYPES.values()].filter((t) => ids.has(t.id)).flatMap((t) => new Array<string>(t.exemplaires).fill(t.id));
@@ -128,6 +135,11 @@ export function fullDeck(): string[] {
 /** Les 18 tuiles de l'extension auberges et cathédrales. */
 export function innsDeck(): string[] {
   return copies(INN_IDS);
+}
+
+/** Les tuiles de l'extension marchands et bâtisseurs. */
+export function tradersDeck(): string[] {
+  return copies(TRADER_IDS);
 }
 
 /** Les tuiles de l'extension rivière (source et lac compris). */

@@ -3,7 +3,7 @@
  * Un nœud = une zone d'une tuile posée, clé "x,y#zone".
  */
 import { type Board, type PlacedTile, neighbor, posKey, sidesOfZone, zoneAtSegment } from "./board";
-import { facingSegment, tileType, type ZoneType } from "./tiles";
+import { facingSegment, type Good, tileType, type ZoneType } from "./tiles";
 
 export interface FeatureMeeple {
   player: number;
@@ -13,6 +13,10 @@ export interface FeatureMeeple {
   abbot?: boolean;
   /** C'est le grand pion : il compte pour deux (extension auberges et cathédrales). */
   big?: boolean;
+  /** Le bâtisseur : ne compte pas pour la majorité. */
+  builder?: boolean;
+  /** Le cochon : ne compte pas pour la majorité. */
+  pig?: boolean;
 }
 
 export interface Feature {
@@ -31,6 +35,8 @@ export interface Feature {
   inn?: boolean;
   /** Ville qui a au moins une cathédrale. */
   cathedral?: boolean;
+  /** Ville : symboles de marchandise qu'elle contient. */
+  goods?: Partial<Record<Good, number>>;
 }
 
 export interface Features {
@@ -73,6 +79,11 @@ function union(f: Features, a: string, b: string): string {
   da.cities.push(...db.cities);
   if (db.inn) da.inn = true;
   if (db.cathedral) da.cathedral = true;
+  if (db.goods) {
+    const g = { ...da.goods };
+    for (const k in db.goods) g[k as Good] = (g[k as Good] ?? 0) + (db.goods[k as Good] ?? 0);
+    da.goods = g;
+  }
   delete f.data[rb];
   return ra;
 }
@@ -94,6 +105,7 @@ export function addTile(f: Features, board: Board, tile: PlacedTile): void {
       done: false,
       ...(z.auberge ? { inn: true } : {}),
       ...(z.cathedrale ? { cathedral: true } : {}),
+      ...(z.marchandise ? { goods: { [z.marchandise]: 1 } } : {}),
     };
   });
   for (let side = 0; side < 4; side++) {
@@ -119,10 +131,13 @@ export function addMeeple(f: Features, node: string, m: FeatureMeeple): void {
   featureOf(f, node).meeples.push(m);
 }
 
+/** Le bâtisseur et le cochon accompagnent les meeples mais ne comptent pas pour la majorité. */
+export const isFollower = (m: FeatureMeeple): boolean => !m.builder && !m.pig;
+
 /** Joueurs majoritaires dans une zone (tous ceux à égalité au maximum). Le grand pion compte pour deux. */
 export function majority(meeples: FeatureMeeple[]): number[] {
   const count = new Map<number, number>();
-  for (const m of meeples) count.set(m.player, (count.get(m.player) ?? 0) + (m.big ? 2 : 1));
+  for (const m of meeples) if (isFollower(m)) count.set(m.player, (count.get(m.player) ?? 0) + (m.big ? 2 : 1));
   const max = Math.max(0, ...count.values());
   return max === 0 ? [] : [...count.entries()].filter(([, c]) => c === max).map(([p]) => p).sort((a, b) => a - b);
 }

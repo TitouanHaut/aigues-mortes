@@ -5,7 +5,7 @@
  */
 import { type Action, type Extension, type GameState, apply, createGame, featureInfo, tileType } from "../engine";
 
-export type RulesTab = "base" | "riviere" | "abbe" | "auberges";
+export type RulesTab = "base" | "riviere" | "abbe" | "auberges" | "marchands";
 
 export interface Example {
   tab: RulesTab;
@@ -26,7 +26,7 @@ export const EXAMPLE_PLAYERS = ["Rouge", "Bleu"];
 
 const place = (x: number, y: number, rot = 0): Action => ({ type: "place", x, y, rot });
 const pass: Action = { type: "pass" };
-const meeple = (zone: number, extra: { abbot?: boolean; big?: boolean } = {}): Action => ({ type: "meeple", zone, ...extra });
+const meeple = (zone: number, extra: { abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean } = {}): Action => ({ type: "meeple", zone, ...extra });
 const zoneOf = (id: string, type: string, nth = 0) => tileType(id).zones.map((z, i) => (z.type === type ? i : -1)).filter((i) => i >= 0)[nth]!;
 const pts = (n: number) => `${n} point${n > 1 ? "s" : ""}`;
 
@@ -42,6 +42,10 @@ const CAP = "ville-1-cote_VPPP";
 const GARDEN_CURVE = "route-courbe-jardin_PPRR";
 const INN_CURVE = "auberge-route-courbe_PPRR";
 const CATHEDRAL = "cathedrale_VVVV";
+const ABBEY = "abbaye_PPPP";
+const WINE_BAND = "ville-traversante-vin_PVPV";
+/** Le pré au nord d'une route droite posée est-ouest. */
+const NORTH_FIELD = 2;
 
 export const EXAMPLES: Example[] = [
   // ---------- jeu de base ----------
@@ -150,6 +154,37 @@ export const EXAMPLES: Example[] = [
       return `Rouge a 2 (son grand meeple), Bleu 1 : quand la route sera comptée, seul ${lead} marquera.`;
     },
   },
+
+  // ---------- marchands et bâtisseurs ----------
+  {
+    tab: "marchands",
+    title: "Des marchandises pour qui ferme la ville",
+    text: "Rouge prolonge la ville de départ avec une ville où l'on fait du vin, et y met un chevalier. Bleu ferme la ville.",
+    extensions: ["marchands"],
+    deck: [WINE_BAND, CAP],
+    moves: [place(0, -1, 1), meeple(0), place(0, -2, 2), pass],
+    result: (s, a) => `Rouge, majoritaire, marque ${pts(gained(s, a)[0]!)}. Bleu a fermé la ville : il prend ${a.players[1]!.goods.vin} jeton de vin, même sans chevalier.`,
+  },
+  {
+    tab: "marchands",
+    title: "Le bâtisseur fait rejouer",
+    text: "Rouge a un voyageur sur la route et y a posé son bâtisseur. Il prolonge encore cette route.",
+    extensions: ["marchands"],
+    deck: [STRAIGHT, ABBEY, STRAIGHT, ABBEY, STRAIGHT, CURVE],
+    moves: [place(1, 0, 1), meeple(0), place(0, 1, 0), pass, place(2, 0, 1), meeple(0, { builder: true }), place(1, 1, 0), pass, place(3, 0, 1), pass],
+    result: (_, a) => a.current === 0 && a.bonus
+      ? "Rouge rejoue aussitôt un tour complet. Si ce tour-là prolonge encore la route, il n'en gagne pas un troisième."
+      : "Rouge ne rejoue pas.",
+  },
+  {
+    tab: "marchands",
+    title: "Le cochon dans le pré",
+    text: "Rouge a un paysan dans le pré au nord de la route et y ajoute son cochon. Bleu ferme ensuite la ville que ce pré touche.",
+    extensions: ["marchands"],
+    deck: [STRAIGHT, ABBEY, STRAIGHT, CAP],
+    moves: [place(1, 0, 1), meeple(NORTH_FIELD), place(0, 1, 0), pass, place(2, 0, 1), meeple(NORTH_FIELD, { pig: true }), place(0, -1, 2), pass],
+    result: (s, a) => `Fin de partie : le pré touche une ville terminée. Avec son cochon, Rouge marque ${pts(gained(s, a)[0]!)} au lieu de 3.`,
+  },
 ];
 
 export interface PlayedExample {
@@ -158,7 +193,7 @@ export interface PlayedExample {
   after: GameState;
   result: string;
   /** Le pion posé par le dernier coup, à dessiner sur l'état montré (il a pu rentrer aussitôt). */
-  placed: { key: string; zone: number; player: number; abbot?: boolean; big?: boolean } | null;
+  placed: { key: string; zone: number; player: number; abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean } | null;
 }
 
 /** Joue un exemple ; l'état montré est celui d'avant le dernier coup, sauf si c'est une tuile. */
@@ -169,7 +204,7 @@ export function playExample(ex: Example): PlayedExample {
   ex.moves.forEach((m, i) => {
     const last = i === ex.moves.length - 1;
     if (last && m.type !== "place") shown = s;
-    if (last && m.type === "meeple" && s.lastPlaced) placed = { key: s.lastPlaced, zone: m.zone, player: s.current, abbot: m.abbot, big: m.big };
+    if (last && m.type === "meeple" && s.lastPlaced) placed = { key: s.lastPlaced, zone: m.zone, player: s.current, abbot: m.abbot, big: m.big, builder: m.builder, pig: m.pig };
     s = apply(s, m);
     if (last && m.type === "place") shown = s;
   });

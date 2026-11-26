@@ -16,6 +16,9 @@ describe("exemples de la règle", () => {
         "Une route avec auberge, inachevée → Fin de partie : la route n'est pas terminée, l'auberge ne rapporte rien. Rouge marque 0 point pour elle.",
         "Une ville avec cathédrale → La ville est terminée : 5 tuiles, 3 points chacune avec la cathédrale. Rouge marque 15 points. Inachevée, elle n'aurait rien rapporté.",
         "Le grand meeple compte pour deux → Rouge a 2 (son grand meeple), Bleu 1 : quand la route sera comptée, seul Rouge marquera.",
+        "Des marchandises pour qui ferme la ville → Rouge, majoritaire, marque 6 points. Bleu a fermé la ville : il prend 1 jeton de vin, même sans chevalier.",
+        "Le bâtisseur fait rejouer → Rouge rejoue aussitôt un tour complet. Si ce tour-là prolonge encore la route, il n'en gagne pas un troisième.",
+        "Le cochon dans le pré → Fin de partie : le pré touche une ville terminée. Avec son cochon, Rouge marque 4 points au lieu de 3.",
       ]
     `)
   });

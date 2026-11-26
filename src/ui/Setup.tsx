@@ -56,6 +56,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
   const [river, setRiver] = useState(false);
   const [abbot, setAbbot] = useState(false);
   const [inns, setInns] = useState(false);
+  const [traders, setTraders] = useState(false);
   /** La règle d'une extension, ouverte depuis sa case. */
   const [rules, setRules] = useState<RulesTab | null>(null);
   const rulesLink = (tab: RulesTab) => (
@@ -97,7 +98,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
   const start = (e: React.FormEvent) => {
     e.preventDefault();
     onStart(shown.map((r, i) => r.name.trim() || defaultName(r.seat, i)), shown.map((r) => r.seat), shown.map((r) => r.color),
-      [...(river ? ["riviere" as const] : []), ...(abbot ? ["abbe" as const] : []), ...(inns ? ["auberges" as const] : [])]);
+      [...(river ? ["riviere" as const] : []), ...(abbot ? ["abbe" as const] : []), ...(inns ? ["auberges" as const] : []), ...(traders ? ["marchands" as const] : [])]);
   };
 
   return (
@@ -179,6 +180,15 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
               <span className="muted small">18 tuiles de plus, dont 6 auberges au bord d'un lac et 2 cathédrales, et un grand meeple par joueur, qui compte pour deux.</span>
             </span>
             {rulesLink("auberges")}
+          </label>
+          <label className="extension">
+            <input type="checkbox" checked={traders} onChange={(e) => setTraders(e.target.checked)} />
+            <img src={tileUrl("ville-angle-ble_VPPV")} alt="" width={44} height={44} />
+            <span>
+              <strong>Marchands et bâtisseurs</strong>
+              <span className="muted small">Des villes chargées de vin, de blé ou de tissu pour qui les termine, un bâtisseur qui fait rejouer et un cochon qui engraisse les prés.</span>
+            </span>
+            {rulesLink("marchands")}
           </label>
           <label className="extension">
             <input type="checkbox" checked={abbot} onChange={(e) => setAbbot(e.target.checked)} />

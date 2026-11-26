@@ -9,6 +9,10 @@ export interface Meeple {
   abbot?: boolean;
   /** C'est le grand pion (extension auberges et cathédrales). */
   big?: boolean;
+  /** C'est le bâtisseur (extension marchands et bâtisseurs) : il ne compte pas pour la majorité. */
+  builder?: boolean;
+  /** C'est le cochon (extension marchands et bâtisseurs) : il reste dans son pré jusqu'à la fin. */
+  pig?: boolean;
 }
 
 export interface PlacedTile {

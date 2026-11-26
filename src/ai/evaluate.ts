@@ -3,7 +3,7 @@
  * points marqués + valeur probable des zones où il est majoritaire + pions en réserve,
  * moins la même chose pour les adversaires.
  */
-import { type Feature, type GameState, find, majority, surroundingCount } from "../engine";
+import { type Feature, GOODS, type GameState, find, majority, surroundingCount } from "../engine";
 
 export interface Weights {
   /** Valeur d'un pion en réserve en début de partie (décroît avec la pioche). */
@@ -73,13 +73,33 @@ export function playerValues(state: GameState, w: Weights = DEFAULT_WEIGHTS): nu
     values[i]! += 0.8 * reserve * p.abbots;
     // Le grand pion vaut un peu plus qu'un pion : il emporte les majorités.
     values[i]! += 1.5 * reserve * p.bigs;
+    // Bâtisseur et cochon en réserve : de quoi gagner un tour ou des points de pré plus tard.
+    values[i]! += 0.6 * reserve * ((p.builders ?? 0) + (p.pigs ?? 0));
   });
+  // Marchandises : 10 points par sorte à qui en a le plus, d'autant plus sûrs que l'avance est grande.
+  if (state.trades) {
+    for (const g of GOODS) {
+      state.players.forEach((p, i) => {
+        if (!p.goods[g]) return;
+        const best = Math.max(0, ...state.players.filter((_, j) => j !== i).map((o) => o.goods[g]));
+        values[i]! += 10 * clamp01(0.5 + 0.25 * (p.goods[g] - best));
+      });
+    }
+  }
+  // Tour en plus du bâtisseur, à jouer tout de suite.
+  if (state.bonus && state.phase === "tile") values[state.current]! += 4;
   for (const root of Object.keys(state.features.data)) {
     const f = state.features.data[root] as Feature;
     if (f.done || !f.meeples.length) continue;
     const leaders = majority(f.meeples);
     const v = expectedValue(state, root, f);
-    for (const p of leaders) values[p]! += v;
+    for (const p of leaders) {
+      values[p]! += v;
+      // Cochon dans le pré : 4 au lieu de 3 par ville.
+      if (f.type === "pre" && f.meeples.some((m) => m.pig && m.player === p)) values[p]! += v / 3;
+    }
+    // Bâtisseur dans une route ou une ville encore ouverte : chance de rejouer.
+    if (f.open > 0) for (const m of f.meeples) if (m.builder) values[m.player]! += 3 * clamp01(state.deck.length / 15);
   }
   return values;
 }

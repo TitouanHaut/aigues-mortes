@@ -1,6 +1,6 @@
 /** Règle en bref, pour l'accueil et la partie : un onglet pour le jeu de base et un par extension, avec des exemples. */
 import { useEffect, useMemo, useState } from "react";
-import { type GameState, posKey, tileType } from "../engine";
+import { type GameState, figureOf, posKey, tileType, tradersDeck } from "../engine";
 import { zoneAnchor } from "./anchors";
 import { EXAMPLES, type PlayedExample, type RulesTab, playExample } from "./examples";
 import { MeepleIcon, MeepleMark } from "./Meeple";
@@ -14,6 +14,7 @@ const TABS: Array<{ id: RulesTab; label: string }> = [
   { id: "riviere", label: "La rivière" },
   { id: "abbe", label: "L'abbé" },
   { id: "auberges", label: "Auberges et cathédrales" },
+  { id: "marchands", label: "Marchands et bâtisseurs" },
 ];
 
 export function Rules({ onClose, tab: initial = "base" }: { onClose: () => void; tab?: RulesTab }) {
@@ -41,6 +42,7 @@ export function Rules({ onClose, tab: initial = "base" }: { onClose: () => void;
           {tab === "riviere" && <RiverRules />}
           {tab === "abbe" && <AbbotRules />}
           {tab === "auberges" && <InnRules />}
+          {tab === "marchands" && <TraderRules />}
           <Examples tab={tab} />
         </div>
 
@@ -155,6 +157,45 @@ function InnRules() {
   );
 }
 
+function TraderRules() {
+  return (
+    <>
+      <section>
+        <h3>Ce qui change</h3>
+        <ul>
+          <li><strong>{tradersDeck().length} tuiles de plus</strong> se mélangent au jeu de base. Beaucoup de leurs villes portent une <strong>marchandise</strong> : vin, blé ou tissu.</li>
+          <li>Celui qui <strong>termine une ville</strong> prend un jeton par marchandise qu'elle contient, <strong>même sans chevalier dedans</strong>. La ville est comptée comme d'habitude pour ses chevaliers.</li>
+          <li>En fin de partie, pour chaque marchandise, celui qui a <strong>le plus de jetons</strong> marque <strong>10 points</strong> (tous en cas d'égalité).</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Le bâtisseur</h3>
+        <ul>
+          <li>Au lieu d'un meeple, on pose son bâtisseur sur une <strong>route ou une ville</strong> de la tuile qu'on vient de poser, <strong>où l'on a déjà un meeple</strong>.</li>
+          <li>À un tour suivant, si votre tuile <strong>prolonge la route ou la ville de votre bâtisseur</strong>, vous jouez aussitôt <strong>un tour de plus</strong>. Jamais deux d'affilée.</li>
+          <li>Il ne compte pas pour la majorité, et revient dans la réserve quand sa zone est comptée.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Le cochon</h3>
+        <ul>
+          <li>Au lieu d'un meeple, on pose son cochon dans un <strong>pré où l'on a déjà un paysan</strong>. Il y reste jusqu'à la fin.</li>
+          <li>Si vous contrôlez ce pré en fin de partie, chaque ville terminée vous rapporte <strong>4 points au lieu de 3</strong>. Il ne compte pas pour la majorité.</li>
+        </ul>
+      </section>
+      <section>
+        <h3>Tuiles particulières</h3>
+        <ul>
+          <li>Le <strong>pont</strong> n'est pas un carrefour : les deux routes passent l'une sur l'autre sans se couper, et séparent quatre prés.</li>
+          <li>Sur la tuile au pont et à la <strong>chaumière</strong>, une route va à la ville, l'autre s'arrête à la chaumière : trois prés.</li>
+          <li>L'<strong>abbaye au bout de trois routes</strong> les arrête toutes les trois.</li>
+          <li>Les <strong>trois villes</strong> d'une même tuile sont indépendantes ; un paysan peut aller dans le pré du milieu.</li>
+        </ul>
+      </section>
+    </>
+  );
+}
+
 function Examples({ tab }: { tab: RulesTab }) {
   const list = useMemo(() => EXAMPLES.filter((e) => e.tab === tab).map((e) => ({ e, played: playExample(e) })), [tab]);
   if (!list.length) return null;
@@ -199,7 +240,7 @@ function ExampleBoard({ state, placed }: { state: GameState; placed: PlayedExamp
         const [ax, ay] = zoneAnchor(t.typeId, m.zone, t.rot);
         return (
           <MeepleMark key={`m${posKey(t.x, t.y)}`} x={(t.x - minX) * T + (ax * T) / 100} y={(t.y - minY) * T + (ay * T) / 100}
-            size={19} color={colorHex(m.player)} lying={tileType(t.typeId).zones[m.zone]?.type === "pre"} abbot={m.abbot} big={m.big} />
+            size={19} color={colorHex(m.player)} lying={tileType(t.typeId).zones[m.zone]?.type === "pre"} kind={figureOf(m)} />
         );
       })}
     </svg>

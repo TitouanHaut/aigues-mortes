@@ -14,6 +14,8 @@ export interface FinaleMeeple {
   /** C'est l'abbé ou le grand pion (ils rentrent à leur place, à côté de la réserve). */
   abbot?: boolean;
   big?: boolean;
+  builder?: boolean;
+  pig?: boolean;
   /** Il rentre une fois l'étape `step` jouée (index dans `events`). */
   step: number;
 }
@@ -25,7 +27,7 @@ export interface Finale {
   step: number;
 }
 
-const ORDER = { route: 0, ville: 1, abbaye: 2, jardin: 3, pre: 4 } as const;
+const ORDER = { route: 0, ville: 1, abbaye: 2, jardin: 3, pre: 4, marchandise: 5 } as const;
 
 const sameTiles = (a: string[], b: string[]) => a.length === b.length && [...a].sort().join(";") === [...b].sort().join(";");
 
@@ -39,10 +41,14 @@ export function buildFinale(before: GameState, action: Action, next: GameState):
   // Les pions encore posés juste avant l'évaluation finale.
   const candidates: Array<Omit<FinaleMeeple, "step">> = [];
   for (const [key, t] of Object.entries(before.board)) {
-    if (t.meeple) candidates.push({ key, zone: t.meeple.zone, player: t.meeple.player, abbot: t.meeple.abbot, big: t.meeple.big });
+    if (t.meeple) {
+      const { zone, player, abbot, big, builder, pig } = t.meeple;
+      candidates.push({ key, zone, player, abbot, big, builder, pig });
+    }
   }
   if (action.type === "meeple" && before.lastPlaced) {
-    candidates.push({ key: before.lastPlaced, zone: action.zone, player: before.current, abbot: action.abbot, big: action.big });
+    const { abbot, big, builder, pig } = action;
+    candidates.push({ key: before.lastPlaced, zone: action.zone, player: before.current, abbot, big, builder, pig });
   }
 
   const meeples: FinaleMeeple[] = [];
@@ -67,12 +73,17 @@ export function shownScore(state: GameState, finale: Finale | null, player: numb
 
 /** Pions d'un joueur (abbé à part) encore sur le plateau pendant le décompte (pas encore rendus). */
 export function pendingMeeples(finale: Finale | null | undefined, player: number): number {
-  return finale ? finale.meeples.filter((m) => m.player === player && !m.abbot && !m.big && m.step >= finale.step).length : 0;
+  return finale ? finale.meeples.filter((m) => m.player === player && !m.abbot && !m.big && !m.builder && !m.pig && m.step >= finale.step).length : 0;
 }
 
 /** L'abbé d'un joueur est-il encore sur le plateau pendant le décompte ? */
 export function pendingAbbot(finale: Finale | null | undefined, player: number): boolean {
   return Boolean(finale?.meeples.some((m) => m.player === player && m.abbot && m.step >= finale.step));
+}
+
+/** Le bâtisseur (ou le cochon) d'un joueur est-il encore sur le plateau pendant le décompte ? */
+export function pendingFigure(finale: Finale | null | undefined, player: number, flag: "builder" | "pig"): boolean {
+  return Boolean(finale?.meeples.some((m) => m.player === player && m[flag] && m.step >= finale.step));
 }
 
 /** Le grand pion d'un joueur est-il encore sur le plateau pendant le décompte ? */

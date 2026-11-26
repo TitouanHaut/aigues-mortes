@@ -1,7 +1,8 @@
 /** Le pion et l'abbé en volume : les mêmes dessins que partout ailleurs (Meeple.tsx), extrudés. */
 import * as THREE from "three";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
-import { ABBOT_PATH, BIG_SCALE, MEEPLE_PATH } from "../Meeple";
+import type { FigureKind } from "../../engine";
+import { ABBOT_PATH, BIG_SCALE, MEEPLE_PATH, figurePath } from "../Meeple";
 
 const cache = new Map<string, THREE.BufferGeometry>();
 
@@ -42,7 +43,9 @@ export const abbotGeometry = (): THREE.BufferGeometry => extruded(ABBOT_PATH);
 /** Taille de l'abbé par rapport à un pion. */
 export const ABBOT_SCALE = 1.15;
 
-export const figureGeometry = (abbot?: boolean) => (abbot ? abbotGeometry() : meepleGeometry());
+/** La géométrie d'une figure (le grand pion est un pion agrandi). */
+export const figureGeometry = (kind?: FigureKind) => extruded(figurePath(kind));
 
 /** Échelle d'une figure par rapport à un pion. */
-export const figureScale = (kind?: "abbe" | "grand") => (kind === "abbe" ? ABBOT_SCALE : kind === "grand" ? BIG_SCALE : 1);
+export const figureScale = (kind?: FigureKind) =>
+  kind === "abbe" ? ABBOT_SCALE : kind === "grand" ? BIG_SCALE : kind === "batisseur" ? 1.08 : kind === "cochon" ? 0.72 : 1;

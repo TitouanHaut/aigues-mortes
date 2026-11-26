@@ -3,11 +3,11 @@
  * un nouvel état sans modifier l'ancien. Même graine + mêmes actions = même partie.
  */
 import { type Board, type PlacedTile, type Placement, canPlace, hasPlacement, legalPlacementsFor, posKey, riverTurnOf, surroundingCount } from "./board";
-import { type Feature, type FeatureMeeple, type Features, addMeeple, addTile, featureOf, find, majority, nodeKey } from "./features";
+import { type Feature, type FeatureMeeple, type Features, addMeeple, addTile, featureOf, find, isFollower, majority, nodeKey } from "./features";
 import { shuffle } from "./rng";
 import {
-  type Extension, RIVER_END_ID, RIVER_START_ID, START_TILE_ID, type ScoreKind, type ZoneType, fullDeck, innsDeck, isAbbotZone, isRiverTile, riverDeck,
-  tileType, withGardens,
+  type Extension, GOODS, type Good, RIVER_END_ID, RIVER_START_ID, START_TILE_ID, type ScoreKind, type ZoneType, fullDeck, innsDeck, isAbbotZone, isRiverTile,
+  riverDeck, tileType, tradersDeck, withGardens,
 } from "./tiles";
 
 export const MEEPLES_PER_PLAYER = 7;
@@ -21,7 +21,22 @@ export interface Player {
   abbots: number;
   /** Extension auberges et cathédrales : 1 si le grand pion est dans la réserve, 0 sinon. */
   bigs: number;
+  /** Extension marchands et bâtisseurs : 1 si le bâtisseur est dans la réserve, 0 sinon. */
+  builders: number;
+  /** Extension marchands et bâtisseurs : 1 si le cochon est dans la réserve, 0 sinon. */
+  pigs: number;
+  /** Jetons de marchandise gagnés en terminant des villes. */
+  goods: Record<Good, number>;
   breakdown: Record<ScoreKind, number>;
+}
+
+/** Jetons de marchandise gagnés par le joueur qui a terminé une ville. */
+export interface TradeEvent {
+  turn: number;
+  player: number;
+  goods: Partial<Record<Good, number>>;
+  /** Tuiles de la ville terminée. */
+  tiles: string[];
 }
 
 export interface ScoreEvent {
@@ -36,6 +51,8 @@ export interface ScoreEvent {
   tiles: string[];
   /** L'abbé rappelé avant que sa zone soit terminée. */
   recall?: boolean;
+  /** Prime de marchandise de fin de partie : la sorte de jetons. */
+  good?: Good;
 }
 
 export type Phase = "tile" | "meeple" | "end";
@@ -59,15 +76,21 @@ export interface GameState {
   /** Dernier virage de la rivière (1 droite, 3 gauche, 0 aucun) : elle ne tourne pas deux fois du même côté. */
   riverTurn: number;
   log: ScoreEvent[];
+  /** Jetons de marchandise distribués (extension marchands et bâtisseurs). */
+  trades?: TradeEvent[];
+  /** Ce tour est le tour en plus donné par le bâtisseur (pas de troisième tuile). */
+  bonus?: boolean;
+  /** La tuile posée ce tour prolonge une route ou une ville où se trouve le bâtisseur du joueur. */
+  builderTrigger?: boolean;
 }
 
 export type Action =
   | { type: "place"; x: number; y: number; rot: number }
   /**
    * Pion dans une zone de la tuile posée ; `abbot` : c'est l'abbé (abbaye ou jardin seulement) ;
-   * `big` : c'est le grand pion (il compte pour deux).
+   * `big` : c'est le grand pion (il compte pour deux) ; `builder` : le bâtisseur ; `pig` : le cochon.
    */
-  | { type: "meeple"; zone: number; abbot?: boolean; big?: boolean }
+  | { type: "meeple"; zone: number; abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean }
   /** Au lieu d'un pion : l'abbé quitte sa tuile ("x,y") et rapporte aussitôt ses points. */
   | { type: "recall"; tile: string }
   | { type: "pass" };
@@ -85,6 +108,7 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
   const river = extensions.includes("riviere");
   const abbot = extensions.includes("abbe");
   const inns = extensions.includes("auberges");
+  const traders = extensions.includes("marchands");
   const startId = river ? RIVER_START_ID : START_TILE_ID;
   const state: GameState = {
     seed,
@@ -95,18 +119,22 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
       meeples: MEEPLES_PER_PLAYER,
       abbots: abbot ? 1 : 0,
       bigs: inns ? 1 : 0,
-      breakdown: { route: 0, ville: 0, abbaye: 0, jardin: 0, pre: 0 },
+      builders: traders ? 1 : 0,
+      pigs: traders ? 1 : 0,
+      goods: { vin: 0, ble: 0, tissu: 0 },
+      breakdown: { route: 0, ville: 0, abbaye: 0, jardin: 0, pre: 0, marchandise: 0 },
     })),
     current: 0,
     phase: "tile",
     board: {},
     features: { parent: {}, data: {} },
-    deck: deck ? [...deck] : river ? riverGameDeck(seed, abbot, inns) : baseDeckWithoutStart(seed, abbot, inns),
+    deck: deck ? [...deck] : river ? riverGameDeck(seed, abbot, inns, traders) : baseDeckWithoutStart(seed, abbot, inns, traders),
     tile: null,
     lastPlaced: null,
     discarded: [],
     riverTurn: 0,
     log: [],
+    ...(traders ? { trades: [] } : {}),
   };
   const start = { typeId: startId, rot: 0, x: 0, y: 0 };
   state.board[posKey(0, 0)] = start;
@@ -116,22 +144,22 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
 }
 
 /** Le jeu de base, et les tuiles des extensions qui s'y mélangent. */
-function basePool(gardens: boolean, inns: boolean): string[] {
-  const pool = inns ? [...fullDeck(), ...innsDeck()] : fullDeck();
+function basePool(gardens: boolean, inns: boolean, traders: boolean): string[] {
+  const pool = [...fullDeck(), ...(inns ? innsDeck() : []), ...(traders ? tradersDeck() : [])];
   return gardens ? withGardens(pool) : pool;
 }
 
-function baseDeckWithoutStart(seed: number, gardens: boolean, inns: boolean): string[] {
-  const pool = basePool(gardens, inns);
+function baseDeckWithoutStart(seed: number, gardens: boolean, inns: boolean, traders: boolean): string[] {
+  const pool = basePool(gardens, inns, traders);
   pool.splice(pool.indexOf(START_TILE_ID), 1);
   return shuffle(pool, seed);
 }
 
 /** Rivière : ses tuiles mélangées, le lac en dernier, puis tout le jeu de base (tuile de départ comprise). */
-function riverGameDeck(seed: number, gardens: boolean, inns: boolean): string[] {
+function riverGameDeck(seed: number, gardens: boolean, inns: boolean, traders: boolean): string[] {
   const river = gardens ? withGardens(riverDeck()) : riverDeck();
   const middle = river.filter((id) => id !== RIVER_START_ID && id !== RIVER_END_ID);
-  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(gardens, inns), seed + 1)];
+  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(gardens, inns, traders), seed + 1)];
 }
 
 /**
@@ -168,6 +196,16 @@ export function legalBig(state: GameState): number[] {
   return meepleZones({ ...state, features: shareData(state.features) }, "grand");
 }
 
+/** Zones de la dernière tuile posée où le joueur courant peut poser son bâtisseur (route ou ville où il a déjà un meeple). */
+export function legalBuilder(state: GameState): number[] {
+  return meepleZones({ ...state, features: shareData(state.features) }, "batisseur");
+}
+
+/** Zones de la dernière tuile posée où le joueur courant peut poser son cochon (pré où il a déjà un paysan). */
+export function legalPig(state: GameState): number[] {
+  return meepleZones({ ...state, features: shareData(state.features) }, "cochon");
+}
+
 /** Tuile ("x,y") où se trouve l'abbé du joueur courant, s'il peut le rappeler ce tour-ci. */
 export function legalRecall(state: GameState): string | null {
   if (state.phase !== "meeple") return null;
@@ -185,22 +223,48 @@ export function abbotTile(state: GameState, player: number): string | null {
 
 /** Le joueur courant a-t-il un choix à faire après avoir posé sa tuile ? */
 export function hasFigureChoice(state: GameState): boolean {
-  return legalMeeples(state).length > 0 || legalBig(state).length > 0 || legalAbbot(state).length > 0 || legalRecall(state) !== null;
+  return legalMeeples(state).length > 0 || legalBig(state).length > 0 || legalAbbot(state).length > 0 || legalRecall(state) !== null
+    || legalBuilder(state).length > 0 || legalPig(state).length > 0;
 }
 
-/** Les figures d'un joueur : pion, grand pion, abbé. */
-export type FigureKind = "pion" | "grand" | "abbe";
+/** Les figures d'un joueur : pion, grand pion, abbé, bâtisseur, cochon. */
+export type FigureKind = "pion" | "grand" | "abbe" | "batisseur" | "cochon";
+
+/** Nombre de figures d'une sorte dans la réserve d'un joueur. */
+export function reserveOf(p: Player, figure: FigureKind): number {
+  switch (figure) {
+    case "abbe": return p.abbots;
+    case "grand": return p.bigs;
+    case "batisseur": return p.builders ?? 0;
+    case "cochon": return p.pigs ?? 0;
+    default: return p.meeples;
+  }
+}
+
+/** Sorte d'une figure posée (ou d'une action de pose). */
+export const figureOf = (m: { abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean }): FigureKind =>
+  m.abbot ? "abbe" : m.big ? "grand" : m.builder ? "batisseur" : m.pig ? "cochon" : "pion";
+
+const FIGURE_NAME: Record<FigureKind, string> = { pion: "un meeple", grand: "le grand meeple", abbe: "l'abbé", batisseur: "le bâtisseur", cochon: "le cochon" };
+
+const FIGURE_FLAG: Record<FigureKind, object> = { pion: {}, grand: { big: true }, abbe: { abbot: true }, batisseur: { builder: true }, cochon: { pig: true } };
 
 /** Comme legalMeeples / legalBig / legalAbbot, mais peut compresser les chemins de l'union-find de `state`. */
 function meepleZones(state: GameState, figure: FigureKind): number[] {
   if (state.phase !== "meeple" || !state.lastPlaced) return [];
   const p = state.players[state.current] as Player;
   const abbot = figure === "abbe";
-  if ((figure === "abbe" ? p.abbots : figure === "grand" ? p.bigs : p.meeples) === 0) return [];
+  if (reserveOf(p, figure) === 0) return [];
   const tile = state.board[state.lastPlaced];
   if (!tile) return [];
   return tileType(tile.typeId).zones.flatMap((z, i) => {
     if (z.type === "riviere") return [];
+    // Bâtisseur (route, ville) et cochon (pré) : seulement là où le joueur a déjà un meeple.
+    if (figure === "batisseur" || figure === "cochon") {
+      if (figure === "batisseur" ? z.type !== "route" && z.type !== "ville" : z.type !== "pre") return [];
+      const f = featureOf(state.features, nodeKey(tile.x, tile.y, i));
+      return f.meeples.some((m) => m.player === state.current && isFollower(m)) ? [i] : [];
+    }
     // L'abbé ne va que dans les abbayes et les jardins ; les autres pions jamais dans un jardin.
     if (abbot ? !isAbbotZone(z.type) : z.type === "jardin") return [];
     return featureOf(state.features, nodeKey(tile.x, tile.y, i)).meeples.length === 0 ? [i] : [];
@@ -239,6 +303,8 @@ export interface FeatureInfo {
   /** Route avec auberge, ville avec cathédrale : tout ou rien. */
   inn: boolean;
   cathedral: boolean;
+  /** Ville : ses symboles de marchandise. */
+  goods: Partial<Record<Good, number>>;
 }
 
 /** Résumé d'une zone pour l'interface (taille, pions, valeur actuelle). */
@@ -276,6 +342,7 @@ export function featureInfo(state: GameState, x: number, y: number, zone: number
     citiesDone,
     inn: Boolean(f.inn),
     cathedral: Boolean(f.cathedral),
+    goods: { ...f.goods },
   };
 }
 
@@ -299,12 +366,13 @@ export function cloneState(s: GameState): GameState {
   }
   return {
     ...s,
-    players: s.players.map((p) => ({ ...p, breakdown: { ...p.breakdown } })),
+    players: s.players.map((p) => ({ ...p, goods: { ...p.goods }, breakdown: { ...p.breakdown } })),
     board,
     features: { parent: { ...s.features.parent }, data },
     deck: [...s.deck],
     discarded: [...s.discarded],
     log: s.log.map((e) => ({ ...e, players: [...e.players], tiles: [...e.tiles] })),
+    ...(s.trades ? { trades: s.trades.map((t) => ({ ...t, goods: { ...t.goods }, tiles: [...t.tiles] })) } : {}),
   };
 }
 
@@ -323,26 +391,33 @@ export function applyInPlace(state: GameState, action: Action): GameState {
       const placed = { typeId: state.tile, ...p };
       state.board[posKey(p.x, p.y)] = placed;
       addTile(state.features, state.board, placed);
+      // Bâtisseur : la tuile prolonge une de ses routes ou villes, le joueur rejouera (une fois).
+      if (!state.bonus) {
+        state.builderTrigger = tileType(placed.typeId).zones.some((z, i) => (z.type === "route" || z.type === "ville")
+          && featureOf(state.features, nodeKey(p.x, p.y, i)).meeples.some((m) => m.builder && m.player === state.current));
+      }
       state.lastPlaced = posKey(p.x, p.y);
       state.tile = null;
       state.phase = "meeple";
       return state;
     }
     case "meeple": {
-      const figure: FigureKind = action.abbot ? "abbe" : action.big ? "grand" : "pion";
-      if (action.abbot && action.big) throw new Error("Un seul meeple à la fois.");
+      const figure = figureOf(action);
+      if ([action.abbot, action.big, action.builder, action.pig].filter(Boolean).length > 1) throw new Error("Un seul meeple à la fois.");
       if (!meepleZones(state, figure).includes(action.zone)) {
-        throw new Error(figure === "abbe" ? "Impossible de poser l'abbé ici." : figure === "grand" ? "Impossible de poser le grand meeple ici." : "Impossible de poser un meeple ici.");
+        throw new Error(`Impossible de poser ${FIGURE_NAME[figure]} ici.`);
       }
       const key = state.lastPlaced as string;
       const tile = state.board[key];
       if (!tile) throw new Error("Aucune tuile posée.");
-      const extra = figure === "abbe" ? { abbot: true } : figure === "grand" ? { big: true } : {};
+      const extra = FIGURE_FLAG[figure];
       tile.meeple = { player: state.current, zone: action.zone, ...extra };
       addMeeple(state.features, nodeKey(tile.x, tile.y, action.zone), { player: state.current, tile: key, ...extra });
       const p = state.players[state.current] as Player;
       if (figure === "abbe") p.abbots--;
       else if (figure === "grand") p.bigs--;
+      else if (figure === "batisseur") p.builders--;
+      else if (figure === "cochon") p.pigs--;
       else p.meeples--;
       endTurn(state);
       return state;
@@ -409,19 +484,26 @@ function score(state: GameState, root: string, final: boolean): void {
   const f = state.features.data[root] as Feature;
   const winners = majority(f.meeples);
   const points = pointsOf(state, f, root, !final);
-  if (winners.length && points > 0) {
-    for (const p of winners) {
+  // Cochon : 4 points par ville terminée au lieu de 3 pour le joueur majoritaire qui a son cochon dans le pré.
+  const pigBonus = f.type === "pre" ? points / 3 : 0;
+  const withPig = winners.filter((p) => f.meeples.some((m) => m.pig && m.player === p));
+  const groups: Array<[number[], number]> = [[winners.filter((p) => !withPig.includes(p)), points], [withPig, points + pigBonus]];
+  for (const [players, pts] of groups) {
+    if (!players.length || pts <= 0) continue;
+    for (const p of players) {
       const pl = state.players[p] as Player;
-      pl.score += points;
-      pl.breakdown[f.type as ScoreKind] += points;
+      pl.score += pts;
+      pl.breakdown[f.type as ScoreKind] += pts;
     }
-    state.log.push({ turn: state.turn, players: winners, points, kind: f.type as ScoreKind, final, tiles: [...f.tiles] });
+    state.log.push({ turn: state.turn, players, points: pts, kind: f.type as ScoreKind, final, tiles: [...f.tiles] });
   }
   // Les pions reviennent dans la réserve.
   for (const m of f.meeples) {
     const pl = state.players[m.player] as Player;
     if (m.abbot) pl.abbots++;
     else if (m.big) pl.bigs++;
+    else if (m.builder) pl.builders++;
+    else if (m.pig) pl.pigs++;
     else pl.meeples++;
     const t = state.board[m.tile];
     if (t) delete t.meeple;
@@ -452,7 +534,16 @@ function scoreCompleted(state: GameState): void {
         if (!(state.features.data[r] as Feature).done && surroundingCount(state.board, t.x, t.y) === 8) roots.add(r);
       });
     }
-  for (const r of roots) score(state, r, false);
+  for (const r of roots) {
+    const f = state.features.data[r] as Feature;
+    // Marchandises : celui qui termine la ville prend un jeton par symbole, qu'il y ait des chevaliers ou non.
+    if (f.type === "ville" && f.goods && state.trades) {
+      const p = state.players[state.current] as Player;
+      for (const g of GOODS) p.goods[g] += f.goods[g] ?? 0;
+      state.trades.push({ turn: state.turn, player: state.current, goods: { ...f.goods }, tiles: [...f.tiles] });
+    }
+    score(state, r, false);
+  }
 }
 
 function finalScoring(state: GameState): void {
@@ -460,12 +551,32 @@ function finalScoring(state: GameState): void {
     const f = state.features.data[r] as Feature;
     if (!f.done && f.meeples.length) score(state, r, true);
   }
+  // Marchandises : 10 points pour chaque sorte au(x) joueur(s) qui en ont le plus.
+  if (!state.trades) return;
+  for (const g of GOODS) {
+    const max = Math.max(0, ...state.players.map((p) => p.goods[g]));
+    if (max === 0) continue;
+    const players = state.players.flatMap((p, i) => (p.goods[g] === max ? [i] : []));
+    for (const i of players) {
+      const p = state.players[i] as Player;
+      p.score += 10;
+      p.breakdown.marchandise += 10;
+    }
+    state.log.push({ turn: state.turn, players, points: 10, kind: "marchandise", final: true, tiles: [], good: g });
+  }
 }
 
 function endTurn(state: GameState): void {
   scoreCompleted(state);
   state.lastPlaced = null;
-  state.current = (state.current + 1) % state.players.length;
+  // Bâtisseur : le joueur rejoue un tour complet, mais pas un troisième d'affilée.
+  if (state.builderTrigger && !state.bonus) {
+    state.bonus = true;
+  } else {
+    if (state.bonus) state.bonus = false;
+    state.current = (state.current + 1) % state.players.length;
+  }
+  if (state.builderTrigger) state.builderTrigger = false;
   state.turn++;
   drawTile(state);
 }

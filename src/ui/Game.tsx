@@ -3,19 +3,20 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AI_LABEL, type AiLevel, figureAction } from "../ai";
 import { askAi } from "../ai/client";
 import {
-  type Action, type FigureKind, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalMeeples, legalRecall, ranking, surroundingCount,
+  type Action, type FigureKind, GOODS, type GameState, type ScoreEvent, apply, canPlace, hasFigureChoice, isRiverTile, legalAbbot, legalMeeples, legalRecall, ranking, surroundingCount,
 } from "../engine";
-import { figureSpots } from "./figures";
+import { figureSpots, meepleAction } from "./figures";
 import { Board, type BoardProps, type Pending, type Popup } from "./Board";
 import { MeepleIcon } from "./Meeple";
+import { GoodIcon } from "./GoodIcon";
 import { Crenels } from "./Crenels";
-import { KIND_LABEL, playerColor, setPlayerColors } from "./players";
+import { GOOD_LABEL, KIND_LABEL, playerColor, setPlayerColors } from "./players";
 import { Rules } from "./Rules";
 import { type SavedGame, replay, seatsOf, storeGame } from "./save";
 import { Pile } from "./Pile";
 import { ScoreTrack } from "./ScoreTrack";
 import { tileUrl } from "./tileArt";
-import { type Finale, buildFinale, pendingAbbot, pendingBig, pendingMeeples, shownScore } from "./finale";
+import { type Finale, buildFinale, pendingAbbot, pendingBig, pendingFigure, pendingMeeples, shownScore } from "./finale";
 import { RewardPanel } from "../account/AccountUI";
 import { type Reward, recordGame, useAccount } from "../account/account";
 import {
@@ -551,6 +552,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
   const abbotExt = saved.extensions?.includes("abbe") ?? false;
   const spots = state.phase === "meeple" ? figureSpots(state) : [];
   const bigsExt = saved.extensions?.includes("auberges") ?? false;
+  const tradersExt = saved.extensions?.includes("marchands") ?? false;
   const recallTile = state.phase === "meeple" ? legalRecall(state) : null;
   const recallPoints = (() => {
     if (!recallTile) return 0;
@@ -578,7 +580,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
         onCell={onCell}
         onRotate={rotate}
         onConfirm={confirm}
-        onMeeple={(zone, kind) => act(kind === "abbe" ? { type: "meeple", zone, abbot: true } : kind === "grand" ? { type: "meeple", zone, big: true } : { type: "meeple", zone })}
+        onMeeple={(zone, kind) => act(meepleAction(zone, kind))}
         onPass={() => act({ type: "pass" })}
         onRecall={(tile) => act({ type: "recall", tile })}
         interactive={!aiTurn}
@@ -598,6 +600,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
           aiTurn={aiTurn}
           onRotate={!aiTurn && state.phase === "tile" ? rotate : undefined}
           onOpen={panel.toggle}
+          details={view.on ? null : { abbot: abbotExt, big: bigsExt, traders: tradersExt, finale }}
         />
       )}
 
@@ -651,6 +654,11 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                 </div>
               </div>
             )}
+            {state.bonus && state.phase === "tile" && (
+              <p className="bonus-turn" role="status">
+                <MeepleIcon color={color} size={16} kind="batisseur" /> Tour en plus grâce au bâtisseur
+              </p>
+            )}
             {!aiTurn && state.phase === "tile" && state.tile && (
               <>
                   <p className="hint">
@@ -677,7 +685,11 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                         ? "Posez l'abbé dans le jardin, ou passez."
                         : spots.every((p) => p.kinds[0] === "grand")
                           ? "Posez votre grand meeple sur un des cercles de la tuile, ou passez."
-                          : "Posez un meeple sur un des cercles de la tuile, ou passez."}
+                          : spots.every((p) => p.kinds[0] === "batisseur")
+                            ? "Posez votre bâtisseur sur votre route ou votre ville, ou passez."
+                            : spots.every((p) => p.kinds[0] === "cochon")
+                              ? "Posez votre cochon dans votre pré, ou passez."
+                              : "Posez un meeple sur un des cercles de la tuile, ou passez."}
                 </p>
                 {recallTile && (
                   <button className="recall" onClick={() => act({ type: "recall", tile: recallTile })}
@@ -765,8 +777,29 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                       <MeepleIcon color="var(--muted)" size={13} abbot />
                     </span>
                   )}
+                  {tradersExt && (
+                    <>
+                      <span className={`reserve-abbot${p.builders > 0 && !pendingFigure(finale, i, "builder") ? "" : " away"}`}
+                        title={p.builders > 0 && !pendingFigure(finale, i, "builder") ? "Bâtisseur en réserve" : "Bâtisseur sur le plateau"}>
+                        <MeepleIcon color="var(--muted)" size={14} kind="batisseur" />
+                      </span>
+                      <span className={`reserve-abbot${p.pigs > 0 && !pendingFigure(finale, i, "pig") ? "" : " away"}`}
+                        title={p.pigs > 0 && !pendingFigure(finale, i, "pig") ? "Cochon en réserve" : "Cochon sur le plateau"}>
+                        <MeepleIcon color="var(--muted)" size={15} kind="cochon" />
+                      </span>
+                    </>
+                  )}
                 </span>
                 <span className="score">{score(i)}</span>
+                {tradersExt && GOODS.some((g) => p.goods[g] > 0) && (
+                  <span className="goods" aria-label="Jetons de marchandise">
+                    {GOODS.filter((g) => p.goods[g] > 0).map((g) => (
+                      <span key={g} className={`good good-${g}`} title={`${GOOD_LABEL[g]} : ${p.goods[g]} jeton${p.goods[g] > 1 ? "s" : ""}`}>
+                        <GoodIcon good={g} />{p.goods[g]}
+                      </span>
+                    ))}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -793,7 +826,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                     {ev.players.map((p) => <MeepleIcon key={p} color={playerColor(p)} size={14} />)}
                     {ev.players.map((p) => state.players[p]!.name).join(" et ")}
                   </span>
-                  <span className="what">{KIND_LABEL[ev.kind]}{ev.final ? " (fin)" : ev.recall ? " (abbé rappelé)" : ""}</span>
+                  <span className="what">{ev.good ? `Le plus de ${GOOD_LABEL[ev.good].toLowerCase()}` : KIND_LABEL[ev.kind]}{ev.final ? " (fin)" : ev.recall ? " (abbé rappelé)" : ""}</span>
                   <span className="pts">+{ev.points}</span>
                 </li>
               ))}
@@ -826,7 +859,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
 
       {ending && <EndBanner colors={state.players.map((_, i) => playerColor(i))} />}
       {state.phase === "end" && showEnd && (
-        <EndScreen state={state} gardens={abbotExt} onClose={() => setShowEnd(false)} onHome={onHome} onNew={onNew}
+        <EndScreen state={state} gardens={abbotExt} goods={tradersExt} onClose={() => setShowEnd(false)} onHome={onHome} onNew={onNew}
           onReplay={online ? rematch ?? onReplay : onReplay} replayLabel={online ? rematchLabel : "Rejouer"} replayBusy={rematching}
           reward={<RewardPanel reward={reward} pending={recording} />} />
       )}
@@ -836,8 +869,13 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
 }
 
 /** Quand le panneau est masqué : à qui le tour, la tuile en main, les scores, et de quoi le rouvrir. */
-function MiniBar({ state, scores, rot, aiTurn, onRotate, onOpen }: {
+function MiniBar({ state, scores, rot, aiTurn, onRotate, onOpen, details }: {
   state: GameState; scores: number[]; rot: number; aiTurn: boolean; onRotate?: () => void; onOpen: () => void;
+  /**
+   * En 2D (rien sur la table) : la réserve de chacun, ses figures à part et ses marchandises,
+   * pour tout savoir sans le panneau. En 3D (null), tout cela est déjà posé devant les joueurs.
+   */
+  details: { abbot: boolean; big: boolean; traders: boolean; finale: Finale | null } | null;
 }) {
   const tile = state.phase === "tile" ? state.tile : null;
   const img = tile && <img src={tileUrl(tile)} alt="" style={{ transform: `rotate(${rot * 90}deg)` }} />;
@@ -848,6 +886,11 @@ function MiniBar({ state, scores, rot, aiTurn, onRotate, onOpen }: {
           <MeepleIcon color={playerColor(state.current)} size={18} />
           <strong>{state.players[state.current]!.name}</strong>
           {aiTurn && <span className="dots" aria-label="réfléchit"><i>.</i><i>.</i><i>.</i></span>}
+          {state.bonus && state.phase === "tile" && (
+            <span className="mini-bonus" title="Tour en plus grâce au bâtisseur">
+              <MeepleIcon color={playerColor(state.current)} size={13} kind="batisseur" />+1
+            </span>
+          )}
         </span>
       )}
       {img && (onRotate
@@ -856,12 +899,39 @@ function MiniBar({ state, scores, rot, aiTurn, onRotate, onOpen }: {
       <span className="mini-deck" title="Tuiles dans la pioche">{state.deck.length} tuile{state.deck.length > 1 ? "s" : ""}</span>
       <ul className="mini-scores" aria-label="Scores">
         {state.players.map((p, i) => (
-          <li key={i} title={p.name}><MeepleIcon color={playerColor(i)} size={13} />{scores[i]}</li>
+          <li key={i} title={p.name}>
+            <span className="mini-score"><MeepleIcon color={playerColor(i)} size={13} />{scores[i]}</span>
+            {details && <MiniReserve state={state} i={i} {...details} />}
+          </li>
         ))}
       </ul>
       <SoundButton className="mini-sound" />
       <button className="mini-open" onClick={onOpen} title="Afficher le panneau (P)" aria-label="Afficher le panneau">«</button>
     </div>
+  );
+}
+
+/** Sous le score d'un joueur, dans la barre réduite en 2D : meeples, figures à part et jetons. */
+function MiniReserve({ state, i, abbot, big, traders, finale }: {
+  state: GameState; i: number; abbot: boolean; big: boolean; traders: boolean; finale: Finale | null;
+}) {
+  const p = state.players[i]!;
+  const home = (n: number, away: boolean) => (n > 0 && !away ? "" : " away");
+  return (
+    <span className="mini-reserve">
+      <span title="Meeples en réserve">{p.meeples - pendingMeeples(finale, i)}<MeepleIcon color="var(--muted)" size={10} /></span>
+      {big && <span className={`mini-fig${home(p.bigs, pendingBig(finale, i))}`} title="Grand meeple"><MeepleIcon color="var(--muted)" size={12} /></span>}
+      {abbot && <span className={`mini-fig${home(p.abbots, pendingAbbot(finale, i))}`} title="Abbé"><MeepleIcon color="var(--muted)" size={11} abbot /></span>}
+      {traders && (
+        <>
+          <span className={`mini-fig${home(p.builders, pendingFigure(finale, i, "builder"))}`} title="Bâtisseur"><MeepleIcon color="var(--muted)" size={11} kind="batisseur" /></span>
+          <span className={`mini-fig${home(p.pigs, pendingFigure(finale, i, "pig"))}`} title="Cochon"><MeepleIcon color="var(--muted)" size={12} kind="cochon" /></span>
+          {GOODS.filter((g) => p.goods[g] > 0).map((g) => (
+            <span key={g} title={`${GOOD_LABEL[g]} : ${p.goods[g]}`}><GoodIcon good={g} size={11} />{p.goods[g]}</span>
+          ))}
+        </>
+      )}
+    </span>
   );
 }
 
@@ -874,6 +944,8 @@ interface EndProps {
   state: GameState;
   /** Extension de l'abbé : une colonne pour les jardins. */
   gardens?: boolean;
+  /** Colonne des marchandises (extension marchands et bâtisseurs). */
+  goods?: boolean;
   onClose: () => void;
   onHome: () => void;
   onReplay: () => void | Promise<void>;
@@ -884,7 +956,7 @@ interface EndProps {
   reward?: React.ReactNode;
 }
 
-function EndScreen({ state, gardens = false, onClose, onHome, onReplay, onNew, replayLabel, replayBusy, reward }: EndProps) {
+function EndScreen({ state, gardens = false, goods = false, onClose, onHome, onReplay, onNew, replayLabel, replayBusy, reward }: EndProps) {
   const order = ranking(state);
   const score = (i: number) => state.players[i]!.score;
   const winners = order.filter((i) => score(i) === score(order[0]!));
@@ -909,7 +981,7 @@ function EndScreen({ state, gardens = false, onClose, onHome, onReplay, onNew, r
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Rang</th><th>Joueur</th><th>Routes</th><th>Villes</th><th>Abbayes</th>{gardens && <th>Jardins</th>}<th>Prés</th><th>Total</th></tr>
+              <tr><th>Rang</th><th>Joueur</th><th>Routes</th><th>Villes</th><th>Abbayes</th>{gardens && <th>Jardins</th>}<th>Prés</th>{goods && <th>Marchandises</th>}<th>Total</th></tr>
             </thead>
             <tbody>
               {order.map((i) => {
@@ -924,6 +996,7 @@ function EndScreen({ state, gardens = false, onClose, onHome, onReplay, onNew, r
                     <td>{p.breakdown.abbaye}</td>
                     {gardens && <td>{p.breakdown.jardin}</td>}
                     <td>{p.breakdown.pre}</td>
+                    {goods && <td>{p.breakdown.marchandise ?? 0}</td>}
                     <td className="total">{p.score}</td>
                   </tr>
                 );
@@ -942,3 +1015,4 @@ function EndScreen({ state, gardens = false, onClose, onHome, onReplay, onNew, r
     </div>
   );
 }
+

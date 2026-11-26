@@ -12,7 +12,7 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from "@react-three/fiber"
 import { playDraw, playFlip, playMeeple, playReturn, playTile } from "../sound";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { type FigureKind, type GameState, type PlacedTile, featureInfo, legalPlacements, posKey, tileType } from "../../engine";
+import { type FigureKind, GOODS, type GameState, type Good, type PlacedTile, featureInfo, figureOf, legalPlacements, posKey, reserveOf, tileType } from "../../engine";
 import { figureSpots, recallInfo } from "../figures";
 import { FigureMenu, RecallTag } from "../FigureMenu";
 import { zoneAnchor } from "../anchors";
@@ -20,12 +20,12 @@ import type { BoardProps, Pending } from "../Board";
 import { playerColor } from "../players";
 import { ZoneCard, besideTile, useDelayed } from "../ZoneCard";
 import { meepleCursor } from "../cursors";
-import { ABBOT_PATH, MEEPLE_PATH } from "../Meeple";
-import { pendingAbbot, pendingBig, pendingMeeples } from "../finale";
+import { figurePath } from "../Meeple";
+import { pendingAbbot, pendingBig, pendingFigure, pendingMeeples } from "../finale";
 import { figureGeometry, figureScale, meepleGeometry } from "./meeple";
 import { PileScene } from "./Pile3D";
 import { CELLS, TRACK_SIZE, TrackScene } from "./ScoreTrack3D";
-import { backTexture, edgeTexture, faceTexture, lapTexture } from "./textures";
+import { backTexture, edgeTexture, faceTexture, goodTexture, lapTexture } from "./textures";
 
 const TH = 0.06; // épaisseur d'une tuile
 const MEEPLE = 0.3; // hauteur d'un pion
@@ -529,6 +529,9 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
 
   const layout = useMemo(() => tableLayout(state.board, state.players.length, viewer), [state.board, state.players.length, viewer]);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
+  /** Les figures à part de cette partie : chaque joueur en a une de chaque, en réserve ou sur le plateau. */
+  const inPlay = SPECIALS.filter((k) => state.players.some((p) => reserveOf(p, k) > 0)
+    || Object.values(state.board).some((t) => t.meeple && figureOf(t.meeple) === k));
 
   // Pions en vol : de la réserve à la tuile quand on en pose un, de la tuile à la réserve quand sa
   // zone est évaluée, ou les deux d'affilée quand la tuile même termine la zone (il est rendu aussitôt).
@@ -560,7 +563,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       const back: Array<{ key: string; player: number; out: Pose | null; at: Pose; kind?: Special }> = [];
       for (const [k, t] of Object.entries(before.board)) {
         const now = state.board[k];
-        if (t.meeple && now && !now.meeple && !kept(k)) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone), kind: specialOf(t.meeple) });
+        if (t.meeple && now && !now.meeple && !kept(k)) back.push({ key: k, player: t.meeple.player, out: null, at: tilePose(t, t.meeple.zone, specialOf(t.meeple)), kind: specialOf(t.meeple) });
       }
       // Posé puis rendu dans la même action : on le voit quand même partir et revenir.
       if (lastAction?.type === "meeple" && before.phase === "meeple" && before.lastPlaced) {
@@ -568,12 +571,12 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         if (now && !now.meeple && !back.some((b) => b.key === k)) {
           const kind = specialOf(lastAction);
           // Il partait de la dernière place, la réserve comptant un pion de plus qu'avant le vol.
-          const from = kind ? specialSlot(layout.seats[before.current], kind)
+          const from = kind ? specialSlot(layout.seats[before.current], kind, inPlay)
             : slot(before.current, (before.players[before.current]?.meeples ?? 1), (before.players[before.current]?.meeples ?? 1) - 1);
           if (from && kept(k)) {
             // Dernier pion de la partie : il va sur sa tuile et y attend le décompte.
-            flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(now, lastAction.zone) }], color: playerColor(before.current), player: before.current, returning: false, delay: 0, kind });
-          } else if (from) back.push({ key: k, player: before.current, out: from, at: tilePose(now, lastAction.zone), kind });
+            flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(now, lastAction.zone, kind) }], color: playerColor(before.current), player: before.current, returning: false, delay: 0, kind });
+          } else if (from) back.push({ key: k, player: before.current, out: from, at: tilePose(now, lastAction.zone, kind), kind });
         }
       }
       const counts = new Map<number, number>();
@@ -582,7 +585,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       for (const b of back) {
         if (b.kind) {
           // L'abbé et le grand pion rentrent à leur place, à côté de la réserve.
-          const home = specialSlot(layout.seats[b.player], b.kind);
+          const home = specialSlot(layout.seats[b.player], b.kind, inPlay);
           if (!home) continue;
           const legs: Leg[] = b.out ? [{ from: b.out, to: b.at }, { from: b.at, to: home }] : [{ from: b.at, to: home }];
           flights.current.set(`r:${b.key}`, { legs, color: playerColor(b.player), player: b.player, returning: true, delay: b.out ? 0 : 0.45, kind: b.kind });
@@ -602,9 +605,9 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         if (!t.meeple || before.board[k]?.meeple) continue;
         const n = (state.players[t.meeple.player]?.meeples ?? 0) - pendingMeeples(finale, t.meeple.player) + 1;
         const kind = specialOf(t.meeple);
-        const from = kind ? specialSlot(layout.seats[t.meeple.player], kind) : slot(t.meeple.player, n, n - 1);
+        const from = kind ? specialSlot(layout.seats[t.meeple.player], kind, inPlay) : slot(t.meeple.player, n, n - 1);
         if (!from) continue;
-        flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(t, t.meeple.zone) }], color: playerColor(t.meeple.player), player: t.meeple.player, returning: false, delay: 0, kind });
+        flights.current.set(`o:${k}`, { legs: [{ from, to: tilePose(t, t.meeple.zone, kind) }], color: playerColor(t.meeple.player), player: t.meeple.player, returning: false, delay: 0, kind });
       }
     }
   }
@@ -621,10 +624,10 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
         if (!t) continue;
         const kind = specialOf(m);
         if (kind) {
-          const home = specialSlot(layout.seats[m.player], kind);
+          const home = specialSlot(layout.seats[m.player], kind, inPlay);
           if (!home) continue;
           flights.current.delete(`o:${m.key}`);
-          flights.current.set(`r:${m.key}`, { legs: [{ from: tilePose(t, m.zone), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5, kind });
+          flights.current.set(`r:${m.key}`, { legs: [{ from: tilePose(t, m.zone, kind), to: home }], color: playerColor(m.player), player: m.player, returning: true, delay: 0.5, kind });
           continue;
         }
         const n = (state.players[m.player]?.meeples ?? 0) - pendingMeeples(finale, m.player);
@@ -649,6 +652,12 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
   const homeFlying = (player: number, kind: Special) => [...flights.current.values()].some((f) => f.kind === kind && f.returning && f.player === player);
   const abbotHome = (player: number) => (state.players[player]?.abbots ?? 0) > 0 && !pendingAbbot(finale, player) && !homeFlying(player, "abbe");
   const bigHome = (player: number) => (state.players[player]?.bigs ?? 0) > 0 && !pendingBig(finale, player) && !homeFlying(player, "grand");
+  const builderHome = (player: number) => (state.players[player]?.builders ?? 0) > 0 && !pendingFigure(finale, player, "builder") && !homeFlying(player, "batisseur");
+  const pigHome = (player: number) => (state.players[player]?.pigs ?? 0) > 0 && !pendingFigure(finale, player, "pig") && !homeFlying(player, "cochon");
+  const specialsHome = (player: number): Special[] => [
+    ...(abbotHome(player) ? ["abbe" as const] : []), ...(bigHome(player) ? ["grand" as const] : []),
+    ...(builderHome(player) ? ["batisseur" as const] : []), ...(pigHome(player) ? ["cochon" as const] : []),
+  ];
   const landed = (k: string) => { flights.current.delete(k); setFlightTick((n) => n + 1); };
   const canRotate = interactive && state.phase === "tile";
 
@@ -659,7 +668,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       ref={wrap}
       className="board board-3d"
       style={{ cursor: state.phase === "meeple" && last && hoverZone !== null && meepleZones.includes(hoverZone)
-        ? meepleCursor(color, { lying: tileType(last.typeId).zones[hoverZone]?.type === "pre", abbot: spots.find((p) => p.zone === hoverZone)?.kinds[0] === "abbe" })
+        ? meepleCursor(color, { lying: tileType(last.typeId).zones[hoverZone]?.type === "pre", kind: spots.find((p) => p.zone === hoverZone)?.kinds[0] })
         : hover ? "var(--cur-hand)" : undefined }}
       onPointerDown={onPointerDown}
       onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }}
@@ -708,7 +717,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
           return (
             <Glide key={`r${i}`} x={seat.x} z={seat.z} reduced={reduced}>
               <Reserve rot={seat.rot} left={p.meeples - pendingMeeples(finale, i)} away={incoming(i)} score={scoreOf(i)} reduced={reduced} color={playerColor(i)} current={i === state.current && state.phase !== "end"}
-                abbot={abbotHome(i)} big={bigHome(i)} />
+                specials={specialsHome(i)} inPlay={inPlay} goods={state.trades ? p.goods : undefined} />
             </Glide>
           );
         })}
@@ -1046,9 +1055,12 @@ function meeplePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">, zone: 
   return { x: tile.x + ax / 100, z: tile.y + ay / 100, lying };
 }
 
-/** Figure à part : l'abbé ou le grand pion (un pion ordinaire : undefined). */
-type Special = "abbe" | "grand";
-const specialOf = (m: { abbot?: boolean; big?: boolean }): Special | undefined => (m.abbot ? "abbe" : m.big ? "grand" : undefined);
+/** Figure à part : l'abbé, le grand pion, le bâtisseur ou le cochon (un pion ordinaire : undefined). */
+type Special = Exclude<FigureKind, "pion">;
+const specialOf = (m: { abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean }): Special | undefined => {
+  const k = figureOf(m);
+  return k === "pion" ? undefined : k;
+};
 
 function MeepleBody({ x, z, lying, color, opacity = 1, kind }: { x: number; z: number; lying: boolean; color: string; opacity?: number; kind?: Special }) {
   const material = useMemo(
@@ -1057,11 +1069,11 @@ function MeepleBody({ x, z, lying, color, opacity = 1, kind }: { x: number; z: n
   );
   // Couché : sur le dos, la tête vers le nord, centré sur l'emplacement.
   const size = MEEPLE * figureScale(kind);
-  return lying ? (
+  return lying && kind !== "cochon" ? (
     <mesh geometry={meepleGeometry()} material={material} scale={size}
       position={[x, TH + 0.05, z + size / 2]} rotation={[-Math.PI / 2, 0, 0]} castShadow />
   ) : (
-    <mesh geometry={figureGeometry(kind === "abbe")} material={material} scale={size} position={[x, TH, z]} castShadow />
+    <mesh geometry={figureGeometry(kind)} material={material} scale={size} position={[x, TH, z]} castShadow />
   );
 }
 
@@ -1083,11 +1095,14 @@ function Meeple3D({ tile, zone, color, onOver, onOut, kind }: {
 }
 
 /** La réserve d'un joueur : son plateau de bois, liseré à sa couleur, et ses pions debout. */
-function Reserve({ rot, left, away = 0, score, reduced, color, current, abbot = false, big = false }: {
+function Reserve({ rot, left, away = 0, score, reduced, color, current, specials = [], inPlay = [], goods }: {
   rot: number; left: number; away?: number; score: number; reduced: boolean; color: string; current: boolean;
-  /** L'abbé et le grand pion, debout à gauche du plateau de bois. */
-  abbot?: boolean;
-  big?: boolean;
+  /** Jetons de marchandise gagnés (extension marchands et bâtisseurs), posés devant la réserve. */
+  goods?: Record<Good, number>;
+  /** L'abbé, le grand pion, le bâtisseur, le cochon : debout à gauche du plateau de bois. */
+  specials?: Special[];
+  /** Les figures à part de la partie (leurs places sont gardées même quand elles sont sur le plateau). */
+  inPlay?: readonly Special[];
 }) {
   // Un tour de piste : une tuile « 50 ». Deux tours : on la retourne, « 100 ». Trois : une nouvelle « 50 », etc.
   const laps = Math.floor(score / CELLS);
@@ -1111,19 +1126,71 @@ function Reserve({ rot, left, away = 0, score, reduced, color, current, abbot = 
         <mesh key={k} geometry={meepleGeometry()} material={pawn} scale={MEEPLE}
           position={[(k - (n - 1) / 2) * RESERVE_STEP, 0.04, -0.06]} castShadow />
       ))}
-      {abbot && (
-        <mesh geometry={figureGeometry(true)} material={pawn} scale={MEEPLE * figureScale("abbe")}
-          position={[SPECIAL_DX.abbe, 0, SPECIAL_DZ]} castShadow />
-      )}
-      {big && (
-        <mesh geometry={meepleGeometry()} material={pawn} scale={MEEPLE * figureScale("grand")}
-          position={[SPECIAL_DX.grand, 0, SPECIAL_DZ]} castShadow />
-      )}
+      {specials.map((k) => (
+        <mesh key={k} geometry={figureGeometry(k)} material={pawn} scale={MEEPLE * figureScale(k)}
+          position={[specialDx(k, inPlay), 0, SPECIAL_DZ]} castShadow />
+      ))}
+      {goods && <GoodsCards goods={goods} reduced={reduced} />}
       {Array.from({ length: Math.ceil(laps / 2) }, (_, k) => (
         <LapTile key={k} x={RESERVE_W / 2 + 0.15 + LAP_SIZE / 2 + k * LAP_STEP} hundred={laps >= 2 * k + 2}
           fresh={k >= Math.ceil(lapsAtMount.current / 2)} reduced={reduced} />
       ))}
     </group>
+  );
+}
+
+/** Cartes de marchandise : taille, écart entre deux cartes d'un même éventail, et place de chaque sorte. */
+const CARD = 0.34, CARD_FAN = 0.12, CARD_H = 0.012, CARD_DROP = 0.4;
+/** Chaque sorte a sa rangée, large d'au plus CARD_ROW : au-delà, l'éventail se resserre. */
+const CARD_ROW = 0.78;
+const CARD_X: Record<Good, number> = { vin: -RESERVE_W / 2 + CARD / 2, ble: -RESERVE_W / 2 + CARD / 2 + CARD_ROW, tissu: -RESERVE_W / 2 + CARD / 2 + 2 * CARD_ROW };
+const CARD_Z = RESERVE_D / 2 + 0.3;
+const fanStep = (n: number) => (n > 1 ? Math.min(CARD_FAN, (CARD_ROW - CARD - 0.04) / (n - 1)) : 0);
+
+/**
+ * Les jetons de marchandise d'un joueur, devant sa réserve : une rangée en éventail par sorte
+ * (vin, blé, tissu), toujours à la même place, pour qu'on compte d'un coup d'œil.
+ * Un jeton gagné pendant la partie tombe sur sa rangée.
+ */
+function GoodsCards({ goods, reduced }: { goods: Record<Good, number>; reduced: boolean }) {
+  /** Jetons déjà là quand la partie s'affiche : posés sans animation. */
+  const atMount = useRef(goods);
+  const side = useMemo(() => new THREE.MeshStandardMaterial({ color: "#c9a14e", roughness: 0.8 }), []);
+  const faces = useMemo(() => {
+    const face = (g: Good) => new THREE.MeshStandardMaterial({ map: goodTexture(g), roughness: 0.7 });
+    return { vin: face("vin"), ble: face("ble"), tissu: face("tissu") };
+  }, []);
+  return (
+    <>
+      {GOODS.flatMap((g) => Array.from({ length: goods[g] }, (_, k) => (
+        <GoodCard key={`${g}${k}`} x={CARD_X[g] + k * fanStep(goods[g])} y={CARD_H / 2 + k * 0.003} materials={[side, side, faces[g], side, side, side]}
+          fresh={!reduced && k >= (atMount.current[g] ?? 0)} />
+      )))}
+    </>
+  );
+}
+
+function GoodCard({ x, y, materials, fresh }: { x: number; y: number; materials: THREE.Material[]; fresh: boolean }) {
+  const ref = useRef<THREE.Mesh>(null);
+  const invalidate = useThree((st) => st.invalidate);
+  const start = useRef<number | null>(null);
+  const falling = useRef(fresh);
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.position.y = falling.current ? y + 0.5 : y;
+    if (falling.current) invalidate();
+  }, [y, invalidate]);
+  useFrame(({ clock }) => {
+    const m = ref.current;
+    if (!m || !falling.current) return;
+    start.current ??= clock.elapsedTime;
+    const p = Math.min(1, (clock.elapsedTime - start.current) / CARD_DROP);
+    m.position.y = y + (1 - p * p) * 0.5;
+    if (p >= 1) { falling.current = false; playMeeple(); } else invalidate();
+  });
+  return (
+    <mesh ref={ref} position={[x, y, CARD_Z]} rotation={[0, -0.12, 0]} material={materials} castShadow receiveShadow>
+      <boxGeometry args={[CARD, CARD_H, CARD]} />
+    </mesh>
   );
 }
 
@@ -1229,17 +1296,27 @@ const FLIGHT_TIME = 0.8;
 const STAY = 0.45;
 
 /** Un pion sur sa tuile (comme MeepleBody : couché sur le dos dans un pré, tête au nord). */
-function tilePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">, zone: number): Pose {
-  const { x, z, lying } = meeplePose(tile, zone);
+function tilePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">, zone: number, kind?: Special): Pose {
+  const pose = meeplePose(tile, zone);
+  const { x, z } = pose;
+  const lying = pose.lying && kind !== "cochon";
   return lying ? { x, y: TH + 0.05, z: z + MEEPLE / 2, rot: 0, lying } : { x, y: TH, z, rot: 0, lying };
 }
 
-/** Places du grand pion et de l'abbé : sur la table, à gauche de la réserve. */
-const SPECIAL_DX: Record<Special, number> = { grand: -RESERVE_W / 2 - 0.22, abbe: -RESERVE_W / 2 - 0.56 };
+/** Les figures à part, dans l'ordre où elles se rangent à gauche de la réserve. */
+const SPECIALS: readonly Special[] = ["grand", "abbe", "batisseur", "cochon"];
+/**
+ * Places du grand pion, de l'abbé, du bâtisseur et du cochon : sur la table, à gauche de la réserve,
+ * côte à côte (seulement celles des extensions jouées, `inPlay`).
+ */
+function specialDx(kind: Special, inPlay: readonly Special[]): number {
+  const i = Math.max(0, inPlay.indexOf(kind));
+  return -RESERVE_W / 2 - 0.22 - 0.34 * i - (kind === "cochon" ? 0.06 : 0);
+}
 const SPECIAL_DZ = -0.06;
-function specialSlot(seat: Seat | undefined, kind: Special): Pose | null {
+function specialSlot(seat: Seat | undefined, kind: Special, inPlay: readonly Special[]): Pose | null {
   if (!seat) return null;
-  const dx = SPECIAL_DX[kind], c = Math.cos(seat.rot), sn = Math.sin(seat.rot);
+  const dx = specialDx(kind, inPlay), c = Math.cos(seat.rot), sn = Math.sin(seat.rot);
   return { x: seat.x + dx * c + SPECIAL_DZ * sn, y: 0, z: seat.z - dx * sn + SPECIAL_DZ * c, rot: seat.rot, lying: false };
 }
 
@@ -1296,15 +1373,16 @@ function FlyingMeeple({ flight, onLanded }: { flight: Flight; onLanded: () => vo
     else invalidate();
   });
   return (
-    <mesh ref={ref} geometry={figureGeometry(flight.kind === "abbe")} material={material} scale={MEEPLE * figureScale(flight.kind)}
+    <mesh ref={ref} geometry={figureGeometry(flight.kind)} material={material} scale={MEEPLE * figureScale(flight.kind)}
       position={[first.x, first.y, first.z]} rotation={[first.lying ? -Math.PI / 2 : 0, first.rot, 0, "YXZ"]} castShadow />
   );
 }
 
 /** Rond de l'emplacement, à plat sur la tuile, avec la silhouette du rôle (et le nombre de figures au choix). */
 const spotIcons = new Map<string, THREE.Texture>();
-function spotIcon(color: string, lying: boolean, abbot: boolean, choices: number): THREE.Texture {
-  const key = `${color}|${lying}|${abbot}|${choices}`;
+function spotIcon(color: string, lying: boolean, kind: FigureKind, choices: number): THREE.Texture {
+  if (kind === "cochon") lying = false;
+  const key = `${color}|${lying}|${kind}|${choices}`;
   const hit = spotIcons.get(key);
   if (hit) return hit;
   const c = document.createElement("canvas");
@@ -1315,7 +1393,7 @@ function spotIcon(color: string, lying: boolean, abbot: boolean, choices: number
   g.lineWidth = 9; g.strokeStyle = color; g.stroke();
   g.save();
   g.translate(64, 64); if (lying) g.rotate(-Math.PI / 2); g.scale(0.62, 0.62); g.translate(-50, -50);
-  g.fillStyle = color; g.fill(new Path2D(abbot ? ABBOT_PATH : MEEPLE_PATH));
+  g.fillStyle = color; g.fill(new Path2D(figurePath(kind)));
   g.restore();
   if (choices > 1) {
     g.beginPath(); g.arc(100, 26, 22, 0, Math.PI * 2);
@@ -1338,7 +1416,7 @@ function MeepleSpot({ tile, zone, color, hover, onOver, onOut, onPick, kind, cho
       {!hover && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, TH + 0.006, z]} raycast={() => null}>
           <planeGeometry args={[0.24, 0.24]} />
-          <meshBasicMaterial map={spotIcon(color, lying, kind === "abbe", choices)} transparent depthWrite={false} />
+          <meshBasicMaterial map={spotIcon(color, lying, kind ?? "pion", choices)} transparent depthWrite={false} />
         </mesh>
       )}
       {hover && <MeepleBody x={x} z={z} lying={lying} color={color} opacity={0.85} kind={kind} />}

@@ -95,10 +95,13 @@ SHAPES = {
     "cap_a":  dict(walls=[((0, 0), (90, 64), (160, 74), (200, 0))], close=[]),   # cap qui s'écarte du coin gauche
     "cap_b":  dict(walls=[((0, 0), (40, 74), (110, 64), (200, 0))], close=[]),   # cap qui s'écarte du coin droit
     "angle":  dict(walls=[((200, 0), (140, 40), (40, 140), (0, 200))], close=[(0, 0)]),  # nord + ouest
+    "angle_s": dict(walls=[((200, 0), (120, 30), (30, 120), (0, 200))], close=[(0, 0)]),  # angle moins profond (deux villes face à face)
     "trois":  dict(walls=[((0, 200), (40, 128), (160, 128), (200, 200))], close=[(200, 0), (0, 0)]),
     "cap_r":  dict(walls=[((0, 0), (40, 56), (160, 56), (200, 0))], close=[]),   # cap étroit (à côté d'une rivière)
     "coin":   dict(walls=[((0, 0), (60, 74), (140, 44), (200, 0)), ((0, 200), (40, 120), (130, 64), (200, 0))], close=[]),  # ouest, en pointe jusqu'au coin nord-est
     "bande":  dict(walls=[((0, 0), (60, 62), (140, 62), (200, 0)), ((200, 200), (140, 138), (60, 138), (0, 200))], close=[]),
+    # bande remontée vers le nord, pour laisser la place à une autre ville au sud
+    "bande_n": dict(walls=[((0, 0), (60, 52), (140, 52), (200, 0)), ((200, 146), (140, 108), (60, 108), (0, 146))], close=[]),
 }
 
 def city(shape, k):
@@ -107,13 +110,13 @@ def city(shape, k):
     walls = [tuple(rot(p, k) for p in w) for w in sh["walls"]]
     if shape == "pleine":
         return [(0, 0), (200, 0), (200, 200), (0, 200)], []
-    if shape == "bande":
+    if shape in ("bande", "bande_n"):
         poly = sample(walls[0]) + sample(walls[1])
     elif shape == "coin":
         poly = sample(walls[0]) + sample(walls[1])[::-1]
     elif shape == "trois":
         poly = sample(walls[0]) + [rot(p, k) for p in [(200, 0), (0, 0)]]
-    elif shape == "angle":
+    elif shape in ("angle", "angle_s"):
         poly = sample(walls[0]) + [rot((0, 0), k)]
     else:  # cap : le rempart va d'un coin à l'autre du même côté
         poly = sample(walls[0])
@@ -185,6 +188,34 @@ def shield(x, y):
             f'<path d="{p}" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>'
             f'<path d="{p}" fill="#fff" stroke="{C["blason"]}" stroke-width="2.2"/>'
             f'<path d="M13 0h13v13c0 9-6 15-13 18z" fill="{C["blason"]}"/></g>')
+
+GOODS = dict(vin="#7A3B8F", ble="#E2A72E", tissu="#2E6FB8")
+
+def goods_icon(kind, x, y):
+    """Médaillon de marchandise (extension marchands et bâtisseurs) : grappe, gerbe ou rouleau d'étoffe.
+    (x, y) : centre du médaillon."""
+    s = f'<circle cx="{x+1.5}" cy="{y+2.5}" r="16" fill="{C["rp_o"]}" opacity=".45"/>'
+    s += f'<circle cx="{x}" cy="{y}" r="16" fill="#fff"/><circle cx="{x}" cy="{y}" r="13.5" fill="{C["mur"]}" stroke="{C["bord"]}" stroke-width="2"/>'
+    if kind == "vin":
+        s += f'<path d="M{x} {y-9}c2-3 6-4 9-3c-2 3-5 4-9 3z" fill="{C["arbre"]}"/><path d="M{x} {y-10}v4" stroke="{C["bois"]}" stroke-width="1.6"/>'
+        for dx, dy in ((-5, -4), (0, -4), (5, -4), (-2.5, 0.5), (2.5, 0.5), (0, 5)):
+            s += f'<circle cx="{x+dx}" cy="{y+dy}" r="3" fill="{GOODS["vin"]}"/>'
+        s += f'<circle cx="{x-1}" cy="{y-5}" r="1" fill="#fff" opacity=".6"/>'
+    elif kind == "ble":
+        for a in (-24, 0, 24):
+            s += f'<g transform="rotate({a} {x} {y+10})"><path d="M{x} {y+10}V{y-8}" stroke="{C["bois"]}" stroke-width="1.4"/>'
+            for gy in (-9, -5, -1):
+                s += f'<ellipse cx="{x-2}" cy="{y+gy}" rx="1.7" ry="2.8" fill="{GOODS["ble"]}" transform="rotate(-28 {x-2} {y+gy})"/>'
+                s += f'<ellipse cx="{x+2}" cy="{y+gy}" rx="1.7" ry="2.8" fill="{GOODS["ble"]}" transform="rotate(28 {x+2} {y+gy})"/>'
+            s += "</g>"
+        s += f'<path d="M{x-4} {y+5}h8" stroke="{C["bois_o"]}" stroke-width="2"/>'
+    else:  # tissu : rouleau d'étoffe dont un pan se déroule
+        c, co = GOODS["tissu"], "#23558E"
+        s += f'<path d="M{x-6} {y+2}C{x-2} {y+8} {x+4} {y+4} {x+10} {y+9}L{x+8} {y+2}C{x+3} {y-1} {x-1} {y+1} {x-4} {y-2}z" fill="{C["fl1"]}"/>'
+        s += f'<rect x="{x-9}" y="{y-9}" width="13" height="11" fill="{c}"/>'
+        s += f'<ellipse cx="{x+4}" cy="{y-3.5}" rx="3" ry="5.5" fill="{co}"/><ellipse cx="{x+4}" cy="{y-3.5}" rx="1" ry="2" fill="{C["fl3"]}"/>'
+        s += f'<path d="M{x-9} {y-5}h13M{x-9} {y-1}h13" stroke="{co}" stroke-width="1"/>'
+    return s
 
 def village(cx, cy):
     s = f'<ellipse cx="{cx}" cy="{cy+4}" rx="32" ry="22" fill="{C["ombre"]}"/>'
@@ -529,6 +560,97 @@ AUBERGES = [
          zones=[V([3, 4, 5, 9, 10, 11], True), R([1]), R([7]), P([0], [0]), P([2], [0]), P([6], [0]), P([8], [0])]),
 ]
 
+
+# ---------- extension : marchands et bâtisseurs ----------
+# Villes avec une marchandise (vin, blé, tissu) : celui qui les termine gagne un jeton par symbole.
+def VM(seg, bien): return dict(type="ville", segments=seg, marchandise=bien)
+
+R_GATE_E = "M100 60C100 92 140 100 190 100H215"          # de la porte d'une ville au nord vers l'est
+R_ANGLE_NE_S = "M104 96C100 130 96 160 100 190V215"       # de la porte d'une ville en angle nord-est vers le sud
+R_ANGLE_2_E = "M215 100H190C160 100 142 72 138 56"        # ville en angle nord-ouest, porte haute, vers l'est
+R_ANGLE_2_S = "M100 215V190C100 160 72 142 56 138"        # même ville, porte basse, vers le sud
+R_ABBAYE_O = "M-15 100H20C44 100 50 122 64 124"
+R_ABBAYE_E = "M215 100H180C156 100 150 122 138 124"
+
+def traders_variants(bien, tiles):
+    return [dict(t, id=t["id"].replace("@", bien), nom=t["nom"].replace("@", NOM_BIEN[bien]), bien=(bien, *t["bien"]),
+                 zones=[dict(z, marchandise=bien) if z.get("marchandise") == "@" else z for z in t["zones"]]) for t in tiles]
+
+NOM_BIEN = dict(vin="vin", ble="blé", tissu="tissu")
+
+def M_angle_ouest(n=1): return dict(id="villes-angle-et-ouest-route-@_VVRV", nom="Ville en angle (@) et ville à l'ouest, route de la porte vers le sud", n=n,
+    villes=[("angle", 1), ("cap_r", 3)], routes=[R_ANGLE_NE_S], portes=[(0, 0, 0)], bien=(160, 40),
+    zones=[VM([0, 1, 2, 3, 4, 5], "@"), V([9, 10, 11]), R([7]), P([8], [0, 1]), P([6], [0])])
+def M_trav_route(n=1): return dict(id="ville-traversante-route-@_PVRV", nom="Ville traversante (@), route de la porte vers le sud", n=n,
+    villes=[("bande", 0)], routes=["M100 215V152"], portes=[(0, 1, 2)], bien=(40, 100),
+    zones=[VM([3, 4, 5, 9, 10, 11], "@"), R([7]), P([0, 1, 2], [0]), P([6], [0]), P([8], [0])])
+def M_angle(n=1, ferme=(146, 152)): return dict(id="ville-angle-@_VPPV", nom="Ville en angle (@)", n=n, villes=[("angle", 0)], ferme=ferme, bien=(40, 40),
+    zones=[VM([0, 1, 2, 9, 10, 11], "@"), P([3, 4, 5, 6, 7, 8], [0])])
+def M_angle_2_routes(ferme=None): return dict(id="ville-angle-2-routes-@_VRRV", nom="Ville en angle (@), deux routes jusqu'à ses portes", n=1,
+    villes=[("angle", 0)], routes=[R_ANGLE_2_E, R_ANGLE_2_S], portes_t=[(0, 0, .3, 0), (0, 0, .7, 0)], bien=(40, 40), **({"ferme": ferme} if ferme else {}),
+    zones=[VM([0, 1, 2, 9, 10, 11], "@"), R([4]), R([7]), P([3], [0]), P([5, 6], [0]), P([8], [0])])
+def M_trav(n=1): return dict(id="ville-traversante-@_PVPV", nom="Ville traversante (@)", n=n, villes=[("bande", 0)], bien=(40, 100),
+    zones=[VM([3, 4, 5, 9, 10, 11], "@"), P([0, 1, 2], [0]), P([6, 7, 8], [0])])
+
+MARCHANDS = [
+    dict(id="ville-route-est_VRPP", nom="Ville sur un côté, route de la porte vers l'est", n=1, villes=[("cap", 0)],
+         routes=[R_GATE_E], portes=[(0, 0, -2)], ferme=(58, 152),
+         zones=[V([0, 1, 2]), R([4]), P([3], [0]), P([5, 6, 7, 8, 9, 10, 11], [0])]),
+    dict(id="pont_RRRR", nom="Deux routes qui se croisent sur un pont", n=1, routes=[R_N_S, "M-15 100H215"], pont=(100, 100),
+         zones=[R([1, 7]), R([4, 10]), P([11, 0]), P([2, 3]), P([5, 6]), P([8, 9])]),
+    dict(id="ville-pont-chaumiere_VPRR", nom="Ville sur un côté, route vers le sud, pont et chemin de la chaumière", n=1, villes=[("cap", 0)],
+         routes=["M100 60V215", "M-15 100H140"], portes=[(0, 0, -2)], pont=(100, 100), ferme=(164, 114),
+         zones=[V([0, 1, 2]), R([7]), R([10]), P([11], [0]), P([8, 9]), P([3, 4, 5, 6], [0])]),
+    dict(id="abbaye-3-routes_PRRR", nom="Abbaye au bout de trois routes", n=1, abbaye=True,
+         routes=[R_ABBAYE_O, R_ABBAYE_E, R_ABBAYE],
+         zones=[dict(type="abbaye", segments=[]), R([10]), R([4]), R([7]), P([11, 0, 1, 2, 3]), P([5, 6]), P([8, 9])]),
+    # blé (6)
+    *traders_variants("ble", [
+        M_angle_ouest(),
+        M_trav_route(),
+        dict(id="ville-angle-route-@_VPRV", nom="Ville en angle (@), route de la porte vers le sud", n=2,
+             villes=[("angle", 0)], routes=[R_PORTE_S], portes=[(0, 0, -2)], ferme=(152, 150), bien=(40, 40),
+             zones=[VM([0, 1, 2, 9, 10, 11], "@"), R([7]), P([8], [0]), P([3, 4, 5, 6], [0])]),
+        M_angle(),
+        dict(id="ville-3-cotes-@_VVPV", nom="Ville sur 3 côtés (@)", n=1, villes=[("trois", 0)], bien=(100, 52),
+             zones=[VM([0, 1, 2, 3, 4, 5, 9, 10, 11], "@"), P([6, 7, 8], [0])]),
+    ]),
+    # tissu (5)
+    *traders_variants("tissu", [
+        dict(id="ville-angle-route-@_VVRP", nom="Ville en angle (@), route de la porte vers le sud", n=1,
+             villes=[("angle", 1)], routes=[R_ANGLE_NE_S], portes=[(0, 0, 0)], ferme=(48, 160), bien=(160, 40),
+             zones=[VM([0, 1, 2, 3, 4, 5], "@"), R([7]), P([8, 9, 10, 11], [0]), P([6], [0])]),
+        M_angle_ouest(),
+        dict(id="villes-3-@_VVVV", nom="Trois villes (une avec @) autour d'un pré", n=1,
+             villes=[("angle", 0), ("cap_r", 1), ("cap_r", 2)], bien=(38, 38),
+             zones=[VM([0, 1, 2, 9, 10, 11], "@"), V([3, 4, 5]), V([6, 7, 8]), dict(type="pre", segments=[], villes=[0, 1, 2], centre=[64, 64])]),
+        M_trav(),
+        M_angle_2_routes(),
+    ]),
+    # vin (9)
+    *traders_variants("vin", [
+        dict(id="villes-traversante-et-sud-@_PVVV", nom="Ville traversante (@) et ville au sud", n=1,
+             villes=[("bande_n", 0), ("cap_r", 2)], bien=(40, 78),
+             zones=[VM([3, 4, 5, 9, 10, 11], "@"), V([6, 7, 8]), P([0, 1, 2], [0]), dict(type="pre", segments=[], villes=[0, 1], centre=[22, 74])]),
+        M_trav(),
+        dict(id="ville-traversante-routes-@_RVRV", nom="Ville traversante (@), routes jusqu'aux portes", n=1,
+             villes=[("bande", 0)], routes=["M100 -15V48", "M100 215V152"], portes=[(0, 0, -2), (0, 1, 2)], bien=(40, 100),
+             zones=[VM([3, 4, 5, 9, 10, 11], "@"), R([1]), R([7]), P([0], [0]), P([2], [0]), P([6], [0]), P([8], [0])]),
+        M_trav_route(),
+        M_angle(ferme=(150, 158)),
+        M_angle_2_routes(ferme=(156, 160)),
+        dict(id="ville-3-cotes-route-@_VVRV", nom="Ville sur 3 côtés (@), route de la porte vers le sud", n=1,
+             villes=[("trois", 0)], routes=["M100 150V215"], porte=True, bien=(44, 44),
+             zones=[VM([0, 1, 2, 3, 4, 5, 9, 10, 11], "@"), R([7]), P([6], [0]), P([8], [0])]),
+        dict(id="ville-angle-route-est-@_VRPV", nom="Ville en angle (@), route de l'est jusqu'à la porte", n=1,
+             villes=[("angle", 0)], routes=[R_ANGLE_2_E], portes_t=[(0, 0, .3, 0)], bien=(40, 40),
+             zones=[VM([0, 1, 2, 9, 10, 11], "@"), R([4]), P([3], [0]), P([5, 6, 7, 8], [0])]),
+        dict(id="villes-diagonale-@_VVVV", nom="Deux villes en angle (une avec @), pré en diagonale", n=1,
+             villes=[("angle_s", 0), ("angle_s", 2)], bien=(36, 36),
+             zones=[VM([0, 1, 2, 9, 10, 11], "@"), V([3, 4, 5, 6, 7, 8]), dict(type="pre", segments=[], villes=[0, 1], centre=[50, 50])]),
+    ]),
+]
+
 # ---------- extension : l'abbé et ses jardins ----------
 # 8 tuiles du jeu de base (un exemplaire de chacun de ces types) ont un jardin, comme dans la boîte
 # d'origine récente ; placé à peu près au même endroit, loin du pion des paysans.
@@ -672,6 +794,9 @@ def draw(t):
     for ci, wi, dy in t.get("portes", []):  # portes de ville : (ville, rempart, décalage)
         gx, gy = bez(cities[ci][1][wi], .5)
         b += gate(round(gx), round(gy) + dy)
+    for ci, wi, tt, dy in t.get("portes_t", []):  # (ville, rempart, position sur le rempart 0..1, décalage)
+        gx, gy = bez(cities[ci][1][wi], tt)
+        b += gate(round(gx), round(gy) + dy)
     if t.get("cathedrale"):
         b += f'<g transform="translate(101 84) scale(.76) translate(-104 -86)">{cathedral()}</g>'
     if vil:
@@ -680,6 +805,10 @@ def draw(t):
         b += tower(100, 100)
     if t.get("abbaye"):
         b += f'<g transform="translate({ab[0]} {ab[1]}) scale({ab[2]})">{abbey()}</g>' if t.get("abbaye_pos") else abbey()
+    if t.get("bien"):
+        kind, pos = t["bien"][0], t["bien"][1:]
+        x, y = pos  # agrandi pour rester lisible sur une petite tuile
+        b += f'<g transform="translate({x} {y}) scale(1.3) translate({-x} {-y})">{goods_icon(kind, x, y)}</g>'
     if t.get("blason"):
         poly = cities[0][0]
         for sx, sy in ((12, 10), (162, 10), (12, 84), (162, 84), (87, 84), (150, 84), (24, 80)):
@@ -697,6 +826,7 @@ SETS = {
     "base": (TILES, "Tuiles du jeu de base"),
     "riviere": (RIVIERE, "Extension : la rivière"),
     "auberges": (AUBERGES, "Extension : auberges et cathédrales"),
+    "marchands": (MARCHANDS, "Extension : marchands et bâtisseurs"),
     "abbe": (ABBE, "Extension : l'abbé et ses jardins (tuiles du jeu de base avec jardin)"),
 }
 

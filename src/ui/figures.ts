@@ -1,9 +1,10 @@
 /**
  * Où le joueur peut poser une figure sur la tuile qu'il vient de poser, et lesquelles : ses pions,
- * son grand pion (auberges et cathédrales) et l'abbé (extension de l'abbé). Un emplacement où
+ * son grand pion (auberges et cathédrales), l'abbé (extension de l'abbé), le bâtisseur et le cochon
+ * (marchands et bâtisseurs). Un emplacement où
  * plusieurs figures peuvent aller propose le choix au clic (FigureMenu).
  */
-import { type FigureKind, type GameState, legalAbbot, legalBig, legalMeeples, legalRecall, surroundingCount } from "../engine";
+import { type FigureKind, type GameState, legalAbbot, legalBig, legalBuilder, legalMeeples, legalPig, legalRecall, surroundingCount } from "../engine";
 
 export interface FigureSpot {
   zone: number;
@@ -20,6 +21,8 @@ export function figureSpots(state: GameState): FigureSpot[] {
   add(legalMeeples(state), "pion");
   add(legalBig(state), "grand");
   add(legalAbbot(state), "abbe");
+  add(legalBuilder(state), "batisseur");
+  add(legalPig(state), "cochon");
   return [...by].sort((a, b) => a[0] - b[0]).map(([zone, kinds]) => ({ zone, kinds }));
 }
 
@@ -32,4 +35,8 @@ export function recallInfo(state: GameState): { tile: string; zone: number; poin
   return { tile, zone: m.zone, points: 1 + surroundingCount(state.board, x, y) };
 }
 
-export const FIGURE_LABEL: Record<FigureKind, string> = { pion: "Meeple", grand: "Grand meeple", abbe: "Abbé" };
+export const FIGURE_LABEL: Record<FigureKind, string> = { pion: "Meeple", grand: "Grand meeple", abbe: "Abbé", batisseur: "Bâtisseur", cochon: "Cochon" };
+
+/** L'action de poser une figure. */
+export const meepleAction = (zone: number, kind: FigureKind) =>
+  ({ type: "meeple" as const, zone, ...(kind === "abbe" ? { abbot: true } : kind === "grand" ? { big: true } : kind === "batisseur" ? { builder: true } : kind === "cochon" ? { pig: true } : {}) });

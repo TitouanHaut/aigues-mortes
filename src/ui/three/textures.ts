@@ -138,3 +138,60 @@ export function lapTexture(value: 50 | 100): THREE.Texture {
   laps.set(value, t);
   return t;
 }
+
+const goodCards = new Map<string, THREE.Texture>();
+
+/**
+ * Carte de marchandise (extension marchands et bâtisseurs) : carton crème à liseré doré,
+ * avec la grappe, la gerbe ou le rouleau d'étoffe des tuiles.
+ */
+export function goodTexture(kind: "vin" | "ble" | "tissu"): THREE.Texture {
+  const done = goodCards.get(kind);
+  if (done) return done;
+  const [c, g] = canvas(256, 256);
+  g.fillStyle = "#f6e9c8";
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 200; i++) {
+    g.fillStyle = i % 2 ? "rgba(255,255,255,.08)" : "rgba(120,80,20,.05)";
+    g.fillRect((i * 67) % 256, (i * 41 + (i >> 2) * 13) % 256, 5, 3);
+  }
+  g.strokeStyle = "#c9a14e";
+  g.lineWidth = 12;
+  g.strokeRect(14, 14, 228, 228);
+  g.strokeStyle = "#8a6526";
+  g.lineWidth = 3;
+  g.strokeRect(30, 30, 196, 196);
+  g.save();
+  g.translate(128, 128);
+  g.scale(7.5, 7.5);
+  if (kind === "vin") {
+    g.fillStyle = "#3F9A48";
+    g.beginPath(); g.moveTo(0, -9); g.bezierCurveTo(2, -12, 6, -13, 9, -12); g.bezierCurveTo(7, -9, 4, -8, 0, -9); g.fill();
+    g.strokeStyle = "#8A5528"; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, -10); g.lineTo(0, -6); g.stroke();
+    g.fillStyle = "#7A3B8F";
+    for (const [x, y] of [[-5, -4], [0, -4], [5, -4], [-2.5, 0.5], [2.5, 0.5], [0, 5]] as const) {
+      g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+    }
+  } else if (kind === "ble") {
+    for (const a of [-0.42, 0, 0.42]) {
+      g.save(); g.translate(0, 10); g.rotate(a); g.translate(0, -10);
+      g.strokeStyle = "#8A5528"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, 10); g.lineTo(0, -8); g.stroke();
+      g.fillStyle = "#E2A72E";
+      for (const y of [-9, -5, -1]) for (const s of [-1, 1]) {
+        g.beginPath(); g.ellipse(2 * s, y, 1.7, 2.8, s * 0.49, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+    g.strokeStyle = "#6E431E"; g.lineWidth = 2; g.beginPath(); g.moveTo(-4, 5); g.lineTo(4, 5); g.stroke();
+  } else {
+    g.fillStyle = "#E8404A";
+    g.beginPath(); g.moveTo(-6, 2); g.bezierCurveTo(-2, 8, 4, 4, 10, 9); g.lineTo(8, 2); g.bezierCurveTo(3, -1, -1, 1, -4, -2); g.closePath(); g.fill();
+    g.fillStyle = "#2E6FB8"; g.fillRect(-9, -9, 13, 11);
+    g.fillStyle = "#23558E"; g.beginPath(); g.ellipse(4, -3.5, 3, 5.5, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#F2C14E"; g.beginPath(); g.ellipse(4, -3.5, 1, 2, 0, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  const tex = toTexture(c);
+  goodCards.set(kind, tex);
+  return tex;
+}

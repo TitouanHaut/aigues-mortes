@@ -1,0 +1,1311 @@
+{
+  "description": "Extension : marchands et bâtisseurs d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
+  "total_exemplaires": 24,
+  "tuiles": [
+    {
+      "id": "ville-route-est_VRPP",
+      "nom": "Ville sur un côté, route de la porte vers l'est",
+      "fichier": "ville-route-est_VRPP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "P",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pont_RRRR",
+      "nom": "Deux routes qui se croisent sur un pont",
+      "fichier": "pont_RRRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "R",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "route",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            4,
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "ville-pont-chaumiere_VPRR",
+      "nom": "Ville sur un côté, route vers le sud, pont et chemin de la chaumière",
+      "fichier": "ville-pont-chaumiere_VPRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "abbaye-3-routes_PRRR",
+      "nom": "Abbaye au bout de trois routes",
+      "fichier": "abbaye-3-routes_PRRR.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "R",
+        "S": "R",
+        "O": "R"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "abbaye",
+          "segments": []
+        },
+        {
+          "type": "route",
+          "segments": [
+            10
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            11,
+            0,
+            1,
+            2,
+            3
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "villes-angle-et-ouest-route-ble_VVRV",
+      "nom": "Ville en angle (blé) et ville à l'ouest, route de la porte vers le sud",
+      "fichier": "villes-angle-et-ouest-route-ble_VVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "marchandise": "ble"
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante-route-ble_PVRV",
+      "nom": "Ville traversante (blé), route de la porte vers le sud",
+      "fichier": "ville-traversante-route-ble_PVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "ble"
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route-ble_VPRV",
+      "nom": "Ville en angle (blé), route de la porte vers le sud",
+      "fichier": "ville-angle-route-ble_VPRV.svg",
+      "exemplaires": 2,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "ble"
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-ble_VPPV",
+      "nom": "Ville en angle (blé)",
+      "fichier": "ville-angle-ble_VPPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "ble"
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-3-cotes-ble_VVPV",
+      "nom": "Ville sur 3 côtés (blé)",
+      "fichier": "ville-3-cotes-ble_VVPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "ble"
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route-tissu_VVRP",
+      "nom": "Ville en angle (tissu), route de la porte vers le sud",
+      "fichier": "ville-angle-route-tissu_VVRP.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "R",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "marchandise": "tissu"
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-angle-et-ouest-route-tissu_VVRV",
+      "nom": "Ville en angle (tissu) et ville à l'ouest, route de la porte vers le sud",
+      "fichier": "villes-angle-et-ouest-route-tissu_VVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "marchandise": "tissu"
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0,
+            1
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-3-tissu_VVVV",
+      "nom": "Trois villes (une avec tissu) autour d'un pré",
+      "fichier": "villes-3-tissu_VVVV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "tissu"
+        },
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [],
+          "villes": [
+            0,
+            1,
+            2
+          ],
+          "centre": [
+            64,
+            64
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante-tissu_PVPV",
+      "nom": "Ville traversante (tissu)",
+      "fichier": "ville-traversante-tissu_PVPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "tissu"
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-2-routes-tissu_VRRV",
+      "nom": "Ville en angle (tissu), deux routes jusqu'à ses portes",
+      "fichier": "ville-angle-2-routes-tissu_VRRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "tissu"
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-traversante-et-sud-vin_PVVV",
+      "nom": "Ville traversante (vin) et ville au sud",
+      "fichier": "villes-traversante-et-sud-vin_PVVV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "ville",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [],
+          "villes": [
+            0,
+            1
+          ],
+          "centre": [
+            22,
+            74
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante-vin_PVPV",
+      "nom": "Ville traversante (vin)",
+      "fichier": "ville-traversante-vin_PVPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante-routes-vin_RVRV",
+      "nom": "Ville traversante (vin), routes jusqu'aux portes",
+      "fichier": "ville-traversante-routes-vin_RVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "R",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "route",
+          "segments": [
+            1
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-traversante-route-vin_PVRV",
+      "nom": "Ville traversante (vin), route de la porte vers le sud",
+      "fichier": "ville-traversante-route-vin_PVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "P",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-vin_VPPV",
+      "nom": "Ville en angle (vin)",
+      "fichier": "ville-angle-vin_VPPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "P",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-2-routes-vin_VRRV",
+      "nom": "Ville en angle (vin), deux routes jusqu'à ses portes",
+      "fichier": "ville-angle-2-routes-vin_VRRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-3-cotes-route-vin_VVRV",
+      "nom": "Ville sur 3 côtés (vin), route de la porte vers le sud",
+      "fichier": "ville-3-cotes-route-vin_VVRV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "R",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "route",
+          "segments": [
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ville-angle-route-est-vin_VRPV",
+      "nom": "Ville en angle (vin), route de l'est jusqu'à la porte",
+      "fichier": "ville-angle-route-est-vin_VRPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "R",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "route",
+          "segments": [
+            4
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3
+          ],
+          "villes": [
+            0
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-diagonale-vin_VVVV",
+      "nom": "Deux villes en angle (une avec vin), pré en diagonale",
+      "fichier": "villes-diagonale-vin_VVVV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            9,
+            10,
+            11
+          ],
+          "marchandise": "vin"
+        },
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [],
+          "villes": [
+            0,
+            1
+          ],
+          "centre": [
+            50,
+            50
+          ]
+        }
+      ]
+    }
+  ]
+}

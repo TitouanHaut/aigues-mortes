@@ -3,7 +3,7 @@
  * Une tuile mesure 100 unités. Glisser pour se déplacer, molette pour zoomer.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { type Action, type GameState, featureInfo, legalPlacements, posKey, tileType } from "../engine";
+import { type Action, type GameState, featureInfo, figureOf, legalPlacements, posKey, tileType } from "../engine";
 import { figureSpots, recallInfo } from "./figures";
 import { FigureMenu, RecallTag } from "./FigureMenu";
 import type { FigureKind } from "../engine";
@@ -346,7 +346,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
               <g key={`m${k}`} className="placed-meeple"
                 onPointerEnter={() => setHoverMeeple(k)} onPointerLeave={() => setHoverMeeple(null)}>
                 <circle cx={t.x * T + ax} cy={t.y * T + ay} r={13} fill="transparent" />
-                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} abbot={m.abbot} big={m.big} />
+                <MeepleMark x={t.x * T + ax} y={t.y * T + ay} size={22} color={playerColor(m.player)} lying={lying} kind={figureOf(m)} />
               </g>
             );
           })}
@@ -355,11 +355,10 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
             const kind = kinds[0]!;
             const [ax, ay] = zoneAnchor(last.typeId, z, last.rot);
             const lying = tileType(last.typeId).zones[z]!.type === "pre";
-            const abbot = kind === "abbe";
             const x = last.x * T + ax, y = last.y * T + ay;
             const focused = focusZone === z;
             return (
-              <g key={`z${z}`} className={`meeple-spot${armed === z ? " armed" : ""}`} style={{ cursor: meepleCursor(color, { lying, abbot }) }}
+              <g key={`z${z}`} className={`meeple-spot${armed === z ? " armed" : ""}`} style={{ cursor: meepleCursor(color, { lying, kind }) }}
                 onPointerEnter={(e) => { if (e.pointerType !== "touch") setHoverZone(z); }} onPointerLeave={() => setHoverZone(null)}
                 onPointerDown={(e) => { lastPointer.current = e.pointerType; e.stopPropagation(); }}
                 onClick={(e) => { e.stopPropagation(); pick(z, kinds); }}>
@@ -367,7 +366,7 @@ export function Board({ state, rot, pending, popups, onCell, onRotate, onConfirm
                 {/* Rond plus large que le dessin, pour viser facilement, avec la silhouette du rôle. */}
                 <circle cx={x} cy={y} r={16} fill="transparent" />
                 <circle cx={x} cy={y} r={13} className="spot-disc" style={{ stroke: color }} />
-                <MeepleMark x={x} y={y} size={focused ? 22 : 15} color={color} lying={lying} abbot={abbot} big={kind === "grand"} opacity={focused ? 0.95 : 0.8} />
+                <MeepleMark x={x} y={y} size={focused ? 22 : 15} color={color} lying={lying} kind={kind} opacity={focused ? 0.95 : 0.8} />
                 {kinds.length > 1 && (
                   <g>
                     <circle cx={x + 11} cy={y - 11} r={6.5} style={{ fill: color }} stroke="#fff" strokeWidth={1.5} />
