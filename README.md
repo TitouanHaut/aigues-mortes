@@ -2,6 +2,8 @@
 
 # Aigues-Mortes
 
+**Français** · [English](README.en.md)
+
 **Jeu de pose de tuiles médiéval pour le navigateur : 3D, IA, multijoueur en ligne et cinq extensions.**
 
 Posez les tuiles, tracez les routes, élevez les remparts des villes et placez vos pions là où ils rapporteront le plus.
