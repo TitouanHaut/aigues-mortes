@@ -32,6 +32,7 @@ Posez les tuiles, tracez les routes, élevez les remparts des villes et placez v
 - [Points techniques](#points-techniques)
 - [Lancer le projet](#lancer-le-projet)
 - [Structure du dépôt](#structure-du-dépôt)
+- [Licence](#licence)
 
 ## En bref
 
@@ -229,6 +230,10 @@ scripts/      Préparation des illustrations, tournoi d'IA
 SPEC.md       Spécification fonctionnelle et technique
 DESIGN.md     Direction artistique : couleurs, typographie, style des tuiles
 ```
+
+## Licence
+
+Le code est sous [licence MIT](LICENSE). Les illustrations du jeu (images des tuiles et des marchandises) restent sous tous droits réservés : voir [design/LICENSE.md](design/LICENSE.md).
 
 ---
 

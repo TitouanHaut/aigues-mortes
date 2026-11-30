@@ -33,6 +33,7 @@ Lay tiles, extend roads, raise city walls and place your pieces where they will 
 - [Technical highlights](#technical-highlights)
 - [Getting started](#getting-started)
 - [Repository layout](#repository-layout)
+- [License](#license)
 
 ## Overview
 
@@ -230,6 +231,10 @@ scripts/      Artwork preparation, AI tournament
 SPEC.md       Functional and technical specification (French)
 DESIGN.md     Art direction: colours, typography, tile style (French)
 ```
+
+## License
+
+The code is under the [MIT licence](LICENSE). The game's artwork (tile and goods images) is all rights reserved: see [design/LICENSE.md](design/LICENSE.md).
 
 ---
 
