@@ -92,8 +92,8 @@ Le projet est écrit seul, de la spécification au rendu 3D :
 </table>
 
 <p align="center">
-  <img src="docs/captures/tuiles.jpg" alt="Huit tuiles peintes : ville, abbaye, lac, collégiale, ville à blason, ornithoptère, jardin, rivière" width="900"><br>
-  <sub>Quelques tuiles peintes du jeu de base et des extensions</sub>
+  <img src="docs/captures/tuiles.jpg" alt="Huit tuiles illustrées : ville, abbaye, lac, collégiale, ville à blason, ornithoptère, jardin, rivière" width="900"><br>
+  <sub>Quelques tuiles illustrées du jeu de base et des extensions</sub>
 </p>
 
 ## Architecture
@@ -163,7 +163,7 @@ flowchart TD
 <summary><b>Chaîne de production des illustrations</b></summary>
 
 - **Tuiles en SVG** : un générateur Python (`design/tiles/generateur.py`) dessine chaque tuile à partir de sa description et écrit le `tuiles.json` du moteur. Une seule source fait le dessin et les règles.
-- **Tuiles peintes** : `scripts/tuiles-png.py` prépare les illustrations peintes en WebP. Il mesure où chaque route et chaque rivière sort de la tuile, puis **déforme localement l'image** (maillage, `Image.MESH`) pour que la sortie tombe exactement au milieu du bord. Les routes se raccordent donc d'une tuile à l'autre, à 0,5 % près.
+- **Tuiles illustrées** : `scripts/tuiles-png.py` prépare les illustrations en WebP. Il mesure où chaque route et chaque rivière sort de la tuile, puis **déforme localement l'image** (maillage, `Image.MESH`) pour que la sortie tombe exactement au milieu du bord. Les routes se raccordent donc d'une tuile à l'autre, à 0,5 % près.
 - **Emplacements des pions** : ils sont calculés automatiquement dans chaque pré, à partir des pixels d'herbe de l'illustration. Un éditeur intégré (`?ancres`) permet de les corriger à la main, et un plugin Vite enregistre les corrections dans le dépôt.
 </details>
 
@@ -211,7 +211,7 @@ cp .env.example .env
 | `npm run typecheck` | Vérifie les types TypeScript |
 | `npm run build` | Vérifie les types et construit la version de production dans `dist/` |
 | `npm run tournoi -- medium hard 16 400` | Fait s'affronter deux niveaux d'IA (niveaux, nombre de parties, temps de réflexion en ms) |
-| `python3 scripts/tuiles-png.py` | Prépare les tuiles peintes pour le jeu (Python 3 et Pillow) |
+| `python3 scripts/tuiles-png.py` | Prépare les tuiles illustrées pour le jeu (Python 3 et Pillow) |
 
 ## Structure du dépôt
 
@@ -224,7 +224,7 @@ src/
   ui/         Interface React : plateau 2D, menus, règle, sons
     three/    Table 3D : plateau, pioche, piste de score, pions
 design/
-  tiles/      Une extension par dossier : tuiles.json, SVG, illustrations peintes
+  tiles/      Une extension par dossier : tuiles.json, SVG, illustrations
 scripts/      Préparation des illustrations, tournoi d'IA
 SPEC.md       Spécification fonctionnelle et technique
 DESIGN.md     Direction artistique : couleurs, typographie, style des tuiles

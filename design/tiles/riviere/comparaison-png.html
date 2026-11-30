@@ -33,18 +33,18 @@
 <div class="g" id="g"></div>
 <script>
 const T = [
-  ["riviere-source_RRAP","Source de la rivière et route courbe (tuile de départ)",1,"Meshy_AI_tile_river_bridge_waterfall_road.png","La route passe sur un petit pont au-dessus de la source. Les bords restent justes (route au nord et à l'est, eau au sud)."],
-  ["riviere-ville-pont_VARA","Ville, rivière et route sur un pont",1,"Meshy_AI_tile_city_gate_river_bridge_road.png"],
-  ["riviere-2-villes_VAVA","Rivière entre deux villes",1,"Meshy_AI_tile_river_separating_two_cities.png"],
-  ["riviere-droite_APAP","Rivière droite",1,"Meshy_AI_tile_river_s_curve_meander.png"],
-  ["riviere-droite-grange_APAP","Rivière droite et grange",1,"Meshy_AI_tile_river_vertical_barn_topright.png","Tuile à part depuis qu'elle a son propre dessin (avant : 2e exemplaire de la rivière droite)."],
-  ["riviere-ville-angle_VVAA","Ville en angle et rivière courbe",1,"Meshy_AI_tile_river_along_large_city.png"],
-  ["riviere-courbe_APPA","Rivière courbe (variante utilisée)",2,"Meshy_AI_tile_river_bend_cottage_bottomright.png"],
-  ["riviere-courbe_APPA","Rivière courbe (variante 2, pas encore utilisée)",2,"Meshy_AI_tile_farm_crop_river_island.png","Dessinée tournée de 180° (eau à l'est et au sud). Affichée ici remise à l'endroit, le script la tournera si on l'utilise.",2],
-  ["riviere-abbaye-pont_PARA","Abbaye, rivière et route sur un pont",1,"Meshy_AI_tile_abbey_river_bridge.png"],
-  ["riviere-route-courbe_RAAR","Route courbe et rivière courbe",1,"Meshy_AI_tile_road_curve_river_island.png"],
-  ["riviere-pont_ARAR","Rivière et route sur un pont",1,"Meshy_AI_tile_river_stone_bridge_village.png"],
-  ["riviere-lac_APPP","Lac et abbaye (fin de la rivière)",1,"Meshy_AI_tile_abbey_lake_river_source.png"],
+  ["riviere-source_RRAP","Source de la rivière et route courbe (tuile de départ)",1,"tile_river_bridge_waterfall_road.png","La route passe sur un petit pont au-dessus de la source. Les bords restent justes (route au nord et à l'est, eau au sud)."],
+  ["riviere-ville-pont_VARA","Ville, rivière et route sur un pont",1,"tile_city_gate_river_bridge_road.png"],
+  ["riviere-2-villes_VAVA","Rivière entre deux villes",1,"tile_river_separating_two_cities.png"],
+  ["riviere-droite_APAP","Rivière droite",1,"tile_river_s_curve_meander.png"],
+  ["riviere-droite-grange_APAP","Rivière droite et grange",1,"tile_river_vertical_barn_topright.png","Tuile à part depuis qu'elle a son propre dessin (avant : 2e exemplaire de la rivière droite)."],
+  ["riviere-ville-angle_VVAA","Ville en angle et rivière courbe",1,"tile_river_along_large_city.png"],
+  ["riviere-courbe_APPA","Rivière courbe (variante utilisée)",2,"tile_river_bend_cottage_bottomright.png"],
+  ["riviere-courbe_APPA","Rivière courbe (variante 2, pas encore utilisée)",2,"tile_farm_crop_river_island.png","Dessinée tournée de 180° (eau à l'est et au sud). Affichée ici remise à l'endroit, le script la tournera si on l'utilise.",2],
+  ["riviere-abbaye-pont_PARA","Abbaye, rivière et route sur un pont",1,"tile_abbey_river_bridge.png"],
+  ["riviere-route-courbe_RAAR","Route courbe et rivière courbe",1,"tile_road_curve_river_island.png"],
+  ["riviere-pont_ARAR","Rivière et route sur un pont",1,"tile_river_stone_bridge_village.png"],
+  ["riviere-lac_APPP","Lac et abbaye (fin de la rivière)",1,"tile_abbey_lake_river_source.png"],
 ];
 const g = document.getElementById('g');
 const edges = id => { const c = id.split('_').pop(); return `<span class="edge n">${c[0]}</span><span class="edge e">${c[1]}</span><span class="edge s">${c[2]}</span><span class="edge o">${c[3]}</span>`; };

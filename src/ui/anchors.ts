@@ -40,7 +40,7 @@ export const MANUAL = overrideData as unknown as Overrides;
 
 /**
  * Tuile de base dont une tuile avec jardin reprend les emplacements : seulement si elle n'a pas
- * sa propre illustration peinte (sinon le dessin diffère et elle a ses propres emplacements).
+ * sa propre illustration en image (sinon le dessin diffère et elle a ses propres emplacements).
  */
 export const inheritsFrom = (t: TileType): string | undefined => (t.base && !isPainted(t.id) ? t.base : undefined);
 

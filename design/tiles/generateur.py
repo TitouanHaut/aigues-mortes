@@ -713,7 +713,7 @@ ORNITHOPTERES = [
 
 # ---------- extension : le prieur et ses jardins ----------
 # 8 tuiles du jeu de base (un exemplaire de chacun de ces types) ont un jardin, comme dans la boîte
-# d'origine récente ; centre calé sur le potager des illustrations peintes.
+# d'origine récente ; centre calé sur le potager des illustrations.
 # (type de base, exemplaires avec jardin, centre du jardin en pixels sur 200)
 JARDINS = [
     ("ville-1-cote_VPPP", 1, (68, 112)),
@@ -725,7 +725,7 @@ JARDINS = [
     ("route-droite_RPRP", 1, (54, 124)),
     ("route-courbe_PPRR", 1, (136, 44)),
     # avec la rivière : une des deux rivières courbes, jardin dans le coin opposé au virage
-    ("riviere-courbe_APPA", 1, (134, 144)),  # sur le potager de l'illustration peinte
+    ("riviere-courbe_APPA", 1, (134, 144)),  # sur le potager de l'illustration
     # avec les tavernes et collégiales
     ("auberge-route-droite_PRPR", 1, (128, 144)),
     ("villes-4-cotes_VVVV", 1, (104, 100, .85)),

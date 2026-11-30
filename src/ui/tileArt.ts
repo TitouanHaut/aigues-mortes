@@ -1,7 +1,7 @@
 /**
- * URL de l'illustration de chaque type de tuile. Les illustrations peintes
+ * URL de l'illustration de chaque type de tuile. Les illustrations en image
  * (design/tiles/<dossier>/jeu/*.webp, préparées par scripts/tuiles-png.py) passent
- * avant les SVG ; une tuile sans version peinte garde son SVG.
+ * avant les SVG ; une tuile sans illustration en image garde son SVG.
  */
 const svgs = import.meta.glob("../../design/tiles/{base,riviere,abbe,auberges,marchands,ornithopteres}/*.svg", {
   eager: true,
@@ -17,7 +17,7 @@ const painted = import.meta.glob("../../design/tiles/*/jeu/*.webp", {
 
 const FOLDERS = ["base", "riviere", "auberges", "marchands", "ornithopteres", "abbe"];
 
-/** La tuile a sa propre illustration peinte (et pas seulement un SVG). */
+/** La tuile a sa propre illustration en image (et pas seulement un SVG). */
 export const isPainted = (typeId: string): boolean =>
   FOLDERS.some((f) => painted[`../../design/tiles/${f}/jeu/${typeId}.webp`] !== undefined);
 

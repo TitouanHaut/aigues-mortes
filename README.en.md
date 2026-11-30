@@ -93,8 +93,8 @@ I built it on my own, from the specification to the 3D rendering:
 </table>
 
 <p align="center">
-  <img src="docs/captures/tuiles.jpg" alt="Eight painted tiles: city, monastery, lake, collegiate church, city with coat of arms, ornithopter, garden, river" width="900"><br>
-  <sub>A few painted tiles from the base game and the expansions</sub>
+  <img src="docs/captures/tuiles.jpg" alt="Eight illustrated tiles: city, monastery, lake, collegiate church, city with coat of arms, ornithopter, garden, river" width="900"><br>
+  <sub>A few illustrated tiles from the base game and the expansions</sub>
 </p>
 
 ## Architecture
@@ -164,7 +164,7 @@ flowchart TD
 <summary><b>Artwork pipeline</b></summary>
 
 - **SVG tiles**: a Python generator (`design/tiles/generateur.py`) draws each tile from its description and writes the engine's `tuiles.json`. A single source drives both the artwork and the rules.
-- **Painted tiles**: `scripts/tuiles-png.py` prepares the painted artwork as WebP. It measures where each road and river leaves the tile, then **locally warps the image** (mesh transform, `Image.MESH`) so the exit lands exactly in the middle of the edge. Roads therefore line up from one tile to the next, to within 0.5 %.
+- **Illustrated tiles**: `scripts/tuiles-png.py` prepares the tile artwork as WebP. It measures where each road and river leaves the tile, then **locally warps the image** (mesh transform, `Image.MESH`) so the exit lands exactly in the middle of the edge. Roads therefore line up from one tile to the next, to within 0.5 %.
 - **Piece positions**: they are computed automatically in each field from the grass pixels of the artwork. A built-in editor (`?ancres`) lets you adjust them by hand, and a Vite plugin writes the corrections back to the repository.
 </details>
 
@@ -212,7 +212,7 @@ cp .env.example .env
 | `npm run typecheck` | Checks TypeScript types |
 | `npm run build` | Checks types and builds the production version into `dist/` |
 | `npm run tournoi -- medium hard 16 400` | Pits two AI levels against each other (levels, number of games, thinking time in ms) |
-| `python3 scripts/tuiles-png.py` | Prepares the painted tiles for the game (Python 3 and Pillow) |
+| `python3 scripts/tuiles-png.py` | Prepares the illustrated tiles for the game (Python 3 and Pillow) |
 
 ## Repository layout
 
@@ -225,7 +225,7 @@ src/
   ui/         React interface: 2D board, menus, rules, sounds
     three/    3D table: board, draw pile, score track, pieces
 design/
-  tiles/      One folder per expansion: tuiles.json, SVG, painted artwork
+  tiles/      One folder per expansion: tuiles.json, SVG, illustrations
 scripts/      Artwork preparation, AI tournament
 SPEC.md       Functional and technical specification (French)
 DESIGN.md     Art direction: colours, typography, tile style (French)

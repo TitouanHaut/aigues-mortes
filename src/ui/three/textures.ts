@@ -1,5 +1,5 @@
 /**
- * Textures des tuiles en 3D : la face (l'illustration, peinte ou SVG, rendue dans un canvas), le dos et la tranche.
+ * Textures des tuiles en 3D : la face (l'illustration, image ou SVG, rendue dans un canvas), le dos et la tranche.
  * Tout est dessiné ici, aucune image externe.
  */
 import * as THREE from "three";
@@ -144,7 +144,7 @@ export function lapTexture(value: 50 | 100): THREE.Texture {
 const goodCards = new Map<string, THREE.Texture>();
 
 /**
- * Carte de marchandise (extension sel et négoce) : carton crème, avec le jeton peint
+ * Carte de marchandise (extension sel et négoce) : carton crème, avec le jeton illustré
  * (tonneau, gerbe ou étoffe) au milieu. Le jeton se dessine dès que son image est chargée.
  */
 export function goodTexture(kind: Good): THREE.Texture {

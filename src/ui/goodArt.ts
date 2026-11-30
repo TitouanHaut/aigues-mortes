@@ -1,5 +1,5 @@
 /**
- * Icônes peintes des marchandises (extension sel et négoce), préparées par
+ * Icônes illustrées des marchandises (extension sel et négoce), préparées par
  * scripts/marchandises-png.py dans design/marchandises/jeu/ : jeton en forme de maison, fond transparent.
  */
 import type { Good } from "../engine";
