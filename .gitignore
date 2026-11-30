@@ -4,3 +4,9 @@ dist
 
 # Fichiers du jeu d'origine (livret, scans des tuiles) : gardés en local, jamais publiés
 /origine/
+
+# Configuration locale
+.env
+.env.local
+.claude/
+.playwright-mcp/

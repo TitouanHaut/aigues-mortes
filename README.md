@@ -13,7 +13,8 @@ Posez les tuiles, tracez les routes, élevez les remparts des villes et placez v
 ![Three.js](https://img.shields.io/badge/Three.js-r172-000000?logo=threedotjs&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5-646cff?logo=vite&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase&logoColor=white)
-![Vitest](https://img.shields.io/badge/tests-66%20pass%C3%A9s-6e9f18?logo=vitest&logoColor=white)
+[![CI](https://github.com/TitouanHaut/aigues-mortes/actions/workflows/ci.yml/badge.svg)](https://github.com/TitouanHaut/aigues-mortes/actions/workflows/ci.yml)
+![Vitest](https://img.shields.io/badge/tested%20with-Vitest-6e9f18?logo=vitest&logoColor=white)
 
 <img src="docs/captures/plateau-zoom.jpg" alt="Une partie en cours sur la table 3D : rivière, villes fortifiées, pions des trois joueurs et piste de score" width="900">
 
@@ -195,11 +196,10 @@ npm run dev
 
 Le jeu s'ouvre sur <http://127.0.0.1:5173>. Tout le jeu solo et sur le même écran fonctionne sans configuration.
 
-**Jeu en ligne et comptes (facultatif)** : ils ont besoin d'un projet Supabase. Créez un fichier `.env` à la racine :
+**Jeu en ligne et comptes (facultatif)** : ils ont besoin d'un projet Supabase. Copiez `.env.example` en `.env` et remplissez-le :
 
 ```bash
-VITE_SUPABASE_URL=https://<votre-projet>.supabase.co
-VITE_SUPABASE_KEY=<clé publique anon>
+cp .env.example .env
 ```
 
 **Autres commandes**
@@ -231,4 +231,4 @@ DESIGN.md     Direction artistique : couleurs, typographie, style des tuiles
 
 ---
 
-<sub>Aigues-Mortes est un projet personnel. Son nom, son univers et ses illustrations sont originaux ; seules les mécaniques de jeu s'inspirent des jeux de pose de tuiles classiques. Il n'est affilié à aucun éditeur.</sub>
+<sub>Aigues-Mortes est un projet personnel. Son nom, son univers et ses illustrations sont originaux ; seules les mécaniques de jeu s'inspirent des jeux de pose de tuiles classiques. Il n'est affilié à aucun éditeur.<br>Développé avec l'aide de <a href="https://claude.com/claude-code">Claude Code</a> comme assistant de programmation.</sub>

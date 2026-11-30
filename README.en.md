@@ -13,7 +13,8 @@ Lay tiles, extend roads, raise city walls and place your pieces where they will 
 ![Three.js](https://img.shields.io/badge/Three.js-r172-000000?logo=threedotjs&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5-646cff?logo=vite&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase&logoColor=white)
-![Vitest](https://img.shields.io/badge/tests-66%20passing-6e9f18?logo=vitest&logoColor=white)
+[![CI](https://github.com/TitouanHaut/aigues-mortes/actions/workflows/ci.yml/badge.svg)](https://github.com/TitouanHaut/aigues-mortes/actions/workflows/ci.yml)
+![Vitest](https://img.shields.io/badge/tested%20with-Vitest-6e9f18?logo=vitest&logoColor=white)
 
 <img src="docs/captures/plateau-zoom.jpg" alt="A game in progress on the 3D table: river, walled cities, the three players' pieces and the score track" width="900">
 
@@ -195,11 +196,10 @@ npm run dev
 
 The game opens at <http://127.0.0.1:5173>. Solo and same-screen play work with no configuration.
 
-**Online play and accounts (optional)**: they need a Supabase project. Create a `.env` file at the root:
+**Online play and accounts (optional)**: they need a Supabase project. Copy `.env.example` to `.env` and fill it in:
 
 ```bash
-VITE_SUPABASE_URL=https://<your-project>.supabase.co
-VITE_SUPABASE_KEY=<public anon key>
+cp .env.example .env
 ```
 
 **Other commands**
@@ -231,4 +231,4 @@ DESIGN.md     Art direction: colours, typography, tile style (French)
 
 ---
 
-<sub>Aigues-Mortes is a personal project. Its name, setting and artwork are original; only the game mechanics are inspired by classic tile-laying games. It is not affiliated with any publisher.</sub>
+<sub>Aigues-Mortes is a personal project. Its name, setting and artwork are original; only the game mechanics are inspired by classic tile-laying games. It is not affiliated with any publisher.<br>Built with the help of <a href="https://claude.com/claude-code">Claude Code</a> as a coding assistant.</sub>

@@ -64,4 +64,6 @@ function anchorsEditor(): Plugin {
 export default defineConfig({
   plugins: [react(), anchorsEditor()],
   server: { port: 5173, host: "127.0.0.1" },
+  // La 3D (three + react-three-fiber, ~820 Ko) est un morceau à part, chargé seulement en partie.
+  build: { chunkSizeWarningLimit: 900 },
 });

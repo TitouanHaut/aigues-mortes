@@ -2,6 +2,14 @@
   "name": "aigues-mortes",
   "private": true,
   "version": "0.1.0",
+  "description": "Jeu de pose de tuiles médiéval pour le navigateur : moteur de règles pur, IA, table 3D et multijoueur en ligne.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TitouanHaut/aigues-mortes.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
