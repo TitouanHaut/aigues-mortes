@@ -13,7 +13,6 @@ Posez les tuiles, tracez les routes, élevez les remparts des villes et placez v
 ![Three.js](https://img.shields.io/badge/Three.js-r172-000000?logo=threedotjs&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5-646cff?logo=vite&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ecf8e?logo=supabase&logoColor=white)
-[![CI](https://github.com/TitouanHaut/aigues-mortes/actions/workflows/ci.yml/badge.svg)](https://github.com/TitouanHaut/aigues-mortes/actions/workflows/ci.yml)
 ![Vitest](https://img.shields.io/badge/tested%20with-Vitest-6e9f18?logo=vitest&logoColor=white)
 
 <img src="docs/captures/plateau-zoom.jpg" alt="Une partie en cours sur la table 3D : rivière, villes fortifiées, pions des trois joueurs et piste de score" width="900">
