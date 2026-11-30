@@ -16,7 +16,7 @@ import flyersData from "../../design/tiles/ornithopteres/tuiles.json";
 export type ZoneType = "ville" | "route" | "pre" | "abbaye" | "jardin" | "riviere";
 /** Ce qui rapporte des points : les zones (sauf la rivière) et, en fin de partie, les marchandises. */
 export type ScoreKind = Exclude<ZoneType, "riviere"> | "marchandise";
-/** Marchandises (extension marchands et bâtisseurs). */
+/** Marchandises (extension sel et négoce). */
 export type Good = "vin" | "ble" | "tissu";
 export const GOODS: readonly Good[] = ["vin", "ble", "tissu"];
 /** Nature d'un segment de bord : ville, route, pré, eau. */
@@ -31,11 +31,11 @@ export interface Zone {
   villes?: number[];
   /** Pour un jardin (ou un pré qui ne touche aucun bord) : son centre, en unités de tuile (0 à 100). */
   centre?: [number, number];
-  /** Route qui passe près d'une auberge (extension auberges et cathédrales). */
+  /** Route qui passe près d'une taverne (extension tavernes et collégiales). */
   auberge?: boolean;
-  /** Ville avec une cathédrale (extension auberges et cathédrales). */
+  /** Ville avec une collégiale (extension tavernes et collégiales). */
   cathedrale?: boolean;
-  /** Ville avec un symbole de marchandise (extension marchands et bâtisseurs). */
+  /** Ville avec un symbole de marchandise (extension sel et négoce). */
   marchandise?: Good;
 }
 
@@ -65,7 +65,7 @@ export const START_TILE_ID = "ville-route-droite_VRPR";
 export const RIVER_START_ID = "riviere-source_RRAP";
 export const RIVER_END_ID = "riviere-lac_APPP";
 
-/** Extensions : la rivière ; l'abbé et ses jardins ; auberges et cathédrales ; marchands et bâtisseurs ; les ornithoptères. */
+/** Extensions : le Rhône ; le prieur et ses jardins ; tavernes et collégiales ; sel et négoce ; les ornithoptères. */
 export type Extension = "riviere" | "abbe" | "auberges" | "marchands" | "ornithopteres";
 
 interface RawTile {
@@ -143,12 +143,12 @@ export function fullDeck(): string[] {
   return copies(BASE_IDS);
 }
 
-/** Les 18 tuiles de l'extension auberges et cathédrales. */
+/** Les 18 tuiles de l'extension tavernes et collégiales. */
 export function innsDeck(): string[] {
   return copies(INN_IDS);
 }
 
-/** Les tuiles de l'extension marchands et bâtisseurs. */
+/** Les tuiles de l'extension sel et négoce. */
 export function tradersDeck(): string[] {
   return copies(TRADER_IDS);
 }
@@ -180,7 +180,7 @@ export const isRiverTile = (id: string): boolean => RIVER_IDS.has(id) || RIVER_I
 const GARDEN_TILES = (gardenData.tuiles as RawTile[]);
 
 /**
- * Extension de l'abbé : certains exemplaires du jeu de base sont remplacés par la même tuile
+ * Extension du prieur : certains exemplaires du jeu de base sont remplacés par la même tuile
  * avec un jardin (même nombre de tuiles en tout).
  */
 export function withGardens(pool: readonly string[]): string[] {
@@ -194,5 +194,5 @@ export function withGardens(pool: readonly string[]): string[] {
   return out;
 }
 
-/** Zones où seul l'abbé peut aller (jardins), ou où il peut aller (abbayes et jardins). */
+/** Zones où seul le prieur peut aller (jardins), ou où il peut aller (abbayes et jardins). */
 export const isAbbotZone = (type: ZoneType): boolean => type === "abbaye" || type === "jardin";

@@ -1,4 +1,4 @@
-/** Les marchandises (extension marchands et bâtisseurs) en petits pictogrammes, pour les panneaux. */
+/** Les marchandises (extension sel et négoce) en petits pictogrammes, pour les panneaux. */
 import type { Good } from "../engine";
 import { GOOD_ART } from "./goodArt";
 

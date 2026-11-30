@@ -6,9 +6,9 @@ import { playerColor } from "./players";
 
 export interface EndProps {
   state: GameState;
-  /** Extension de l'abbé : une colonne pour les jardins. */
+  /** Extension du prieur : une colonne pour les jardins. */
   gardens?: boolean;
-  /** Colonne des marchandises (extension marchands et bâtisseurs). */
+  /** Colonne des marchandises (extension sel et négoce). */
   goods?: boolean;
   onClose: () => void;
   onHome: () => void;

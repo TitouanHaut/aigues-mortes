@@ -483,7 +483,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
   }, [state, rotate, confirm, act, undo, aiTurn]);
 
   const current = state.players[state.current]!;
-  /** Extension de l'abbé : ce que le joueur peut faire de son abbé ce tour-ci. */
+  /** Extension du prieur : ce que le joueur peut faire de son prieur ce tour-ci. */
   const abbotExt = saved.extensions?.includes("abbe") ?? false;
   const spots = state.phase === "meeple" ? figureSpots(state) : [];
   const bigsExt = saved.extensions?.includes("auberges") ?? false;
@@ -635,11 +635,11 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                   {spots.length === 0 && legalFly(state)
                     ? "Envoyez un meeple dans la machine volante, ou passez."
                     : spots.length === 0
-                    ? recallTile ? "Plus de meeple à poser ici, mais vous pouvez rappeler votre abbé." : "Plus de meeple en réserve."
+                    ? recallTile ? "Plus de meeple à poser ici, mais vous pouvez rappeler votre prieur." : "Plus de meeple en réserve."
                     : spots.some((p) => p.kinds.length > 1)
                       ? "Cliquez sur un cercle de la tuile : si plusieurs figures peuvent y aller, choisissez laquelle. Ou passez."
                       : spots.every((p) => p.kinds[0] === "abbe")
-                        ? "Posez l'abbé dans le jardin, ou passez."
+                        ? "Posez le prieur dans le jardin, ou passez."
                         : spots.every((p) => p.kinds[0] === "grand")
                           ? "Posez votre grand meeple sur un des cercles de la tuile, ou passez."
                           : spots.every((p) => p.kinds[0] === "batisseur")
@@ -650,8 +650,8 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                 </p>
                 {recallTile && (
                   <button className="recall" onClick={() => act({ type: "recall", tile: recallTile })}
-                    title="Au lieu de poser un meeple : l'abbé quitte sa tuile et rapporte ses points tout de suite">
-                    <MeepleIcon color={color} size={16} abbot /> Rappeler l'abbé (+{recallPoints} point{recallPoints > 1 ? "s" : ""})
+                    title="Au lieu de poser un meeple : le prieur quitte sa tuile et rapporte ses points tout de suite">
+                    <MeepleIcon color={color} size={16} abbot /> Rappeler le prieur (+{recallPoints} point{recallPoints > 1 ? "s" : ""})
                   </button>
                 )}
                 <div className="actions">

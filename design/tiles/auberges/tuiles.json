@@ -1,11 +1,11 @@
 {
-  "description": "Extension : auberges et cathédrales d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
+  "description": "Extension : tavernes et collégiales d'Aigues-Mortes. Orientation de référence telle que dessinée ; le jeu les fait tourner.",
   "segments": "12 segments de bord en sens horaire : N 0-2 (gauche à droite), E 3-5 (haut en bas), S 6-8 (droite à gauche), O 9-11 (bas en haut). Le champ villes d'un pré liste les villes de la même tuile qui le touchent, par leur rang parmi les zones de type ville (0 = première ville listée). Sert au score des paysans. Bords : V ville, R route, P pré, A eau.",
   "total_exemplaires": 18,
   "tuiles": [
     {
       "id": "auberge-route-courbe_PPRR",
-      "nom": "Route courbe et auberge au bord du lac",
+      "nom": "Route courbe et taverne au bord du lac",
       "fichier": "auberge-route-courbe_PPRR.svg",
       "exemplaires": 1,
       "bords": {
@@ -50,7 +50,7 @@
     },
     {
       "id": "auberge-route-droite_PRPR",
-      "nom": "Route droite et auberge au bord du lac",
+      "nom": "Route droite et taverne au bord du lac",
       "fichier": "auberge-route-droite_PRPR.svg",
       "exemplaires": 1,
       "bords": {
@@ -95,7 +95,7 @@
     },
     {
       "id": "auberge-carrefour_PRRR",
-      "nom": "Carrefour sans village et auberge au bord du lac",
+      "nom": "Carrefour sans village et taverne au bord du lac",
       "fichier": "auberge-carrefour_PRRR.svg",
       "exemplaires": 1,
       "bords": {
@@ -623,7 +623,7 @@
     },
     {
       "id": "cathedrale_VVVV",
-      "nom": "Cathédrale gothique",
+      "nom": "Collégiale gothique",
       "fichier": "cathedrale_VVVV.svg",
       "exemplaires": 1,
       "bords": {
@@ -656,7 +656,7 @@
     },
     {
       "id": "cathedrale-romane_VVVV",
-      "nom": "Cathédrale romane",
+      "nom": "Collégiale romane",
       "fichier": "cathedrale-romane_VVVV.svg",
       "exemplaires": 1,
       "bords": {

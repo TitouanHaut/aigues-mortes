@@ -9,9 +9,9 @@ export interface FeatureMeeple {
   player: number;
   /** Clé de la tuile ("x,y") où se trouve le pion. */
   tile: string;
-  /** C'est l'abbé (extension de l'abbé). */
+  /** C'est le prieur (extension du prieur). */
   abbot?: boolean;
-  /** C'est le grand pion : il compte pour deux (extension auberges et cathédrales). */
+  /** C'est le grand pion : il compte pour deux (extension tavernes et collégiales). */
   big?: boolean;
   /** Le bâtisseur : ne compte pas pour la majorité. */
   builder?: boolean;
@@ -33,9 +33,9 @@ export interface Feature {
   cities: string[];
   /** Zone déjà évaluée pendant la partie. */
   done: boolean;
-  /** Route qui passe près d'au moins une auberge. */
+  /** Route qui passe près d'au moins une taverne. */
   inn?: boolean;
-  /** Ville qui a au moins une cathédrale. */
+  /** Ville qui a au moins une collégiale. */
   cathedral?: boolean;
   /** Ville : symboles de marchandise qu'elle contient. */
   goods?: Partial<Record<Good, number>>;

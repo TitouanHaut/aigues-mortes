@@ -1,7 +1,7 @@
 /**
  * Où le joueur peut poser une figure sur la tuile qu'il vient de poser, et lesquelles : ses pions,
- * son grand pion (auberges et cathédrales), l'abbé (extension de l'abbé), le bâtisseur et le cochon
- * (marchands et bâtisseurs). Un emplacement où
+ * son grand pion (tavernes et collégiales), le prieur (extension du prieur), le bâtisseur et le cochon
+ * (sel et négoce). Un emplacement où
  * plusieurs figures peuvent aller propose le choix au clic (FigureMenu).
  */
 import { type FigureKind, type GameState, legalAbbot, legalBig, legalBuilder, legalMeeples, legalPig, legalRecall, surroundingCount } from "../engine";
@@ -26,7 +26,7 @@ export function figureSpots(state: GameState): FigureSpot[] {
   return [...by].sort((a, b) => a[0] - b[0]).map(([zone, kinds]) => ({ zone, kinds }));
 }
 
-/** L'abbé que le joueur peut rappeler ce tour-ci : sa tuile, sa zone, et ce qu'il rapporterait. */
+/** Le prieur que le joueur peut rappeler ce tour-ci : sa tuile, sa zone, et ce qu'il rapporterait. */
 export function recallInfo(state: GameState): { tile: string; zone: number; points: number } | null {
   const tile = legalRecall(state);
   const m = tile ? state.board[tile]?.meeple : undefined;
@@ -35,7 +35,7 @@ export function recallInfo(state: GameState): { tile: string; zone: number; poin
   return { tile, zone: m.zone, points: 1 + surroundingCount(state.board, x, y) };
 }
 
-export const FIGURE_LABEL: Record<FigureKind, string> = { pion: "Meeple", grand: "Grand meeple", abbe: "Abbé", batisseur: "Bâtisseur", cochon: "Cochon" };
+export const FIGURE_LABEL: Record<FigureKind, string> = { pion: "Meeple", grand: "Grand meeple", abbe: "Prieur", batisseur: "Bâtisseur", cochon: "Cochon" };
 
 /** L'action de poser une figure. */
 export const meepleAction = (zone: number, kind: FigureKind) =>

@@ -20,7 +20,7 @@ export function meeplePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">,
   return { x: tile.x + ax / 100, z: tile.y + ay / 100, lying };
 }
 
-/** Figure à part : l'abbé, le grand pion, le bâtisseur ou le cochon (un pion ordinaire : undefined). */
+/** Figure à part : le prieur, le grand pion, le bâtisseur ou le cochon (un pion ordinaire : undefined). */
 export type Special = Exclude<FigureKind, "pion">;
 export const specialOf = (m: { abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean }): Special | undefined => {
   const k = figureOf(m);
@@ -62,9 +62,9 @@ export function Meeple3D({ tile, zone, color, onOver, onOut, kind }: {
 /** La réserve d'un joueur : son plateau de bois, liseré à sa couleur, et ses pions debout. */
 export function Reserve({ rot, left, away = 0, score, reduced, color, current, specials = [], inPlay = [], goods }: {
   rot: number; left: number; away?: number; score: number; reduced: boolean; color: string; current: boolean;
-  /** Jetons de marchandise gagnés (extension marchands et bâtisseurs), posés devant la réserve. */
+  /** Jetons de marchandise gagnés (extension sel et négoce), posés devant la réserve. */
   goods?: Record<Good, number>;
-  /** L'abbé, le grand pion, le bâtisseur, le cochon : debout à gauche du plateau de bois. */
+  /** Le prieur, le grand pion, le bâtisseur, le cochon : debout à gauche du plateau de bois. */
   specials?: Special[];
   /** Les figures à part de la partie (leurs places sont gardées même quand elles sont sur le plateau). */
   inPlay?: readonly Special[];
@@ -116,7 +116,7 @@ export interface Flight {
   returning: boolean;
   /** Attente avant de partir (le temps de voir la zone évaluée), en secondes. */
   delay: number;
-  /** C'est l'abbé ou le grand pion. */
+  /** C'est le prieur ou le grand pion. */
   kind?: Special;
   /** Pause entre deux trajets, en secondes (par défaut STAY). */
   stay?: number;
@@ -138,7 +138,7 @@ export function tilePose(tile: Pick<PlacedTile, "typeId" | "rot" | "x" | "y">, z
 /** Les figures à part, dans l'ordre où elles se rangent à gauche de la réserve. */
 export const SPECIALS: readonly Special[] = ["grand", "abbe", "batisseur", "cochon"];
 /**
- * Places du grand pion, de l'abbé, du bâtisseur et du cochon : sur la table, à gauche de la réserve,
+ * Places du grand pion, du prieur, du bâtisseur et du cochon : sur la table, à gauche de la réserve,
  * côte à côte (seulement celles des extensions jouées, `inPlay`).
  */
 export function specialDx(kind: Special, inPlay: readonly Special[]): number {

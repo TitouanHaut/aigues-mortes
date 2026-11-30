@@ -1,4 +1,4 @@
-/** Le pion et l'abbé en volume : les mêmes dessins que partout ailleurs (Meeple.tsx), extrudés. */
+/** Le pion et le prieur en volume : les mêmes dessins que partout ailleurs (Meeple.tsx), extrudés. */
 import * as THREE from "three";
 import { SVGLoader } from "three/examples/jsm/loaders/SVGLoader.js";
 import type { FigureKind } from "../../engine";
@@ -37,10 +37,10 @@ function extruded(path: string): THREE.BufferGeometry {
 
 export const meepleGeometry = (): THREE.BufferGeometry => extruded(MEEPLE_PATH);
 
-/** L'abbé : un peu plus haut qu'un pion (voir ABBOT_SCALE). */
+/** Le prieur : un peu plus haut qu'un pion (voir ABBOT_SCALE). */
 export const abbotGeometry = (): THREE.BufferGeometry => extruded(ABBOT_PATH);
 
-/** Taille de l'abbé par rapport à un pion. */
+/** Taille du prieur par rapport à un pion. */
 export const ABBOT_SCALE = 1.15;
 
 /** La géométrie d'une figure (le grand pion est un pion agrandi). */

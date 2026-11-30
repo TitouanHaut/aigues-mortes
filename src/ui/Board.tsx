@@ -39,9 +39,9 @@ export interface BoardProps {
   onCell: (x: number, y: number, rots: number[]) => void;
   onRotate: () => void;
   onConfirm: () => void;
-  /** Poser une figure (pion, grand pion, abbé) dans une zone de la tuile posée. */
+  /** Poser une figure (pion, grand pion, prieur) dans une zone de la tuile posée. */
   onMeeple: (zone: number, kind: FigureKind) => void;
-  /** Extension de l'abbé : rappeler l'abbé (tuile "x,y") au lieu de poser un meeple. */
+  /** Extension du prieur : rappeler le prieur (tuile "x,y") au lieu de poser un meeple. */
   onRecall?: (tile: string) => void;
   onPass: () => void;
   /** Extension les ornithoptères : un meeple monte dans la machine volante de la tuile posée. */

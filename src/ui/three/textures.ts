@@ -144,7 +144,7 @@ export function lapTexture(value: 50 | 100): THREE.Texture {
 const goodCards = new Map<string, THREE.Texture>();
 
 /**
- * Carte de marchandise (extension marchands et bâtisseurs) : carton crème, avec le jeton peint
+ * Carte de marchandise (extension sel et négoce) : carton crème, avec le jeton peint
  * (tonneau, gerbe ou étoffe) au milieu. Le jeton se dessine dès que son image est chargée.
  */
 export function goodTexture(kind: Good): THREE.Texture {

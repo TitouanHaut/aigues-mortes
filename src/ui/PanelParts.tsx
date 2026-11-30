@@ -36,7 +36,7 @@ export function PlayerReserve({ player: p, index: i, finale, ext }: { player: Pl
         </Figure>
       )}
       {ext.abbot && (
-        <Figure home={p.abbots > 0 && !pendingAbbot(finale, i)} label="Abbé">
+        <Figure home={p.abbots > 0 && !pendingAbbot(finale, i)} label="Prieur">
           <MeepleIcon color="var(--muted)" size={13} abbot />
         </Figure>
       )}
@@ -54,7 +54,7 @@ export function PlayerReserve({ player: p, index: i, finale, ext }: { player: Pl
   );
 }
 
-/** Jetons de marchandise d'un joueur (extension marchands et bâtisseurs). */
+/** Jetons de marchandise d'un joueur (extension sel et négoce). */
 export function PlayerGoods({ player: p }: { player: Player }) {
   const held = GOODS.filter((g) => p.goods[g] > 0);
   if (held.length === 0) return null;
@@ -86,7 +86,7 @@ export function ScoreLog({ state, counting }: { state: GameState; counting: { ev
                 {ev.players.map((p) => <MeepleIcon key={p} color={playerColor(p)} size={14} />)}
                 {ev.players.map((p) => state.players[p]!.name).join(" et ")}
               </span>
-              <span className="what">{ev.good ? `Le plus de ${GOOD_LABEL[ev.good].toLowerCase()}` : KIND_LABEL[ev.kind]}{ev.final ? " (fin)" : ev.recall ? " (abbé rappelé)" : ""}</span>
+              <span className="what">{ev.good ? `Le plus de ${GOOD_LABEL[ev.good].toLowerCase()}` : KIND_LABEL[ev.kind]}{ev.final ? " (fin)" : ev.recall ? " (prieur rappelé)" : ""}</span>
               <span className="pts">+{ev.points}</span>
             </li>
           ))}

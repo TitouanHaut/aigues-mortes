@@ -620,7 +620,7 @@ button, a, input, label { touch-action: manipulation; }
   .game.panel-hidden .view-controls { top: 72px; }
 }
 
-/* ---------- extension de l'abbé ---------- */
+/* ---------- extension du prieur ---------- */
 button.recall { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; }
 .flight-hint { display: flex; align-items: flex-start; gap: 10px; }
 .die-chip {
@@ -690,7 +690,7 @@ button.recall { display: inline-flex; align-items: center; gap: 6px; margin: 0 0
 }
 @keyframes fade-inout { 0%, 100% { opacity: 0; } 12%, 88% { opacity: 1; } }
 
-/* ---------- rappeler l'abbé, depuis le plateau ---------- */
+/* ---------- rappeler le prieur, depuis le plateau ---------- */
 .recall-tag {
   position: absolute; z-index: 5; transform: translate(-50%, calc(-100% - 14px));
   display: inline-flex; align-items: center; gap: 5px; padding: .2em .7em .2em .5em;
@@ -710,7 +710,7 @@ body { cursor: var(--cur-arrow); }
 button:not(:disabled), a, summary, select, label.extension, [role="tab"], .board-btn, .spot, .help summary { cursor: var(--cur-hand); }
 input[type="checkbox"], input[type="radio"] { cursor: var(--cur-hand); }
 
-/* Extension marchands et bâtisseurs : jetons de marchandise et tour en plus. */
+/* Extension sel et négoce : jetons de marchandise et tour en plus. */
 .players .goods { grid-column: 2 / -1; display: flex; gap: .6em; margin-top: -4px; font-size: .8rem; color: var(--muted); }
 .players .good { display: inline-flex; align-items: center; gap: .2em; font-variant-numeric: tabular-nums; }
 .bonus-turn { display: flex; align-items: center; gap: .4em; margin: 0 0 .5em; font-weight: 600; color: var(--ink, inherit); }

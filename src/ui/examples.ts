@@ -92,56 +92,56 @@ export const EXAMPLES: Example[] = [
     },
   },
 
-  // ---------- abbé ----------
+  // ---------- prieur ----------
   {
     tab: "abbe",
-    title: "L'abbé dans un jardin",
-    text: "Rouge pose une tuile avec un jardin et y met son abbé : seul l'abbé peut aller dans un jardin. Deux tours plus tard, au lieu de poser un meeple, il le rappelle.",
+    title: "Le prieur dans un jardin",
+    text: "Rouge pose une tuile avec un jardin et y met son prieur : seul le prieur peut aller dans un jardin. Deux tours plus tard, au lieu de poser un meeple, il le rappelle.",
     extensions: ["abbe"],
     deck: [GARDEN_CURVE, "abbaye_PPPP", STRAIGHT],
     moves: [place(0, 1, 0), meeple(zoneOf(GARDEN_CURVE, "jardin"), { abbot: true }), place(1, 1, 0), pass, place(1, 0, 1), { type: "recall", tile: "0,1" }],
-    result: (s, a) => `Le jardin est entouré de 3 tuiles : Rouge marque tout de suite ${pts(gained(s, a)[0]!)} (1 pour le jardin, 1 par tuile autour) et reprend son abbé.`,
+    result: (s, a) => `Le jardin est entouré de 3 tuiles : Rouge marque tout de suite ${pts(gained(s, a)[0]!)} (1 pour le jardin, 1 par tuile autour) et reprend son prieur.`,
   },
   {
     tab: "abbe",
-    title: "L'abbé dans une abbaye",
-    text: "L'abbé peut aussi aller dans une abbaye, comme un moine. Si elle finit entourée de 8 tuiles, elle rapporte 9 points, comme d'habitude.",
+    title: "Le prieur dans une abbaye",
+    text: "Le prieur peut aussi aller dans une abbaye, comme un moine. Si elle finit entourée de 8 tuiles, elle rapporte 9 points, comme d'habitude.",
     extensions: ["abbe"],
     deck: ["abbaye_PPPP", STRAIGHT, "abbaye_PPPP", CURVE],
     moves: [place(0, 1, 0), meeple(0, { abbot: true }), place(1, 0, 1), pass, place(1, 1, 0)],
     result: (s) => {
       const info = featureInfo(s, 0, 1, 0);
-      return `L'abbaye a ${info.around} tuiles autour : en fin de partie, l'abbé rapporterait ${pts(info.finalPoints)} ; entourée de 8, elle en rapportera 9.`;
+      return `L'abbaye a ${info.around} tuiles autour : en fin de partie, le prieur rapporterait ${pts(info.finalPoints)} ; entourée de 8, elle en rapportera 9.`;
     },
   },
 
-  // ---------- auberges et cathédrales ----------
+  // ---------- tavernes et collégiales ----------
   {
     tab: "auberges",
-    title: "Une route avec auberge, terminée",
-    text: "Rouge met un voyageur sur la route qui passe par l'auberge. Les deux bouts de la route s'arrêtent à une abbaye : la route est terminée.",
+    title: "Une route avec taverne, terminée",
+    text: "Rouge met un voyageur sur la route qui passe par la taverne. Les deux bouts de la route s'arrêtent à une abbaye : la route est terminée.",
     extensions: ["auberges"],
     deck: [INN_CURVE, ABBEY_ROAD, ABBEY_ROAD],
     moves: [place(1, 0, 0), meeple(zoneOf(INN_CURVE, "route")), place(-1, 0, 3), pass, place(1, 1, 2), pass],
-    result: (s, a) => `La route a 4 tuiles : avec l'auberge, Rouge marque ${pts(gained(s, a)[0]!)} (2 par tuile au lieu de 1).`,
+    result: (s, a) => `La route a 4 tuiles : avec la taverne, Rouge marque ${pts(gained(s, a)[0]!)} (2 par tuile au lieu de 1).`,
   },
   {
     tab: "auberges",
-    title: "Une route avec auberge, inachevée",
+    title: "Une route avec taverne, inachevée",
     text: "La même route, mais la pioche est vide avant qu'elle soit terminée.",
     extensions: ["auberges"],
     deck: [INN_CURVE, ABBEY_ROAD],
     moves: [place(1, 0, 0), meeple(zoneOf(INN_CURVE, "route")), place(-1, 0, 3), pass],
-    result: (s, a) => `Fin de partie : la route n'est pas terminée, l'auberge ne rapporte rien. Rouge marque ${pts(gained(s, a)[0]!)} pour elle.`,
+    result: (s, a) => `Fin de partie : la route n'est pas terminée, la taverne ne rapporte rien. Rouge marque ${pts(gained(s, a)[0]!)} pour elle.`,
   },
   {
     tab: "auberges",
-    title: "Une ville avec cathédrale",
-    text: "Rouge pose la cathédrale contre la ville de départ et y met un chevalier. Il faut fermer la ville sur ses quatre côtés.",
+    title: "Une ville avec collégiale",
+    text: "Rouge pose la collégiale contre la ville de départ et y met un chevalier. Il faut fermer la ville sur ses quatre côtés.",
     extensions: ["auberges"],
     deck: [CATHEDRAL, CAP, CAP, CAP],
     moves: [place(0, -1, 0), meeple(0), place(1, -1, 3), pass, place(-1, -1, 1), pass, place(0, -2, 2), pass],
-    result: (s, a) => `La ville est terminée : 5 tuiles, 3 points chacune avec la cathédrale. Rouge marque ${pts(gained(s, a)[0]!)}. Inachevée, elle n'aurait rien rapporté.`,
+    result: (s, a) => `La ville est terminée : 5 tuiles, 3 points chacune avec la collégiale. Rouge marque ${pts(gained(s, a)[0]!)}. Inachevée, elle n'aurait rien rapporté.`,
   },
   {
     tab: "auberges",
@@ -157,7 +157,7 @@ export const EXAMPLES: Example[] = [
     },
   },
 
-  // ---------- marchands et bâtisseurs ----------
+  // ---------- sel et négoce ----------
   {
     tab: "marchands",
     title: "Des marchandises pour qui ferme la ville",

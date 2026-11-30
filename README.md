@@ -8,6 +8,8 @@
 
 Posez les tuiles, tracez les routes, élevez les remparts des villes et placez vos pions là où ils rapporteront le plus.
 
+### [▶ Essayer le jeu](https://aigues-mortes.vercel.app)
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178c6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=black)
 ![Three.js](https://img.shields.io/badge/Three.js-r172-000000?logo=threedotjs&logoColor=white)
@@ -52,10 +54,10 @@ Le projet est écrit seul, de la spécification au rendu 3D :
 - Écran de fin avec le détail des points par type de zone et une courte animation de fin.
 
 **Extensions** (chacune avec ses tuiles, ses règles et ses tests)
-- **La rivière** : 12 tuiles posées en début de partie.
-- **L'abbé** : un pion spécial pour les abbayes et les jardins, qu'on peut rappeler pour marquer tout de suite.
-- **Auberges et cathédrales** : 18 tuiles et un grand pion qui compte double.
-- **Marchands et bâtisseurs** : marchandises à collecter, bâtisseur, cochon.
+- **Le Rhône** : 12 tuiles posées en début de partie.
+- **Le prieur** : un pion spécial pour les abbayes et les jardins, qu'on peut rappeler pour marquer tout de suite.
+- **Tavernes et collégiales** : 18 tuiles et un grand pion qui compte double.
+- **Sel et négoce** : marchandises à collecter, bâtisseur, cochon.
 - **Les ornithoptères** : une machine volante et un dé en 3D pour poser un pion à distance.
 
 **Joueurs**
@@ -90,7 +92,7 @@ Le projet est écrit seul, de la spécification au rendu 3D :
 </table>
 
 <p align="center">
-  <img src="docs/captures/tuiles.jpg" alt="Huit tuiles peintes : ville, abbaye, lac, cathédrale, ville à blason, ornithoptère, jardin, rivière" width="900"><br>
+  <img src="docs/captures/tuiles.jpg" alt="Huit tuiles peintes : ville, abbaye, lac, collégiale, ville à blason, ornithoptère, jardin, rivière" width="900"><br>
   <sub>Quelques tuiles peintes du jeu de base et des extensions</sub>
 </p>
 

@@ -8,6 +8,9 @@
 
 Lay tiles, extend roads, raise city walls and place your pieces where they will score the most.
 
+### [▶ Try the game](https://aigues-mortes.vercel.app)
+<sub>The game is in French.</sub>
+
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178c6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61dafb?logo=react&logoColor=black)
 ![Three.js](https://img.shields.io/badge/Three.js-r172-000000?logo=threedotjs&logoColor=white)
@@ -52,11 +55,11 @@ I built it on my own, from the specification to the 3D rendering:
 - End screen with a per-feature score breakdown and a short closing animation.
 
 **Expansions** (each with its own tiles, rules and tests)
-- **The River**: 12 tiles laid at the start of the game.
-- **The Abbot**: a special piece for monasteries and gardens, which can be recalled to score right away.
-- **Inns and Cathedrals**: 18 tiles and a large piece that counts double.
-- **Traders and Builders**: goods to collect, the builder and the pig.
-- **The Ornithopters**: a flying machine and a 3D die to place a piece at a distance.
+- **Le Rhône** (the Rhône river): 12 river tiles laid at the start of the game.
+- **Le prieur** (the prior): a special piece for monasteries and gardens, which can be recalled to score right away.
+- **Tavernes et collégiales** (taverns and collegiate churches): 18 tiles and a large piece that counts double.
+- **Sel et négoce** (salt and trade): goods to collect, the builder and the pig.
+- **Les ornithoptères** (the ornithopters): a flying machine and a 3D die to place a piece at a distance.
 
 **Players**
 - Easy, medium and hard AI, chosen per seat, with adjustable animation speed.
@@ -90,7 +93,7 @@ I built it on my own, from the specification to the 3D rendering:
 </table>
 
 <p align="center">
-  <img src="docs/captures/tuiles.jpg" alt="Eight painted tiles: city, monastery, lake, cathedral, city with coat of arms, ornithopter, garden, river" width="900"><br>
+  <img src="docs/captures/tuiles.jpg" alt="Eight painted tiles: city, monastery, lake, collegiate church, city with coat of arms, ornithopter, garden, river" width="900"><br>
   <sub>A few painted tiles from the base game and the expansions</sub>
 </p>
 

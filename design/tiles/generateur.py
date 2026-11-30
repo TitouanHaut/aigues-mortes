@@ -192,7 +192,7 @@ def shield(x, y):
 GOODS = dict(vin="#7A3B8F", ble="#E2A72E", tissu="#2E6FB8")
 
 def goods_icon(kind, x, y):
-    """Médaillon de marchandise (extension marchands et bâtisseurs) : grappe, gerbe ou rouleau d'étoffe.
+    """Médaillon de marchandise (extension sel et négoce) : grappe, gerbe ou rouleau d'étoffe.
     (x, y) : centre du médaillon."""
     s = f'<circle cx="{x+1.5}" cy="{y+2.5}" r="16" fill="{C["rp_o"]}" opacity=".45"/>'
     s += f'<circle cx="{x}" cy="{y}" r="16" fill="#fff"/><circle cx="{x}" cy="{y}" r="13.5" fill="{C["mur"]}" stroke="{C["bord"]}" stroke-width="2"/>'
@@ -248,7 +248,7 @@ def abbey():
 <rect x="84" y="128" width="22" height="3" fill="#E8D6AE"/>'''
 
 def garden(x, y, sc=1):
-    """Jardin de l'abbé : potager clos d'une haie, quatre carrés de cultures autour d'une croix d'allées."""
+    """Jardin du prieur : potager clos d'une haie, quatre carrés de cultures autour d'une croix d'allées."""
     if sc != 1:
         return f'<g transform="translate({x} {y}) scale({sc}) translate({-x} {-y})">{garden(x, y)}</g>'
     w, h = 54, 42
@@ -274,7 +274,7 @@ def garden(x, y, sc=1):
     return s
 
 def inn(x, y):
-    """Auberge : maison à colombages, cheminée et enseigne. (x, y) : milieu du pied de façade."""
+    """Taverne : maison à colombages, cheminée et enseigne. (x, y) : milieu du pied de façade."""
     s = f'<ellipse cx="{x+2}" cy="{y+2}" rx="28" ry="6" fill="{C["ombre"]}"/>'
     s += f'<rect x="{x-20}" y="{y-26}" width="40" height="26" fill="{C["mur"]}"/>'
     s += f'<rect x="{x-20}" y="{y-26}" width="8" height="26" fill="{C["mur_o"]}"/>'
@@ -301,7 +301,7 @@ def farm(x, y):
     return s
 
 def cathedral():
-    """Cathédrale au cœur de la ville : nef, transept et clocher à flèche."""
+    """Collégiale au cœur de la ville : nef, transept et clocher à flèche."""
     m, mo, t, to, tl = C["mur"], C["mur_o"], C["toit"], C["toit_o"], C["toit_l"]
     return f'''<ellipse cx="104" cy="160" rx="70" ry="12" fill="{C["ombre"]}"/>
 <rect x="30" y="140" width="146" height="22" fill="{C["rue"]}"/>
@@ -507,7 +507,7 @@ RIVIERE = [
          zones=[dict(type="abbaye", segments=[]), A([1]), P([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0])]),
 ]
 
-# ---------- extension : auberges et cathédrales ----------
+# ---------- extension : tavernes et collégiales ----------
 def RA(seg): return dict(type="route", segments=seg, auberge=True)
 def VC(seg): return dict(type="ville", segments=seg, cathedrale=True)
 
@@ -517,13 +517,13 @@ R_PORTE_S = "M96 96C102 128 96 160 100 190V215"    # de la même porte vers le s
 R_CAP_S = "M100 60C100 100 118 124 106 156S100 196 100 215"  # de la porte d'une ville au nord vers le sud
 
 AUBERGES = [
-    dict(id="auberge-route-courbe_PPRR", nom="Route courbe et auberge au bord du lac", n=1, routes=[R_O_S],
+    dict(id="auberge-route-courbe_PPRR", nom="Route courbe et taverne au bord du lac", n=1, routes=[R_O_S],
          auberge=(118, 74), eaux=[(156, 118, 22, 15)],
          zones=[RA([10, 7]), P([8, 9]), P([0, 1, 2, 3, 4, 5, 6, 11])]),
-    dict(id="auberge-route-droite_PRPR", nom="Route droite et auberge au bord du lac", n=1, routes=[R_O_E],
+    dict(id="auberge-route-droite_PRPR", nom="Route droite et taverne au bord du lac", n=1, routes=[R_O_E],
          auberge=(64, 74), eaux=[(138, 54, 26, 14)],
          zones=[RA([4, 10]), P([11, 0, 1, 2, 3]), P([5, 6, 7, 8, 9])]),
-    dict(id="auberge-carrefour_PRRR", nom="Carrefour sans village et auberge au bord du lac", n=1,
+    dict(id="auberge-carrefour_PRRR", nom="Carrefour sans village et taverne au bord du lac", n=1,
          carrefour=(100, 112, "ESO"), auberge=(100, 88), eaux=[(100, 30, 36, 12)],
          zones=[RA([4]), R([7]), RA([10]), P([11, 0, 1, 2, 3]), P([5, 6]), P([8, 9])]),
     dict(id="abbaye-route-traversante_PRPR", nom="Abbaye coupant une route", n=1, abbaye=True,
@@ -550,9 +550,9 @@ AUBERGES = [
     dict(id="ville-route-porte_VPRP", nom="Ville sur un côté, route de la porte vers le sud", n=1, villes=[("cap", 0)],
          routes=[R_CAP_S], portes=[(0, 0, -2)],
          zones=[V([0, 1, 2]), R([7]), P([8, 9, 10, 11], [0]), P([3, 4, 5, 6], [0])]),
-    dict(id="cathedrale_VVVV", nom="Cathédrale gothique", n=1, villes=[("pleine", 0)], cathedrale=True,
+    dict(id="cathedrale_VVVV", nom="Collégiale gothique", n=1, villes=[("pleine", 0)], cathedrale=True,
          zones=[VC(TOUS)]),
-    dict(id="cathedrale-romane_VVVV", nom="Cathédrale romane", n=1, villes=[("pleine", 0)], cathedrale=True,
+    dict(id="cathedrale-romane_VVVV", nom="Collégiale romane", n=1, villes=[("pleine", 0)], cathedrale=True,
          zones=[VC(TOUS)]),
     dict(id="ville-angle-route-auberge-blason_VRRV", nom="Ville en angle avec blason, route courbe et auberge", n=1,
          villes=[("angle", 0)], blason=True, routes=[R_E_S], auberge=(162, 150), eaux=[(170, 184, 18, 8)],
@@ -572,7 +572,7 @@ AUBERGES = [
 ]
 
 
-# ---------- extension : marchands et bâtisseurs ----------
+# ---------- extension : sel et négoce ----------
 # Villes avec une marchandise (vin, blé, tissu) : celui qui les termine gagne un jeton par symbole.
 def VM(seg, bien): return dict(type="ville", segments=seg, marchandise=bien)
 
@@ -711,7 +711,7 @@ ORNITHOPTERES = [
       diag=True, jardin=(126, 140, 1), zones=[P(TOUS), dict(type="jardin", segments=[], centre=[63, 70])]),
 ]
 
-# ---------- extension : l'abbé et ses jardins ----------
+# ---------- extension : le prieur et ses jardins ----------
 # 8 tuiles du jeu de base (un exemplaire de chacun de ces types) ont un jardin, comme dans la boîte
 # d'origine récente ; centre calé sur le potager des illustrations peintes.
 # (type de base, exemplaires avec jardin, centre du jardin en pixels sur 200)
@@ -726,7 +726,7 @@ JARDINS = [
     ("route-courbe_PPRR", 1, (136, 44)),
     # avec la rivière : une des deux rivières courbes, jardin dans le coin opposé au virage
     ("riviere-courbe_APPA", 1, (134, 144)),  # sur le potager de l'illustration peinte
-    # avec les auberges et cathédrales
+    # avec les tavernes et collégiales
     ("auberge-route-droite_PRPR", 1, (128, 144)),
     ("villes-4-cotes_VVVV", 1, (104, 100, .85)),
 ]
@@ -759,7 +759,7 @@ def draw(t):
     river_pts = [p for d in rivers for p in path_points(d)]
     waters = list(t.get("eaux", []))
     ab = t.get("abbaye_pos", (0, 0, 1))
-    # Bâtiments isolés (auberge, ferme) et carrefour : le décor les évite.
+    # Bâtiments isolés (taverne, ferme) et carrefour : le décor les évite.
     blocks = [(x, y - 20, 32, 30) for x, y in ([t["auberge"]] if t.get("auberge") else [])]
     blocks += [(x, y - 8, 28, 20) for x, y in ([t["ferme"]] if t.get("ferme") else [])]
     blocks += [(x, y, 44, 44) for x, y, _ in ([t["orni"]] if t.get("orni") else [])]
@@ -888,10 +888,10 @@ def draw(t):
 SETS = {
     "base": (TILES, "Tuiles du jeu de base"),
     "riviere": (RIVIERE, "Extension : la rivière"),
-    "auberges": (AUBERGES, "Extension : auberges et cathédrales"),
-    "marchands": (MARCHANDS, "Extension : marchands et bâtisseurs"),
+    "auberges": (AUBERGES, "Extension : tavernes et collégiales"),
+    "marchands": (MARCHANDS, "Extension : sel et négoce"),
     "ornithopteres": (ORNITHOPTERES, "Extension : les ornithoptères"),
-    "abbe": (ABBE, "Extension : l'abbé et ses jardins (tuiles du jeu de base avec jardin)"),
+    "abbe": (ABBE, "Extension : le prieur et ses jardins (tuiles du jeu de base avec jardin)"),
 }
 
 def main(name, out):

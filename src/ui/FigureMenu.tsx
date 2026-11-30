@@ -1,4 +1,4 @@
-/** Petit menu au-dessus d'un emplacement : quelle figure y poser (pion, grand pion, abbé, bâtisseur, cochon). */
+/** Petit menu au-dessus d'un emplacement : quelle figure y poser (pion, grand pion, prieur, bâtisseur, cochon). */
 import { useEffect } from "react";
 import type { FigureKind } from "../engine";
 import { FIGURE_LABEL } from "./figures";
@@ -27,16 +27,16 @@ export function FigureMenu({ x, y, kinds, color, onPick, onClose }: {
   );
 }
 
-/** Étiquette au-dessus de l'abbé quand on peut le rappeler : ce qu'il rapporterait, et de quoi le faire. */
+/** Étiquette au-dessus du prieur quand on peut le rappeler : ce qu'il rapporterait, et de quoi le faire. */
 export function RecallTag({ x, y, points, color, onClick }: {
   x: number; y: number; points: number; color: string; onClick: () => void;
 }) {
   return (
     <button className="recall-tag" style={{ left: x, top: y, borderColor: color }}
-      title="Au lieu de poser un meeple : l'abbé quitte sa tuile et rapporte ses points tout de suite"
+      title="Au lieu de poser un meeple : le prieur quitte sa tuile et rapporte ses points tout de suite"
       onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); onClick(); }}>
       <MeepleIcon color={color} size={14} abbot />
-      Rappeler l'abbé <strong>+{points}</strong>
+      Rappeler le prieur <strong>+{points}</strong>
     </button>
   );
 }

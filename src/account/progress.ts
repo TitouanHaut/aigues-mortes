@@ -115,9 +115,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { code: "prairies", title: "Seigneur des prés", description: "Marquer 20 points de prés dans une partie.", check: (s) => s.pre >= 20 },
   { code: "ecrasant", title: "Sans appel", description: "Gagner avec au moins 30 points d'avance.", check: (s) => s.won && s.margin >= 30 },
   { code: "ia-difficile", title: "Stratège", description: "Battre une IA difficile.", check: (s) => s.beatAi === "hard" },
-  { code: "jardinier", title: "Jardinier", description: "Terminer un jardin (extension de l'abbé).", check: (s) => s.gardens >= 1 },
+  { code: "jardinier", title: "Jardinier", description: "Terminer un jardin (extension du prieur).", check: (s) => s.gardens >= 1 },
   { code: "en-ligne", title: "Entre amis", description: "Terminer une partie en ligne.", check: (s) => s.online },
-  { code: "riviere", title: "Au fil de l'eau", description: "Terminer une partie avec la rivière.", check: (s) => s.river },
+  { code: "riviere", title: "Au fil de l'eau", description: "Terminer une partie avec le Rhône.", check: (s) => s.river },
   { code: "grande-tablee", title: "Grande tablée", description: "Terminer une partie à 5 joueurs ou plus.", check: (s) => s.players >= 5 },
 ];
 

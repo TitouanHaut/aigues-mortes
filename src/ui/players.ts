@@ -17,7 +17,7 @@ export const playerColor = (i: number): string => colorHex(colorOf[i] ?? i);
 export const playerColorName = (i: number): string => PLAYER_COLOR_NAMES[(colorOf[i] ?? i) % 6] as string;
 
 export const KIND_LABEL = { route: "Route", ville: "Ville", abbaye: "Abbaye", jardin: "Jardin", pre: "Pré", marchandise: "Marchandises" } as const;
-export const ROLE_LABEL = { route: "Voyageur", ville: "Chevalier", abbaye: "Moine", jardin: "Abbé", pre: "Paysan", marchandise: "Marchand" } as const;
+export const ROLE_LABEL = { route: "Voyageur", ville: "Chevalier", abbaye: "Moine", jardin: "Prieur", pre: "Paysan", marchandise: "Marchand" } as const;
 
-/** Les marchandises (extension marchands et bâtisseurs). */
+/** Les marchandises (extension sel et négoce). */
 export const GOOD_LABEL = { vin: "Vin", ble: "Blé", tissu: "Tissu" } as const;

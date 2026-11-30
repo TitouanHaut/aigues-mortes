@@ -371,7 +371,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
       const used = new Map<number, number>();
       for (const b of back) {
         if (b.kind) {
-          // L'abbé et le grand pion rentrent à leur place, à côté de la réserve.
+          // Le prieur et le grand pion rentrent à leur place, à côté de la réserve.
           const home = specialSlot(layout.seats[b.player], b.kind, inPlay);
           if (!home) continue;
           const legs: Leg[] = b.out ? [{ from: b.out, to: b.at }, { from: b.at, to: home }] : [{ from: b.at, to: home }];
@@ -436,7 +436,7 @@ export default function Board3D({ state, rot, pending, popups, onCell, onRotate,
   /** La tuile en main, sur la table (devant la pioche) : point de départ vers le plateau. */
   const handFrom: [number, number, number] = [layout.pile[0], 0.045, layout.pile[1] + 1.5];
   const incoming = (player: number) => [...flights.current.values()].filter((f) => f.returning && !f.kind && f.player === player).length;
-  /** L'abbé (ou le grand pion) est-il chez lui (dans la réserve, et pas en vol vers elle) ? */
+  /** Le prieur (ou le grand pion) est-il chez lui (dans la réserve, et pas en vol vers elle) ? */
   const homeFlying = (player: number, kind: Special) => [...flights.current.values()].some((f) => f.kind === kind && f.returning && f.player === player);
   const abbotHome = (player: number) => (state.players[player]?.abbots ?? 0) > 0 && !pendingAbbot(finale, player) && !homeFlying(player, "abbe");
   const bigHome = (player: number) => (state.players[player]?.bigs ?? 0) > 0 && !pendingBig(finale, player) && !homeFlying(player, "grand");

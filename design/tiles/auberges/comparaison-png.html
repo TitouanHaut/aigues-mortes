@@ -25,27 +25,27 @@
   .ok { color:var(--ok); font-size:13px; }
 </style>
 <body>
-<h1>Auberges et cathédrales : SVG et PNG côte à côte</h1>
-<p class="intro">18 tuiles, toutes différentes. À gauche le SVG de référence, à droite le PNG que j'y ai associé, dans la même orientation. Les lettres des bords (V ville, R route, P pré, A eau) viennent de <code style="display:inline">tuiles.json</code>. Les 2 tuiles avec jardin sont sur la page de l'abbé.</p>
+<h1>Tavernes et collégiales : SVG et PNG côte à côte</h1>
+<p class="intro">18 tuiles, toutes différentes. À gauche le SVG de référence, à droite le PNG que j'y ai associé, dans la même orientation. Les lettres des bords (V ville, R route, P pré, A eau) viennent de <code style="display:inline">tuiles.json</code>. Les 2 tuiles avec jardin sont sur la page du prieur.</p>
 <div class="tools">
   <label><input type="checkbox" id="edges" checked> Afficher les bords</label>
 </div>
 <div class="g" id="g"></div>
 <script>
 const T = [
-  ["auberge-route-courbe_PPRR", "Route courbe et auberge au bord du lac", 1, "auberge-route-courbe_PPRR.webp", "", 0],
-  ["auberge-route-droite_PRPR", "Route droite et auberge au bord du lac", 1, "", "Pas de PNG nécessaire : sa seule copie est toujours remplacée par la version avec jardin (voir la page de l'abbé).", 0],
-  ["auberge-carrefour_PRRR", "Carrefour sans village et auberge au bord du lac", 1, "auberge-carrefour_PRRR.webp", "", 0],
+  ["auberge-route-courbe_PPRR", "Route courbe et taverne au bord du lac", 1, "auberge-route-courbe_PPRR.webp", "", 0],
+  ["auberge-route-droite_PRPR", "Route droite et taverne au bord du lac", 1, "", "Pas de PNG nécessaire : sa seule copie est toujours remplacée par la version avec jardin (voir la page du prieur).", 0],
+  ["auberge-carrefour_PRRR", "Carrefour sans village et taverne au bord du lac", 1, "auberge-carrefour_PRRR.webp", "", 0],
   ["abbaye-route-traversante_PRPR", "Abbaye coupant une route", 1, "abbaye-route-traversante_PRPR.webp", "", 0],
   ["routes-double-courbe_RRRR", "Deux routes courbes", 1, "routes-double-courbe_RRRR.webp", "", 0],
   ["ville-angle-route-est_VRPV", "Ville en angle, route de la porte vers l'est", 1, "ville-angle-route-est_VRPV.webp", "", 0],
   ["ville-diagonale_PPPV", "Ville à l'ouest, en pointe jusqu'au coin", 1, "ville-diagonale_PPPV.webp", "", 0],
-  ["villes-4-cotes_VVVV", "Quatre villes, une par côté, autour d'un pré", 1, "", "Pas de PNG nécessaire : sa seule copie est toujours remplacée par la version avec jardin (voir la page de l'abbé).", 0],
+  ["villes-4-cotes_VVVV", "Quatre villes, une par côté, autour d'un pré", 1, "", "Pas de PNG nécessaire : sa seule copie est toujours remplacée par la version avec jardin (voir la page du prieur).", 0],
   ["villes-3-separees_VVPV", "Trois villes, une par côté, autour d'un pré ouvert au sud", 1, "villes-3-separees_VVPV.webp", "", 0],
   ["villes-opposees-village_VRVR", "Deux villes opposées, village et routes", 1, "villes-opposees-village_VRVR.webp", "", 0],
   ["ville-route-porte_VPRP", "Ville sur un côté, route de la porte vers le sud", 1, "ville-route-porte_VPRP.webp", "", 0],
-  ["cathedrale_VVVV", "Cathédrale gothique", 1, "cathedrale_VVVV.webp", "", 0],
-  ["cathedrale-romane_VVVV", "Cathédrale romane", 1, "cathedrale-romane_VVVV.webp", "Tuile à part depuis qu'elle a son propre dessin (avant : 2e exemplaire de la cathédrale).", 0],
+  ["cathedrale_VVVV", "Collégiale gothique", 1, "cathedrale_VVVV.webp", "", 0],
+  ["cathedrale-romane_VVVV", "Collégiale romane", 1, "cathedrale-romane_VVVV.webp", "Tuile à part depuis qu'elle a son propre dessin (avant : 2e exemplaire de la collégiale).", 0],
   ["ville-angle-route-auberge-blason_VRRV", "Ville en angle avec blason, route courbe et auberge", 1, "ville-angle-route-auberge-blason_VRRV.webp", "", 0],
   ["ville-route-courbe-auberge_VPRR", "Ville sur un côté, route courbe et auberge", 1, "ville-route-courbe-auberge_VPRR.webp", "", 0],
   ["ville-angle-route-auberge_VPRV", "Ville en angle, route de la porte vers le sud et auberge", 1, "ville-angle-route-auberge_VPRV.webp", "", 0],

@@ -30,15 +30,15 @@ export const AI_LABEL: Record<AiLevel, string> = { easy: "facile", medium: "moye
 
 /**
  * Un tour complet : où poser la tuile, puis le pion (null = sans pion).
- * Extension de l'abbé : `abbot` si le pion posé est l'abbé, `recall` pour rappeler l'abbé (sans pion).
+ * Extension du prieur : `abbot` si le pion posé est le prieur, `recall` pour rappeler le prieur (sans pion).
  */
 export interface Turn {
   place: Placement;
   meeple: number | null;
   abbot?: boolean;
-  /** Le pion posé est le grand pion (extension auberges et cathédrales). */
+  /** Le pion posé est le grand pion (extension tavernes et collégiales). */
   big?: boolean;
-  /** Le bâtisseur, le cochon (extension marchands et bâtisseurs). */
+  /** Le bâtisseur, le cochon (extension sel et négoce). */
   builder?: boolean;
   pig?: boolean;
   recall?: string;
@@ -46,7 +46,7 @@ export interface Turn {
   fly?: boolean;
 }
 
-/** Ce que fait le joueur après sa tuile : poser un pion ou l'abbé, rappeler l'abbé, ou passer. */
+/** Ce que fait le joueur après sa tuile : poser un pion ou le prieur, rappeler le prieur, ou passer. */
 export type Figure = Pick<Turn, "meeple" | "abbot" | "big" | "builder" | "pig" | "recall" | "fly">;
 
 export function figureAction(f: Figure): Action {

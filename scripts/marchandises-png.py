@@ -1,4 +1,4 @@
-"""Prépare les icônes de marchandises (extension marchands et bâtisseurs) pour le jeu.
+"""Prépare les icônes de marchandises (extension sel et négoce) pour le jeu.
 
 Lit design/marchandises/png/{vin,ble,tissu}.* (intouchés), rend transparent le fond blanc
 autour du jeton, recadre au plus juste et écrit des WebP 256 px dans design/marchandises/jeu/.

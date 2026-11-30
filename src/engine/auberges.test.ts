@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { chooseTurn, figureAction } from "../ai";
 import { apply, createGame, featureInfo, innsDeck, legalBig, legalMeeples, majority, tileType } from "./index";
 
-describe("extension auberges et cathédrales", () => {
+describe("extension tavernes et collégiales", () => {
   it("ajoute 18 tuiles et un grand pion par joueur", () => {
     expect(innsDeck().length).toBe(18);
     const s = createGame({ players: ["A", "B"], seed: 2, extensions: ["auberges"] });
@@ -14,7 +14,7 @@ describe("extension auberges et cathédrales", () => {
     expect([...both.deck, both.tile!].filter(garden).length).toBe(10);
   });
 
-  it("une route avec auberge vaut 2 par tuile terminée, rien sinon", () => {
+  it("une route avec taverne vaut 2 par tuile terminée, rien sinon", () => {
     let s = createGame({ players: ["A", "B"], seed: 1, extensions: ["auberges"], deck: ["auberge-route-courbe_PPRR", "cathedrale_VVVV", "abbaye_PPPP"] });
     s = apply(s, { type: "place", x: 1, y: 0, rot: 0 });
     const road = tileType("auberge-route-courbe_PPRR").zones.findIndex((z) => z.type === "route");
@@ -24,7 +24,7 @@ describe("extension auberges et cathédrales", () => {
     expect(info.finalPoints).toBe(0);
   });
 
-  it("une ville avec cathédrale vaut 3 par tuile terminée, rien sinon", () => {
+  it("une ville avec collégiale vaut 3 par tuile terminée, rien sinon", () => {
     let s = createGame({ players: ["A", "B"], seed: 1, extensions: ["auberges"], deck: ["cathedrale_VVVV", "abbaye_PPPP"] });
     s = apply(s, { type: "place", x: 0, y: -1, rot: 0 });
     const info = featureInfo(s, 0, 0, 0);

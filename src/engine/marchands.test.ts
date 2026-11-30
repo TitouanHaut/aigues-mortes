@@ -8,7 +8,7 @@ const ROAD_ZONE = 0;
 /** Le pré au nord d'une route droite tournée d'un quart (est-ouest). */
 const NORTH_FIELD = 2;
 
-describe("extension marchands et bâtisseurs", () => {
+describe("extension sel et négoce", () => {
   it("ajoute ses tuiles, un bâtisseur et un cochon par joueur", () => {
     expect(tradersDeck().length).toBe(24);
     const s = createGame({ players: ["A", "B"], seed: 2, extensions: ["marchands"] });

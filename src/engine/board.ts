@@ -5,13 +5,13 @@ export interface Meeple {
   player: number;
   /** Index de la zone (dans le type de tuile) où le pion est posé. */
   zone: number;
-  /** C'est l'abbé (extension de l'abbé). */
+  /** C'est le prieur (extension du prieur). */
   abbot?: boolean;
-  /** C'est le grand pion (extension auberges et cathédrales). */
+  /** C'est le grand pion (extension tavernes et collégiales). */
   big?: boolean;
-  /** C'est le bâtisseur (extension marchands et bâtisseurs) : il ne compte pas pour la majorité. */
+  /** C'est le bâtisseur (extension sel et négoce) : il ne compte pas pour la majorité. */
   builder?: boolean;
-  /** C'est le cochon (extension marchands et bâtisseurs) : il reste dans son pré jusqu'à la fin. */
+  /** C'est le cochon (extension sel et négoce) : il reste dans son pré jusqu'à la fin. */
   pig?: boolean;
 }
 

@@ -11,7 +11,7 @@ export interface FinaleMeeple {
   key: string;
   zone: number;
   player: number;
-  /** C'est l'abbé ou le grand pion (ils rentrent à leur place, à côté de la réserve). */
+  /** C'est le prieur ou le grand pion (ils rentrent à leur place, à côté de la réserve). */
   abbot?: boolean;
   big?: boolean;
   builder?: boolean;
@@ -79,12 +79,12 @@ export function shownScore(state: GameState, finale: Finale | null, player: numb
   return total - finale.events.slice(finale.step).filter((e) => e.players.includes(player)).reduce((s, e) => s + e.points, 0);
 }
 
-/** Pions d'un joueur (abbé à part) encore sur le plateau pendant le décompte (pas encore rendus). */
+/** Pions d'un joueur (prieur à part) encore sur le plateau pendant le décompte (pas encore rendus). */
 export function pendingMeeples(finale: Finale | null | undefined, player: number): number {
   return finale ? finale.meeples.filter((m) => m.player === player && !m.abbot && !m.big && !m.builder && !m.pig && m.step >= finale.step).length : 0;
 }
 
-/** L'abbé d'un joueur est-il encore sur le plateau pendant le décompte ? */
+/** Le prieur d'un joueur est-il encore sur le plateau pendant le décompte ? */
 export function pendingAbbot(finale: Finale | null | undefined, player: number): boolean {
   return Boolean(finale?.meeples.some((m) => m.player === player && m.abbot && m.step >= finale.step));
 }

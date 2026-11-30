@@ -11,10 +11,10 @@ export type { RulesTab };
 
 const TABS: Array<{ id: RulesTab; label: string }> = [
   { id: "base", label: "Jeu de base" },
-  { id: "riviere", label: "La rivière" },
-  { id: "abbe", label: "L'abbé" },
-  { id: "auberges", label: "Auberges et cathédrales" },
-  { id: "marchands", label: "Marchands et bâtisseurs" },
+  { id: "riviere", label: "Le Rhône" },
+  { id: "abbe", label: "Le prieur" },
+  { id: "auberges", label: "Tavernes et collégiales" },
+  { id: "marchands", label: "Sel et négoce" },
   { id: "ornithopteres", label: "Les ornithoptères" },
 ];
 
@@ -123,11 +123,11 @@ function AbbotRules() {
       <section>
         <h3>Ce qui change</h3>
         <ul>
-          <li>Chaque joueur reçoit un <strong>abbé</strong>, en plus de ses 7 meeples.</li>
-          <li><strong>8 tuiles du jeu de base ont un jardin</strong> au milieu d'un pré (et, avec la rivière, une rivière courbe ; avec les auberges, 2 tuiles de plus). Ces tuiles sont toujours dans la pioche : sans cette extension, le jardin n'est qu'un décor.</li>
-          <li>Au lieu d'un meeple, on peut poser son abbé sur la tuile qu'on vient de poser, <strong>dans une abbaye ou un jardin</strong>. Un jardin n'accueille que l'abbé ; un meeple ordinaire n'y va jamais.</li>
+          <li>Chaque joueur reçoit un <strong>prieur</strong>, en plus de ses 7 meeples.</li>
+          <li><strong>8 tuiles du jeu de base ont un jardin</strong> au milieu d'un pré (et, avec le Rhône, une rivière courbe ; avec les tavernes, 2 tuiles de plus). Ces tuiles sont toujours dans la pioche : sans cette extension, le jardin n'est qu'un décor.</li>
+          <li>Au lieu d'un meeple, on peut poser son prieur sur la tuile qu'on vient de poser, <strong>dans une abbaye ou un jardin</strong>. Un jardin n'accueille que le prieur ; un meeple ordinaire n'y va jamais.</li>
           <li>Un <strong>jardin se compte comme une abbaye</strong> : 9 points entouré de 8 tuiles, sinon 1 + 1 par tuile autour en fin de partie.</li>
-          <li><strong>Rappeler l'abbé</strong> : au lieu de poser un meeple, on peut reprendre son abbé, où qu'il soit. Il rapporte aussitôt 1 point plus 1 par tuile autour de lui, puis revient dans la réserve.</li>
+          <li><strong>Rappeler le prieur</strong> : au lieu de poser un meeple, on peut reprendre son prieur, où qu'il soit. Il rapporte aussitôt 1 point plus 1 par tuile autour de lui, puis revient dans la réserve.</li>
         </ul>
       </section>
     </>
@@ -140,16 +140,16 @@ function InnRules() {
       <section>
         <h3>Ce qui change</h3>
         <ul>
-          <li><strong>18 tuiles de plus</strong> se mélangent au jeu de base, dont 6 auberges au bord d'un lac et 2 cathédrales.</li>
-          <li>Une <strong>route qui passe par une auberge</strong> rapporte <strong>2 points par tuile</strong> une fois terminée, mais <strong>rien</strong> si elle reste inachevée en fin de partie.</li>
-          <li>Une <strong>ville avec une cathédrale</strong> rapporte <strong>3 points par tuile et par blason</strong> une fois terminée, mais <strong>rien</strong> si elle reste inachevée.</li>
+          <li><strong>18 tuiles de plus</strong> se mélangent au jeu de base, dont 6 tavernes au bord d'un lac et 2 collégiales.</li>
+          <li>Une <strong>route qui passe par une taverne</strong> rapporte <strong>2 points par tuile</strong> une fois terminée, mais <strong>rien</strong> si elle reste inachevée en fin de partie.</li>
+          <li>Une <strong>ville avec une collégiale</strong> rapporte <strong>3 points par tuile et par blason</strong> une fois terminée, mais <strong>rien</strong> si elle reste inachevée.</li>
           <li>Chaque joueur reçoit un <strong>grand meeple</strong>. Il se pose comme un meeple (route, ville, abbaye ou pré) et <strong>compte pour deux</strong> dans les majorités.</li>
         </ul>
       </section>
       <section>
         <h3>Tuiles particulières</h3>
         <ul>
-          <li>Au <strong>carrefour sans village</strong>, les trois routes sont indépendantes ; l'auberge ne compte que pour les routes de gauche et de droite.</li>
+          <li>Au <strong>carrefour sans village</strong>, les trois routes sont indépendantes ; la taverne ne compte que pour les routes de gauche et de droite.</li>
           <li>L'<strong>abbaye</strong> posée sur une route la coupe en deux routes indépendantes.</li>
           <li>Les <strong>quatre villes</strong> d'une même tuile sont indépendantes, autour d'un pré.</li>
           <li>Le <strong>village</strong> entre deux villes coupe la route en deux ; les petites routes vers les portes ne reçoivent pas de meeple et ne servent qu'à séparer les prés.</li>

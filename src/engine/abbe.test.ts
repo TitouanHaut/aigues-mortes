@@ -5,7 +5,7 @@ import { createGame, fullDeck, isRiverTile, legalAbbot, legalMeeples, legalRecal
 const ABBEY = "abbaye_PPPP";
 const GARDEN = "route-courbe-jardin_PPRR";
 
-describe("extension de l'abbé", () => {
+describe("extension du prieur", () => {
   it("remplace 8 tuiles du jeu de base par leur version avec jardin", () => {
     const deck = withGardens(fullDeck());
     expect(deck.length).toBe(fullDeck().length);
@@ -41,9 +41,9 @@ describe("extension de l'abbé", () => {
     expect(() => apply(s, { type: "meeple", zone, abbot: true })).toThrow();
   });
 
-  it("pose l'abbé dans une abbaye ou un jardin, le rappelle avec ses points, et le compte en fin de partie", () => {
+  it("pose le prieur dans une abbaye ou un jardin, le rappelle avec ses points, et le compte en fin de partie", () => {
     let s = createGame({ players: ["A", "B"], seed: 1, extensions: ["abbe"], deck: [ABBEY, GARDEN, ABBEY] });
-    // A : abbaye au sud de la tuile de départ, avec l'abbé.
+    // A : abbaye au sud de la tuile de départ, avec le prieur.
     s = apply(s, { type: "place", x: 0, y: 1, rot: 0 });
     expect(legalMeeples(s)).toContain(0); // un moine peut aussi y aller
     expect(legalAbbot(s)).toEqual([0]);
@@ -52,7 +52,7 @@ describe("extension de l'abbé", () => {
     expect(s.players[0]!.meeples).toBe(7);
     expect(s.board["0,1"]!.meeple).toEqual({ player: 0, zone: 0, abbot: true });
 
-    // B : tuile avec jardin ; un pion ordinaire n'y va pas, l'abbé si.
+    // B : tuile avec jardin ; un pion ordinaire n'y va pas, le prieur si.
     s = apply(s, { type: "place", x: 0, y: 2, rot: 0 });
     const garden = tileType(GARDEN).zones.findIndex((z) => z.type === "jardin");
     expect(legalMeeples(s)).not.toContain(garden);
@@ -60,10 +60,10 @@ describe("extension de l'abbé", () => {
     expect(() => apply(s, { type: "meeple", zone: garden })).toThrow();
     s = apply(s, { type: "meeple", zone: garden, abbot: true });
 
-    // A : au lieu d'un pion, rappelle son abbé (abbaye entourée de 3 tuiles : 4 points).
+    // A : au lieu d'un pion, rappelle son prieur (abbaye entourée de 3 tuiles : 4 points).
     s = apply(s, { type: "place", x: 1, y: 1, rot: 0 });
     expect(legalRecall(s)).toBe("0,1");
-    expect(legalAbbot(s)).toEqual([]); // l'abbé est déjà sur le plateau
+    expect(legalAbbot(s)).toEqual([]); // le prieur est déjà sur le plateau
     s = apply(s, { type: "recall", tile: "0,1" });
     expect(s.players[0]!.score).toBe(4);
     expect(s.players[0]!.breakdown.abbaye).toBe(4);
@@ -71,14 +71,14 @@ describe("extension de l'abbé", () => {
     expect(s.board["0,1"]!.meeple).toBeUndefined();
     expect(s.log.find((e) => e.recall)).toMatchObject({ players: [0], points: 4, kind: "abbaye", recall: true });
 
-    // Fin de partie : le jardin de B (2 tuiles autour) rapporte 3 points, l'abbé rentre.
+    // Fin de partie : le jardin de B (2 tuiles autour) rapporte 3 points, le prieur rentre.
     expect(s.phase).toBe("end");
     expect(s.players[1]!.score).toBe(3);
     expect(s.players[1]!.breakdown.jardin).toBe(3);
     expect(s.players[1]!.abbots).toBe(1);
   });
 
-  it("ne rappelle pas l'abbé d'un autre joueur", () => {
+  it("ne rappelle pas le prieur d'un autre joueur", () => {
     let s = createGame({ players: ["A", "B"], seed: 1, extensions: ["abbe"], deck: [ABBEY, ABBEY, ABBEY] });
     s = apply(s, { type: "place", x: 0, y: 1, rot: 0 });
     s = apply(s, { type: "meeple", zone: 0, abbot: true });

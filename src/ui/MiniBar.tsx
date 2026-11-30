@@ -61,7 +61,7 @@ export function MiniReserve({ state, i, abbot, big, traders, finale }: {
     <span className="mini-reserve">
       <span title="Meeples en réserve">{p.meeples - pendingMeeples(finale, i)}<MeepleIcon color="var(--muted)" size={10} /></span>
       {big && <span className={`mini-fig${home(p.bigs, pendingBig(finale, i))}`} title="Grand meeple"><MeepleIcon color="var(--muted)" size={12} /></span>}
-      {abbot && <span className={`mini-fig${home(p.abbots, pendingAbbot(finale, i))}`} title="Abbé"><MeepleIcon color="var(--muted)" size={11} abbot /></span>}
+      {abbot && <span className={`mini-fig${home(p.abbots, pendingAbbot(finale, i))}`} title="Prieur"><MeepleIcon color="var(--muted)" size={11} abbot /></span>}
       {traders && (
         <>
           <span className={`mini-fig${home(p.builders, pendingFigure(finale, i, "builder"))}`} title="Bâtisseur"><MeepleIcon color="var(--muted)" size={11} kind="batisseur" /></span>

@@ -168,7 +168,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <input type="checkbox" checked={river} onChange={(e) => setRiver(e.target.checked)} />
             <img src={tileUrl("riviere-courbe_APPA")} alt="" width={44} height={44} />
             <span>
-              <strong>La rivière</strong>
+              <strong>Le Rhône</strong>
               <span className="muted small">La partie commence par 12 tuiles de rivière, de la source au lac, posées à la suite.</span>
             </span>
             {rulesLink("riviere")}
@@ -177,8 +177,8 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <input type="checkbox" checked={inns} onChange={(e) => setInns(e.target.checked)} />
             <img src={tileUrl("auberge-route-courbe_PPRR")} alt="" width={44} height={44} />
             <span>
-              <strong>Auberges et cathédrales</strong>
-              <span className="muted small">18 tuiles de plus, dont 6 auberges au bord d'un lac et 2 cathédrales, et un grand meeple par joueur, qui compte pour deux.</span>
+              <strong>Tavernes et collégiales</strong>
+              <span className="muted small">18 tuiles de plus, dont 6 tavernes au bord d'un lac et 2 collégiales, et un grand meeple par joueur, qui compte pour deux.</span>
             </span>
             {rulesLink("auberges")}
           </label>
@@ -186,7 +186,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <input type="checkbox" checked={traders} onChange={(e) => setTraders(e.target.checked)} />
             <img src={tileUrl("ville-angle-ble_VPPV")} alt="" width={44} height={44} />
             <span>
-              <strong>Marchands et bâtisseurs</strong>
+              <strong>Sel et négoce</strong>
               <span className="muted small">Des villes chargées de vin, de blé ou de tissu pour qui les termine, un bâtisseur qui fait rejouer et un cochon qui engraisse les prés.</span>
             </span>
             {rulesLink("marchands")}
@@ -204,8 +204,8 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <input type="checkbox" checked={abbot} onChange={(e) => setAbbot(e.target.checked)} />
             <img src={tileUrl("ville-1-cote-jardin_VPPP")} alt="" width={44} height={44} />
             <span>
-              <strong>L'abbé et ses jardins</strong>
-              <span className="muted small">Chacun reçoit un abbé, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si la rivière est jouée ; sans l'abbé, ces jardins ne sont qu'un décor). Au lieu d'un meeple, on peut le rappeler : il rapporte aussitôt ses points.</span>
+              <strong>Le prieur et ses jardins</strong>
+              <span className="muted small">Chacun reçoit un prieur, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si le Rhône est joué ; sans le prieur, ces jardins ne sont qu'un décor). Au lieu d'un meeple, on peut le rappeler : il rapporte aussitôt ses points.</span>
             </span>
             {rulesLink("abbe")}
           </label>

@@ -16,7 +16,7 @@ const firstZone = (t: TileType) => Math.max(0, t.zones.findIndex((z) => z.type !
 
 const COLORS: Record<ZoneType, string> = { route: "#c4302b", ville: "#2f5fb8", pre: "#e8c22e", abbaye: "#c77fc4", jardin: "#3a8f3a", riviere: "#3f8fd0" };
 const NAMES: Record<ZoneType, string> = { route: "Route", ville: "Ville", pre: "Pré", abbaye: "Abbaye", jardin: "Jardin", riviere: "Rivière" };
-const GROUPS: Record<string, string> = { base: "Jeu de base", riviere: "La rivière", auberges: "Auberges et cathédrales", marchands: "Marchands et bâtisseurs", ornithopteres: "Les ornithoptères" };
+const GROUPS: Record<string, string> = { base: "Jeu de base", riviere: "Le Rhône", auberges: "Tavernes et collégiales", marchands: "Sel et négoce", ornithopteres: "Les ornithoptères" };
 
 const all = [...TILE_TYPES.values()];
 const folderOf = (t: TileType) => /\/tiles\/([^/]+)\//.exec(tileUrl(t.id))?.[1] ?? "autres";
@@ -25,8 +25,8 @@ const gardened = (t: TileType) => all.filter((g) => g.base === t.id).reduce((n, 
 /** Seules les tuiles qui sortent vraiment en partie : pas celles dont toutes les copies ont un jardin. */
 const TILES = all.filter((t) => t.exemplaires > gardened(t));
 /**
- * Extension d'une tuile. L'abbé n'apporte que son pion : une tuile avec jardin appartient
- * à l'extension de sa tuile de base (jeu de base, rivière, auberges).
+ * Extension d'une tuile. Le prieur n'apporte que son pion : une tuile avec jardin appartient
+ * à l'extension de sa tuile de base (jeu de base, rivière, tavernes).
  */
 const groupOf = (t: TileType): string => {
   const b = t.base ? TILE_TYPES.get(t.base) : undefined;

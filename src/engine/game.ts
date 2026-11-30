@@ -17,13 +17,13 @@ export interface Player {
   score: number;
   /** Pions encore dans la réserve. */
   meeples: number;
-  /** Extension de l'abbé : 1 si l'abbé est dans la réserve, 0 s'il est sur le plateau (ou sans l'extension). */
+  /** Extension du prieur : 1 si le prieur est dans la réserve, 0 s'il est sur le plateau (ou sans l'extension). */
   abbots: number;
-  /** Extension auberges et cathédrales : 1 si le grand pion est dans la réserve, 0 sinon. */
+  /** Extension tavernes et collégiales : 1 si le grand pion est dans la réserve, 0 sinon. */
   bigs: number;
-  /** Extension marchands et bâtisseurs : 1 si le bâtisseur est dans la réserve, 0 sinon. */
+  /** Extension sel et négoce : 1 si le bâtisseur est dans la réserve, 0 sinon. */
   builders: number;
-  /** Extension marchands et bâtisseurs : 1 si le cochon est dans la réserve, 0 sinon. */
+  /** Extension sel et négoce : 1 si le cochon est dans la réserve, 0 sinon. */
   pigs: number;
   /** Jetons de marchandise gagnés en terminant des villes. */
   goods: Record<Good, number>;
@@ -49,7 +49,7 @@ export interface ScoreEvent {
   final: boolean;
   /** Tuiles de la zone évaluée. */
   tiles: string[];
-  /** L'abbé rappelé avant que sa zone soit terminée. */
+  /** Le prieur rappelé avant que sa zone soit terminée. */
   recall?: boolean;
   /** Prime de marchandise de fin de partie : la sorte de jetons. */
   good?: Good;
@@ -91,7 +91,7 @@ export interface GameState {
   /** Dernier virage de la rivière (1 droite, 3 gauche, 0 aucun) : elle ne tourne pas deux fois du même côté. */
   riverTurn: number;
   log: ScoreEvent[];
-  /** Jetons de marchandise distribués (extension marchands et bâtisseurs). */
+  /** Jetons de marchandise distribués (extension sel et négoce). */
   trades?: TradeEvent[];
   /** Ce tour est le tour en plus donné par le bâtisseur (pas de troisième tuile). */
   bonus?: boolean;
@@ -104,11 +104,11 @@ export interface GameState {
 export type Action =
   | { type: "place"; x: number; y: number; rot: number }
   /**
-   * Pion dans une zone de la tuile posée ; `abbot` : c'est l'abbé (abbaye ou jardin seulement) ;
+   * Pion dans une zone de la tuile posée ; `abbot` : c'est le prieur (abbaye ou jardin seulement) ;
    * `big` : c'est le grand pion (il compte pour deux) ; `builder` : le bâtisseur ; `pig` : le cochon.
    */
   | { type: "meeple"; zone: number; abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean }
-  /** Au lieu d'un pion : l'abbé quitte sa tuile ("x,y") et rapporte aussitôt ses points. */
+  /** Au lieu d'un pion : le prieur quitte sa tuile ("x,y") et rapporte aussitôt ses points. */
   | { type: "recall"; tile: string }
   /** Au lieu d'un pion : un meeple monte dans la machine volante de la tuile posée, le dé décide de la distance. */
   | { type: "fly" }
@@ -168,7 +168,7 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
 
 /**
  * Le jeu de base, et les tuiles des extensions qui s'y mélangent. Les tuiles avec jardin
- * y sont toujours : sans l'extension de l'abbé, personne n'a d'abbé et le jardin n'est qu'un décor.
+ * y sont toujours : sans l'extension du prieur, personne n'a de prieur et le jardin n'est qu'un décor.
  */
 function basePool(inns: boolean, traders: boolean, flyers: boolean): string[] {
   return withGardens([...fullDeck(), ...(inns ? innsDeck() : []), ...(traders ? tradersDeck() : []), ...(flyers ? flyersDeck() : [])]);
@@ -206,12 +206,12 @@ export function legalPlacements(state: GameState): Placement[] {
   return state.phase === "tile" && state.tile ? legalPlacementsFor(state.board, state.tile, state.riverTurn) : [];
 }
 
-/** Zones de la dernière tuile posée où le joueur courant peut poser un pion (pas l'abbé). */
+/** Zones de la dernière tuile posée où le joueur courant peut poser un pion (pas le prieur). */
 export function legalMeeples(state: GameState): number[] {
   return meepleZones({ ...state, features: shareData(state.features) }, "pion");
 }
 
-/** Zones de la dernière tuile posée où le joueur courant peut poser son abbé (abbaye, jardin). */
+/** Zones de la dernière tuile posée où le joueur courant peut poser son prieur (abbaye, jardin). */
 export function legalAbbot(state: GameState): number[] {
   return meepleZones({ ...state, features: shareData(state.features) }, "abbe");
 }
@@ -231,13 +231,13 @@ export function legalPig(state: GameState): number[] {
   return meepleZones({ ...state, features: shareData(state.features) }, "cochon");
 }
 
-/** Tuile ("x,y") où se trouve l'abbé du joueur courant, s'il peut le rappeler ce tour-ci. */
+/** Tuile ("x,y") où se trouve le prieur du joueur courant, s'il peut le rappeler ce tour-ci. */
 export function legalRecall(state: GameState): string | null {
   if (state.phase !== "meeple") return null;
   return abbotTile(state, state.current);
 }
 
-/** Tuile où se trouve l'abbé d'un joueur. */
+/** Tuile où se trouve le prieur d'un joueur. */
 export function abbotTile(state: GameState, player: number): string | null {
   for (const k in state.board) {
     const m = state.board[k]!.meeple;
@@ -316,7 +316,7 @@ export function flyInPlace(state: GameState, roll: number): GameState {
   return state;
 }
 
-/** Les figures d'un joueur : pion, grand pion, abbé, bâtisseur, cochon. */
+/** Les figures d'un joueur : pion, grand pion, prieur, bâtisseur, cochon. */
 export type FigureKind = "pion" | "grand" | "abbe" | "batisseur" | "cochon";
 
 /** Nombre de figures d'une sorte dans la réserve d'un joueur. */
@@ -334,7 +334,7 @@ export function reserveOf(p: Player, figure: FigureKind): number {
 export const figureOf = (m: { abbot?: boolean; big?: boolean; builder?: boolean; pig?: boolean }): FigureKind =>
   m.abbot ? "abbe" : m.big ? "grand" : m.builder ? "batisseur" : m.pig ? "cochon" : "pion";
 
-const FIGURE_NAME: Record<FigureKind, string> = { pion: "un meeple", grand: "le grand meeple", abbe: "l'abbé", batisseur: "le bâtisseur", cochon: "le cochon" };
+const FIGURE_NAME: Record<FigureKind, string> = { pion: "un meeple", grand: "le grand meeple", abbe: "le prieur", batisseur: "le bâtisseur", cochon: "le cochon" };
 
 const FIGURE_FLAG: Record<FigureKind, object> = { pion: {}, grand: { big: true }, abbe: { abbot: true }, batisseur: { builder: true }, cochon: { pig: true } };
 
@@ -354,7 +354,7 @@ function meepleZones(state: GameState, figure: FigureKind): number[] {
       const f = featureOf(state.features, nodeKey(tile.x, tile.y, i));
       return f.meeples.some((m) => m.player === state.current && isFollower(m)) ? [i] : [];
     }
-    // L'abbé ne va que dans les abbayes et les jardins ; les autres pions jamais dans un jardin.
+    // Le prieur ne va que dans les abbayes et les jardins ; les autres pions jamais dans un jardin.
     if (abbot ? !isAbbotZone(z.type) : z.type === "jardin") return [];
     return featureOf(state.features, nodeKey(tile.x, tile.y, i)).meeples.length === 0 ? [i] : [];
   });
@@ -389,7 +389,7 @@ export interface FeatureInfo {
   /** Pré : villes touchées, et combien sont terminées. */
   citiesTouched: number;
   citiesDone: number;
-  /** Route avec auberge, ville avec cathédrale : tout ou rien. */
+  /** Route avec taverne, ville avec collégiale : tout ou rien. */
   inn: boolean;
   cathedral: boolean;
   /** Ville : ses symboles de marchandise. */
@@ -514,7 +514,7 @@ export function applyInPlace(state: GameState, action: Action): GameState {
       return state;
     }
     case "recall": {
-      if (state.phase !== "meeple" || abbotTile(state, state.current) !== action.tile) throw new Error("Impossible de rappeler l'abbé.");
+      if (state.phase !== "meeple" || abbotTile(state, state.current) !== action.tile) throw new Error("Impossible de rappeler le prieur.");
       const tile = state.board[action.tile] as PlacedTile;
       const root = find(state.features, nodeKey(tile.x, tile.y, tile.meeple!.zone));
       const f = state.features.data[root] as Feature;
@@ -561,11 +561,11 @@ function pointsOf(state: GameState, f: Feature, root: string, complete: boolean)
     case "riviere":
       return 0;
     case "route":
-      // Auberge : 2 par tuile une fois la route terminée, rien si elle ne l'est pas.
+      // Taverne : 2 par tuile une fois la route terminée, rien si elle ne l'est pas.
       if (f.inn) return complete ? 2 * f.tiles.length : 0;
       return f.tiles.length;
     case "ville":
-      // Cathédrale : 3 par tuile et par blason une fois la ville terminée, rien sinon.
+      // Collégiale : 3 par tuile et par blason une fois la ville terminée, rien sinon.
       if (f.cathedral) return complete ? 3 * (f.tiles.length + f.shields) : 0;
       return complete ? 2 * (f.tiles.length + f.shields) : f.tiles.length + f.shields;
     case "abbaye":

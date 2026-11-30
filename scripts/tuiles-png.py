@@ -57,7 +57,7 @@ RIVIERE = {
     "riviere-droite-grange_APAP": "Meshy_AI_tile_river_vertical_barn_topright.png",
 }
 
-# L'abbé : tuiles du jeu de base avec un jardin. Un fichier peut venir d'un autre dossier.
+# Le prieur : tuiles du jeu de base avec un jardin. Un fichier peut venir d'un autre dossier.
 ABBE = {
     "ville-1-cote-jardin_VPPP": "ville-1-cote-jardin_VPPP.webp",
     "2-villes-opposees-jardin_VPVP": "2-villes-opposees-jardin_VPVP.webp",

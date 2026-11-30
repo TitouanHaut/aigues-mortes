@@ -8,7 +8,7 @@ import { figurePath } from "./Meeple";
 
 const url = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
-/** La figure à poser (meeple, abbé, bâtisseur, cochon ; paysan couché) de la couleur du joueur, pointe au centre. */
+/** La figure à poser (meeple, prieur, bâtisseur, cochon ; paysan couché) de la couleur du joueur, pointe au centre. */
 export function meepleCursor(color: string, opts: { lying?: boolean; kind?: FigureKind } = {}): string {
   const d = figurePath(opts.kind);
   const lying = opts.lying && opts.kind !== "cochon";
