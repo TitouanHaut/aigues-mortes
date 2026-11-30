@@ -134,7 +134,7 @@ function HandTile({ count, tile, rot, drawKey, onRotate, reduced, hand, layer }:
 
   const materials = useMemo(() => {
     const side = new THREE.MeshStandardMaterial({ map: edgeTexture(1), roughness: 0.9 });
-    const top = new THREE.MeshStandardMaterial({ map: face ?? undefined, color: face ? "#ffffff" : "#8cc152", roughness: 0.7 });
+    const top = new THREE.MeshStandardMaterial({ ...(face ? { map: face } : {}), color: face ? "#ffffff" : "#8cc152", roughness: 0.7 });
     const bottom = new THREE.MeshStandardMaterial({ map: backTexture(), roughness: 0.75 });
     return [side, side, top, bottom, side, side];
   }, [face]);
