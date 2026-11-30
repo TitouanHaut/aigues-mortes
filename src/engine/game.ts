@@ -150,7 +150,7 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
     phase: "tile",
     board: {},
     features: { parent: {}, data: {} },
-    deck: deck ? [...deck] : river ? riverGameDeck(seed, abbot, inns, traders, flyers) : baseDeckWithoutStart(seed, abbot, inns, traders, flyers),
+    deck: deck ? [...deck] : river ? riverGameDeck(seed, inns, traders, flyers) : baseDeckWithoutStart(seed, inns, traders, flyers),
     tile: null,
     lastPlaced: null,
     discarded: [],
@@ -166,23 +166,25 @@ export function createGame({ players, seed, deck, extensions = [] }: NewGameOpti
   return state;
 }
 
-/** Le jeu de base, et les tuiles des extensions qui s'y mélangent. */
-function basePool(gardens: boolean, inns: boolean, traders: boolean, flyers: boolean): string[] {
-  const pool = [...fullDeck(), ...(inns ? innsDeck() : []), ...(traders ? tradersDeck() : []), ...(flyers ? flyersDeck() : [])];
-  return gardens ? withGardens(pool) : pool;
+/**
+ * Le jeu de base, et les tuiles des extensions qui s'y mélangent. Les tuiles avec jardin
+ * y sont toujours : sans l'extension de l'abbé, personne n'a d'abbé et le jardin n'est qu'un décor.
+ */
+function basePool(inns: boolean, traders: boolean, flyers: boolean): string[] {
+  return withGardens([...fullDeck(), ...(inns ? innsDeck() : []), ...(traders ? tradersDeck() : []), ...(flyers ? flyersDeck() : [])]);
 }
 
-function baseDeckWithoutStart(seed: number, gardens: boolean, inns: boolean, traders: boolean, flyers: boolean): string[] {
-  const pool = basePool(gardens, inns, traders, flyers);
+function baseDeckWithoutStart(seed: number, inns: boolean, traders: boolean, flyers: boolean): string[] {
+  const pool = basePool(inns, traders, flyers);
   pool.splice(pool.indexOf(START_TILE_ID), 1);
   return shuffle(pool, seed);
 }
 
 /** Rivière : ses tuiles mélangées, le lac en dernier, puis tout le jeu de base (tuile de départ comprise). */
-function riverGameDeck(seed: number, gardens: boolean, inns: boolean, traders: boolean, flyers: boolean): string[] {
-  const river = gardens ? withGardens(riverDeck()) : riverDeck();
+function riverGameDeck(seed: number, inns: boolean, traders: boolean, flyers: boolean): string[] {
+  const river = withGardens(riverDeck());
   const middle = river.filter((id) => id !== RIVER_START_ID && id !== RIVER_END_ID);
-  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(gardens, inns, traders, flyers), seed + 1)];
+  return [...shuffle(middle, seed), RIVER_END_ID, ...shuffle(basePool(inns, traders, flyers), seed + 1)];
 }
 
 /**

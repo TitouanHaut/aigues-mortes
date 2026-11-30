@@ -205,7 +205,7 @@ export function Setup({ onStart, onBack, online = false, error, busy = false }: 
             <img src={tileUrl("ville-1-cote-jardin_VPPP")} alt="" width={44} height={44} />
             <span>
               <strong>L'abbé et ses jardins</strong>
-              <span className="muted small">Chacun reçoit un abbé, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si la rivière est jouée). Au lieu d'un meeple, on peut le rappeler : il rapporte aussitôt ses points.</span>
+              <span className="muted small">Chacun reçoit un abbé, qui va dans une abbaye ou un jardin (8 tuiles en ont un, et une rivière courbe si la rivière est jouée ; sans l'abbé, ces jardins ne sont qu'un décor). Au lieu d'un meeple, on peut le rappeler : il rapporte aussitôt ses points.</span>
             </span>
             {rulesLink("abbe")}
           </label>

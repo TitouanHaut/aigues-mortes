@@ -476,14 +476,19 @@ RIVIERE = [
     dict(id="riviere-source_RRAP", nom="Source de la rivière et route courbe (tuile de départ)", n=1, depart=True,
          rivieres=["M86 128C90 160 100 175 100 190V215"], eaux=[(84, 118, 26, 19)], roseaux=[(52, 128), (118, 134)],
          routes=[RT_N_E],
-         zones=[A([7]), R([1, 4]), P([2, 3]), P([5, 6, 8, 9, 10, 11, 0])]),
+         # Route et rivière se rejoignent au pont de la source : le pré du bas est coupé en deux (gauche : 3, bas à droite : 4).
+         zones=[A([7]), R([1, 4]), P([2, 3]), P([8, 9, 10, 11, 0]), P([5, 6])]),
     dict(id="riviere-ville-pont_VARA", nom="Ville, rivière et route sur un pont", n=1, villes=[("cap_s", 0)], porte_cap=True,
          rivieres=[RV_O_E], routes=["M100 50V215"], pont=(100, 100, True),
-         zones=[V([0, 1, 2]), A([4, 10]), R([7]), P([3, 11], [0]), P([5, 6]), P([8, 9])]),
+         # La route de la porte au pont coupe le pré du haut en deux (gauche : zone 3, droite : zone 6).
+         zones=[V([0, 1, 2]), A([4, 10]), R([7]), P([11], [0]), P([5, 6]), P([8, 9]), P([3], [0])]),
     dict(id="riviere-2-villes_VAVA", nom="Rivière entre deux villes", n=1, villes=[("cap_s", 0), ("cap_s", 2)],
          rivieres=[RV_O_E],
          zones=[V([0, 1, 2]), V([6, 7, 8]), A([4, 10]), P([3, 11], [0]), P([5, 9], [1])]),
-    dict(id="riviere-droite_APAP", nom="Rivière droite", n=2, rivieres=[RV_N_S2],
+    dict(id="riviere-droite_APAP", nom="Rivière droite", n=1, rivieres=[RV_N_S2],
+         zones=[A([1, 7]), P([2, 3, 4, 5, 6]), P([8, 9, 10, 11, 0])]),
+    # même tuile, autre dessin (grange en haut à droite) : un type à part pour avoir ses propres pions
+    dict(id="riviere-droite-grange_APAP", nom="Rivière droite et grange", n=1, rivieres=[RV_N_S2], ferme=(150, 50),
          zones=[A([1, 7]), P([2, 3, 4, 5, 6]), P([8, 9, 10, 11, 0])]),
     dict(id="riviere-ville-angle_VVAA", nom="Ville en angle et rivière courbe", n=1, villes=[("angle", 1)],
          rivieres=[RV_O_S],
@@ -531,9 +536,13 @@ AUBERGES = [
          zones=[V([0, 1, 2, 9, 10, 11]), R([4]), P([3], [0]), P([5, 6, 7, 8], [0])]),
     dict(id="ville-diagonale_PPPV", nom="Ville à l'ouest, en pointe jusqu'au coin", n=1, villes=[("coin", 0)],
          zones=[V([9, 10, 11]), P([0, 1, 2], [0]), P([3, 4, 5, 6, 7, 8], [0])]),
-    dict(id="villes-4-cotes_VVVV", nom="Quatre villes, une par côté, autour d'un pré", n=2,
+    # 1 seul exemplaire, toujours dans sa version avec jardin
+    dict(id="villes-4-cotes_VVVV", nom="Quatre villes, une par côté, autour d'un pré", n=1,
          villes=[("cap_s", 0), ("cap_s", 1), ("cap_s", 2), ("cap_s", 3)], ferme=(100, 96),
          zones=[V([0, 1, 2]), V([3, 4, 5]), V([6, 7, 8]), V([9, 10, 11]), dict(type="pre", segments=[], villes=[0, 1, 2, 3], centre=[50, 68])]),
+    dict(id="villes-3-separees_VVPV", nom="Trois villes, une par côté, autour d'un pré ouvert au sud", n=1,
+         villes=[("cap_s", 0), ("cap_s", 1), ("cap_s", 3)], ferme=(100, 150),
+         zones=[V([0, 1, 2]), V([3, 4, 5]), V([9, 10, 11]), P([6, 7, 8], [0, 1, 2])]),
     dict(id="villes-opposees-village_VRVR", nom="Deux villes opposées, village et routes", n=1,
          villes=[("cap_s", 0), ("cap_s", 2)], village=(100, 100, "EO"), routes=["M100 52V100", "M100 148V100"],
          portes=[(0, 0, -2), (1, 0, 2)],
@@ -541,7 +550,9 @@ AUBERGES = [
     dict(id="ville-route-porte_VPRP", nom="Ville sur un côté, route de la porte vers le sud", n=1, villes=[("cap", 0)],
          routes=[R_CAP_S], portes=[(0, 0, -2)],
          zones=[V([0, 1, 2]), R([7]), P([8, 9, 10, 11], [0]), P([3, 4, 5, 6], [0])]),
-    dict(id="cathedrale_VVVV", nom="Cathédrale", n=2, villes=[("pleine", 0)], cathedrale=True,
+    dict(id="cathedrale_VVVV", nom="Cathédrale gothique", n=1, villes=[("pleine", 0)], cathedrale=True,
+         zones=[VC(TOUS)]),
+    dict(id="cathedrale-romane_VVVV", nom="Cathédrale romane", n=1, villes=[("pleine", 0)], cathedrale=True,
          zones=[VC(TOUS)]),
     dict(id="ville-angle-route-auberge-blason_VRRV", nom="Ville en angle avec blason, route courbe et auberge", n=1,
          villes=[("angle", 0)], blason=True, routes=[R_E_S], auberge=(162, 150), eaux=[(170, 184, 18, 8)],
@@ -682,42 +693,42 @@ def O(tid, nom, pos, diag=False, **kw):
     return dict(id=tid, nom=nom, n=1, orni=(*pos, diag), **kw)
 
 ORNITHOPTERES = [
-    O("orni-route-courbe_PPRR", "Route courbe, machine volante vers l'ouest", (124, 62),
+    O("orni-route-courbe_PPRR", "Route courbe, machine volante vers l'ouest", (120, 54),
       routes=[R_O_S], zones=[R([10, 7]), P([8, 9]), P([11, 0, 1, 2, 3, 4, 5, 6])]),
-    O("orni-route-droite_PRPR", "Route droite, machine volante vers l'ouest", (62, 52),
+    O("orni-route-droite_PRPR", "Route droite, machine volante vers l'ouest", (78, 60),
       routes=[R_ONDULE], zones=[R([4, 10]), P([11, 0, 1, 2, 3]), P([5, 6, 7, 8, 9])]),
-    O("orni-route-ferme_RPRP", "Route droite et ferme, machine volante vers l'ouest", (52, 62),
+    O("orni-route-ferme_RPRP", "Route droite et ferme, machine volante vers l'ouest", (62, 64),
       routes=[R_N_S], ferme=(150, 128), zones=[R([1, 7]), P([2, 3, 4, 5, 6]), P([8, 9, 10, 11, 0])]),
-    O("orni-route-droite-diagonale_PRPR", "Route droite, machine volante vers le nord-ouest", (128, 52),
+    O("orni-route-droite-diagonale_PRPR", "Route droite, machine volante vers le nord-ouest", (44, 42),
       diag=True, routes=[R_ONDULE], zones=[R([4, 10]), P([11, 0, 1, 2, 3]), P([5, 6, 7, 8, 9])]),
-    O("orni-route-courbe-diagonale_PRRP", "Route courbe, machine volante vers le nord-ouest", (60, 60),
+    O("orni-route-courbe-diagonale_PRRP", "Route courbe, machine volante vers le nord-ouest", (46, 44),
       diag=True, routes=[R_E_S], zones=[R([4, 7]), P([5, 6]), P([8, 9, 10, 11, 0, 1, 2, 3])]),
-    O("orni-route-courbe-nord_RPPR", "Route courbe vers le nord, machine volante vers l'ouest", (126, 140),
+    O("orni-route-courbe-nord_RPPR", "Route courbe vers le nord, machine volante vers l'ouest", (116, 128),
       routes=[R_N_O], zones=[R([1, 10]), P([11, 0]), P([2, 3, 4, 5, 6, 7, 8, 9])]),
-    O("orni-ferme_PPPP", "Pré et ferme, machine volante vers l'ouest", (96, 136),
+    O("orni-ferme_PPPP", "Pré et ferme, machine volante vers l'ouest", (58, 110),
       ferme=(136, 52), zones=[P(TOUS)]),
-    O("orni-jardin_PPPP", "Pré et jardin, machine volante vers le nord-ouest", (66, 66),
-      diag=True, jardin=(140, 150, 1), zones=[P(TOUS), dict(type="jardin", segments=[], centre=[70, 75])]),
+    O("orni-jardin_PPPP", "Pré et jardin, machine volante vers le nord-ouest", (48, 46),
+      diag=True, jardin=(126, 140, 1), zones=[P(TOUS), dict(type="jardin", segments=[], centre=[63, 70])]),
 ]
 
 # ---------- extension : l'abbé et ses jardins ----------
 # 8 tuiles du jeu de base (un exemplaire de chacun de ces types) ont un jardin, comme dans la boîte
-# d'origine récente ; placé à peu près au même endroit, loin du pion des paysans.
+# d'origine récente ; centre calé sur le potager des illustrations peintes.
 # (type de base, exemplaires avec jardin, centre du jardin en pixels sur 200)
 JARDINS = [
-    ("ville-1-cote_VPPP", 1, (134, 146)),
-    ("2-villes-opposees_VPVP", 1, (104, 100)),
-    ("2-villes-en-angle_VPPV", 1, (152, 150)),
-    ("ville-angle-blason_VVPP", 1, (112, 170)),
-    ("ville-angle_VVPP", 1, (112, 170)),
-    ("ville-3-cotes_VVPV", 1, (140, 181, .72)),  # pré étroit : jardin plus petit, à côté du paysan
-    ("route-droite_RPRP", 1, (50, 112)),
-    ("route-courbe_PPRR", 1, (148, 66)),
+    ("ville-1-cote_VPPP", 1, (68, 112)),
+    ("2-villes-opposees_VPVP", 1, (64, 100)),
+    ("2-villes-en-angle_VPPV", 1, (138, 120)),
+    ("ville-angle-blason_VVPP", 1, (66, 148)),
+    ("ville-angle_VVPP", 1, (66, 150)),
+    ("ville-3-cotes_VVPV", 1, (102, 154, .72)),  # pré étroit : jardin plus petit, à côté du paysan
+    ("route-droite_RPRP", 1, (54, 124)),
+    ("route-courbe_PPRR", 1, (136, 44)),
     # avec la rivière : une des deux rivières courbes, jardin dans le coin opposé au virage
-    ("riviere-courbe_APPA", 1, (138, 156)),
+    ("riviere-courbe_APPA", 1, (134, 144)),  # sur le potager de l'illustration peinte
     # avec les auberges et cathédrales
-    ("auberge-route-droite_PRPR", 1, (142, 152)),
-    ("villes-4-cotes_VVVV", 1, (100, 92, .85)),
+    ("auberge-route-droite_PRPR", 1, (128, 144)),
+    ("villes-4-cotes_VVVV", 1, (104, 100, .85)),
 ]
 
 def garden_variant(base_id, n, pos):

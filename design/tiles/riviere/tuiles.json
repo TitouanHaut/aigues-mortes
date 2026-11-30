@@ -41,13 +41,19 @@
         {
           "type": "pre",
           "segments": [
-            5,
-            6,
             8,
             9,
             10,
             11,
             0
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            5,
+            6
           ],
           "villes": []
         }
@@ -91,7 +97,6 @@
         {
           "type": "pre",
           "segments": [
-            3,
             11
           ],
           "villes": [
@@ -113,6 +118,15 @@
             9
           ],
           "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            3
+          ],
+          "villes": [
+            0
+          ]
         }
       ]
     },
@@ -180,7 +194,51 @@
       "id": "riviere-droite_APAP",
       "nom": "Rivière droite",
       "fichier": "riviere-droite_APAP.svg",
-      "exemplaires": 2,
+      "exemplaires": 1,
+      "bords": {
+        "N": "A",
+        "E": "P",
+        "S": "A",
+        "O": "P"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "riviere",
+          "segments": [
+            1,
+            7
+          ]
+        },
+        {
+          "type": "pre",
+          "segments": [
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "villes": []
+        },
+        {
+          "type": "pre",
+          "segments": [
+            8,
+            9,
+            10,
+            11,
+            0
+          ],
+          "villes": []
+        }
+      ]
+    },
+    {
+      "id": "riviere-droite-grange_APAP",
+      "nom": "Rivière droite et grange",
+      "fichier": "riviere-droite-grange_APAP.svg",
+      "exemplaires": 1,
       "bords": {
         "N": "A",
         "E": "P",

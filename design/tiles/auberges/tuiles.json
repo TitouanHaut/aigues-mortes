@@ -370,7 +370,7 @@
       "id": "villes-4-cotes_VVVV",
       "nom": "Quatre villes, une par côté, autour d'un pré",
       "fichier": "villes-4-cotes_VVVV.svg",
-      "exemplaires": 2,
+      "exemplaires": 1,
       "bords": {
         "N": "V",
         "E": "V",
@@ -427,6 +427,61 @@
           "centre": [
             50,
             68
+          ]
+        }
+      ]
+    },
+    {
+      "id": "villes-3-separees_VVPV",
+      "nom": "Trois villes, une par côté, autour d'un pré ouvert au sud",
+      "fichier": "villes-3-separees_VVPV.svg",
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "P",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            3,
+            4,
+            5
+          ],
+          "blason": false
+        },
+        {
+          "type": "ville",
+          "segments": [
+            9,
+            10,
+            11
+          ],
+          "blason": false
+        },
+        {
+          "type": "pre",
+          "segments": [
+            6,
+            7,
+            8
+          ],
+          "villes": [
+            0,
+            1,
+            2
           ]
         }
       ]
@@ -568,9 +623,42 @@
     },
     {
       "id": "cathedrale_VVVV",
-      "nom": "Cathédrale",
+      "nom": "Cathédrale gothique",
       "fichier": "cathedrale_VVVV.svg",
-      "exemplaires": 2,
+      "exemplaires": 1,
+      "bords": {
+        "N": "V",
+        "E": "V",
+        "S": "V",
+        "O": "V"
+      },
+      "blason": false,
+      "zones": [
+        {
+          "type": "ville",
+          "segments": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "cathedrale": true
+        }
+      ]
+    },
+    {
+      "id": "cathedrale-romane_VVVV",
+      "nom": "Cathédrale romane",
+      "fichier": "cathedrale-romane_VVVV.svg",
+      "exemplaires": 1,
       "bords": {
         "N": "V",
         "E": "V",

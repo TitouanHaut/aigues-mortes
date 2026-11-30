@@ -25,6 +25,22 @@ describe("extension de l'abbé", () => {
     expect(isRiverTile("riviere-courbe-jardin_APPA")).toBe(true);
   });
 
+  it("sans l'extension, les tuiles avec jardin sont là quand même, et le jardin n'est qu'un décor", () => {
+    const garden = (id: string) => tileType(id).zones.some((z) => z.type === "jardin");
+    const base = createGame({ players: ["A", "B"], seed: 3 });
+    expect([...base.deck, base.tile!].filter(garden).length).toBe(8);
+    const river = createGame({ players: ["A", "B"], seed: 5, extensions: ["riviere"] });
+    expect([...river.deck, river.tile!].filter(garden).length).toBe(9);
+    expect([...river.deck, river.tile!]).toContain("riviere-courbe-jardin_APPA");
+
+    let s = createGame({ players: ["A", "B"], seed: 1, deck: [GARDEN, ABBEY] });
+    s = apply(s, { type: "place", x: 0, y: 1, rot: 0 });
+    const zone = tileType(GARDEN).zones.findIndex((z) => z.type === "jardin");
+    expect(legalMeeples(s)).not.toContain(zone);
+    expect(legalAbbot(s)).toEqual([]);
+    expect(() => apply(s, { type: "meeple", zone, abbot: true })).toThrow();
+  });
+
   it("pose l'abbé dans une abbaye ou un jardin, le rappelle avec ses points, et le compte en fin de partie", () => {
     let s = createGame({ players: ["A", "B"], seed: 1, extensions: ["abbe"], deck: [ABBEY, GARDEN, ABBEY] });
     // A : abbaye au sud de la tuile de départ, avec l'abbé.

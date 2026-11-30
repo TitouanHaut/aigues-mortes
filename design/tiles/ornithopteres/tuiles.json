@@ -48,8 +48,8 @@
       ],
       "ornithoptere": {
         "centre": [
-          62.0,
-          31.0
+          60.0,
+          27.0
         ],
         "direction": [
           -1,
@@ -102,8 +102,8 @@
       ],
       "ornithoptere": {
         "centre": [
-          31.0,
-          26.0
+          39.0,
+          30.0
         ],
         "direction": [
           -1,
@@ -156,8 +156,8 @@
       ],
       "ornithoptere": {
         "centre": [
-          26.0,
-          31.0
+          31.0,
+          32.0
         ],
         "direction": [
           -1,
@@ -210,8 +210,8 @@
       ],
       "ornithoptere": {
         "centre": [
-          64.0,
-          26.0
+          22.0,
+          21.0
         ],
         "direction": [
           -1,
@@ -264,8 +264,8 @@
       ],
       "ornithoptere": {
         "centre": [
-          30.0,
-          30.0
+          23.0,
+          22.0
         ],
         "direction": [
           -1,
@@ -318,8 +318,8 @@
       ],
       "ornithoptere": {
         "centre": [
-          63.0,
-          70.0
+          58.0,
+          64.0
         ],
         "direction": [
           -1,
@@ -361,8 +361,8 @@
       ],
       "ornithoptere": {
         "centre": [
-          48.0,
-          68.0
+          29.0,
+          55.0
         ],
         "direction": [
           -1,
@@ -405,15 +405,15 @@
           "type": "jardin",
           "segments": [],
           "centre": [
-            70,
-            75
+            63,
+            70
           ]
         }
       ],
       "ornithoptere": {
         "centre": [
-          33.0,
-          33.0
+          24.0,
+          23.0
         ],
         "direction": [
           -1,

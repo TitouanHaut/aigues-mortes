@@ -124,7 +124,7 @@ function AbbotRules() {
         <h3>Ce qui change</h3>
         <ul>
           <li>Chaque joueur reçoit un <strong>abbé</strong>, en plus de ses 7 meeples.</li>
-          <li><strong>8 tuiles du jeu de base ont un jardin</strong> au milieu d'un pré (et, avec la rivière, une rivière courbe ; avec les auberges, 2 tuiles de plus).</li>
+          <li><strong>8 tuiles du jeu de base ont un jardin</strong> au milieu d'un pré (et, avec la rivière, une rivière courbe ; avec les auberges, 2 tuiles de plus). Ces tuiles sont toujours dans la pioche : sans cette extension, le jardin n'est qu'un décor.</li>
           <li>Au lieu d'un meeple, on peut poser son abbé sur la tuile qu'on vient de poser, <strong>dans une abbaye ou un jardin</strong>. Un jardin n'accueille que l'abbé ; un meeple ordinaire n'y va jamais.</li>
           <li>Un <strong>jardin se compte comme une abbaye</strong> : 9 points entouré de 8 tuiles, sinon 1 + 1 par tuile autour en fin de partie.</li>
           <li><strong>Rappeler l'abbé</strong> : au lieu de poser un meeple, on peut reprendre son abbé, où qu'il soit. Il rapporte aussitôt 1 point plus 1 par tuile autour de lui, puis revient dans la réserve.</li>

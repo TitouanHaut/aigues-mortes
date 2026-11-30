@@ -2,10 +2,13 @@
  * Où dessiner un pion sur chaque zone d'une tuile, en unités de tuile (0 à 100),
  * dans l'orientation de référence. Villes, routes et abbayes : calculés à partir
  * des segments de bord. Prés : lus dans fieldAnchors.json, calculé à partir du
- * dessin (page ?ancres, bouton « Recalculer »). Corrections à la main : OVERRIDES.
+ * dessin. Corrections à la main : anchorOverrides.json. Les deux se règlent sur la
+ * page ?ancres (glisser les pions, « Enregistrer »).
  */
 import { TILE_TYPES, type TileType } from "../engine";
+import overrideData from "./anchorOverrides.json";
 import fieldData from "./fieldAnchors.json";
+import { isPainted } from "./tileArt";
 
 export type Point = readonly [number, number];
 
@@ -32,11 +35,20 @@ const avg = (pts: Point[]): Point => [
 const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** Corrections manuelles : `id de tuile` → { index de zone: point }. */
-const OVERRIDES: Record<string, Record<number, Point>> = {
-  // Abbayes réduites et décalées pour laisser la place à l'eau.
-  "riviere-abbaye-pont_PARA": { 0: [53, 25] },
-  "riviere-lac_APPP": { 0: [70, 60] },
-};
+export type Overrides = Record<string, Record<string, [number, number]>>;
+export const MANUAL = overrideData as unknown as Overrides;
+
+/**
+ * Tuile de base dont une tuile avec jardin reprend les emplacements : seulement si elle n'a pas
+ * sa propre illustration peinte (sinon le dessin diffère et elle a ses propres emplacements).
+ */
+export const inheritsFrom = (t: TileType): string | undefined => (t.base && !isPainted(t.id) ? t.base : undefined);
+
+/** Corrections d'une tuile (ou de la tuile de base dont elle hérite). */
+export function manualFor(t: TileType, ov: Overrides = MANUAL): Record<string, [number, number]> {
+  const base = inheritsFrom(t);
+  return ov[t.id] ?? (base ? ov[base] : undefined) ?? {};
+}
 
 const FIELDS = fieldData as unknown as Record<string, Record<string, [number, number]>>;
 
@@ -47,6 +59,12 @@ export function nonFieldAnchors(t: TileType): Point[] {
 }
 
 function computeAnchors(t: TileType): Point[] {
+  const fix = manualFor(t);
+  return autoAnchors(t).map((p, i) => fix[i] ?? p);
+}
+
+/** Emplacements sans les corrections manuelles (calcul et prés de fieldAnchors.json). */
+export function autoAnchors(t: TileType): Point[] {
   const out: Point[] = t.zones.map((z) => {
     if (z.type === "abbaye") return [50, 50];
     if (z.type === "jardin") return (z.centre ?? [50, 50]) as Point;
@@ -80,10 +98,10 @@ function computeAnchors(t: TileType): Point[] {
     out[i] = best;
     taken.push(best);
   });
-  // Tuile avec jardin : les paysans restent où ils sont sur la tuile de base.
-  const fields = FIELDS[t.id] ?? (t.base ? FIELDS[t.base] : undefined) ?? {};
-  const fix = OVERRIDES[t.id] ?? (t.base ? OVERRIDES[t.base] : undefined) ?? {};
-  return out.map((p, i) => fix[i] ?? fields[i] ?? p);
+  // Tuile avec jardin dessinée comme sa tuile de base : les paysans restent au même endroit.
+  const base = inheritsFrom(t);
+  const fields = FIELDS[t.id] ?? (base ? FIELDS[base] : undefined) ?? {};
+  return out.map((p, i) => fields[i] ?? p);
 }
 
 const ANCHORS = new Map([...TILE_TYPES.values()].map((t) => [t.id, computeAnchors(t)]));

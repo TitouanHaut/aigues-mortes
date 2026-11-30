@@ -839,7 +839,7 @@ export function Game({ saved, onHome, onReplay, onNew, online, onRematch }: Prop
                   <span className="goods" aria-label="Jetons de marchandise">
                     {GOODS.filter((g) => p.goods[g] > 0).map((g) => (
                       <span key={g} className={`good good-${g}`} title={`${GOOD_LABEL[g]} : ${p.goods[g]} jeton${p.goods[g] > 1 ? "s" : ""}`}>
-                        <GoodIcon good={g} />{p.goods[g]}
+                        <GoodIcon good={g} size={17} />{p.goods[g]}
                       </span>
                     ))}
                   </span>
@@ -971,7 +971,7 @@ function MiniReserve({ state, i, abbot, big, traders, finale }: {
           <span className={`mini-fig${home(p.builders, pendingFigure(finale, i, "builder"))}`} title="Bâtisseur"><MeepleIcon color="var(--muted)" size={11} kind="batisseur" /></span>
           <span className={`mini-fig${home(p.pigs, pendingFigure(finale, i, "pig"))}`} title="Cochon"><MeepleIcon color="var(--muted)" size={12} kind="cochon" /></span>
           {GOODS.filter((g) => p.goods[g] > 0).map((g) => (
-            <span key={g} title={`${GOOD_LABEL[g]} : ${p.goods[g]}`}><GoodIcon good={g} size={11} />{p.goods[g]}</span>
+            <span key={g} title={`${GOOD_LABEL[g]} : ${p.goods[g]}`}><GoodIcon good={g} size={15} />{p.goods[g]}</span>
           ))}
         </>
       )}

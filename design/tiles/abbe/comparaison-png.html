@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparaison SVG et PNG</title>
+<style>
+  :root { --bg:#eceee7; --fg:#1f2a22; --muted:#586459; --card:#fff; --line:#d6dacf; --ok:#2f7d32; --warn:#b26a00; }
+  body { margin:0; padding:24px 16px; background:var(--bg); color:var(--fg); font-family:Georgia,serif; }
+  h1 { margin:0 0 4px; font-size:24px; }
+  .intro { color:var(--muted); margin:0 0 20px; max-width:70ch; }
+  .tools { display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-bottom:20px; font-size:14px; }
+  .g { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr)); gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tile { position:relative; aspect-ratio:1; }
+  .tile img { width:100%; height:100%; display:block; border-radius:4px; object-fit:cover; }
+  .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; }
+  .edge { position:absolute; font:bold 12px system-ui,sans-serif; color:#fff; background:rgba(0,0,0,.55); padding:1px 5px; border-radius:3px; display:none; }
+  .show-edges .edge { display:block; }
+  .n { top:4px; left:50%; transform:translateX(-50%); } .s { bottom:4px; left:50%; transform:translateX(-50%); }
+  .e { right:4px; top:50%; transform:translateY(-50%); } .o { left:4px; top:50%; transform:translateY(-50%); }
+  h2 { font-size:16px; margin:10px 0 2px; }
+  code { font-size:11px; color:var(--muted); word-break:break-all; display:block; }
+  .note { font-size:13px; margin-top:6px; padding:6px 8px; border-radius:4px; background:#fff4e0; color:var(--warn); }
+  .ok { color:var(--ok); font-size:13px; }
+</style>
+<body>
+<h1>L'abbé : SVG et PNG côte à côte</h1>
+<p class="intro">11 tuiles avec jardin (8 du jeu de base, la rivière courbe et 2 des auberges), toujours dans la pioche ; sans l'abbé, le jardin n'est qu'un décor. À gauche le SVG de référence, à droite le PNG que j'y ai associé, dans la même orientation. Les lettres des bords (V ville, R route, P pré, A eau) viennent de <code style="display:inline">tuiles.json</code>.</p>
+<div class="tools">
+  <label><input type="checkbox" id="edges" checked> Afficher les bords</label>
+</div>
+<div class="g" id="g"></div>
+<script>
+const T = [
+  ["ville-1-cote-jardin_VPPP", "Ville sur un côté, avec jardin", 1, "ville-1-cote-jardin_VPPP.webp", "Le jardin des règles est recalé sur ton potager.", 0],
+  ["2-villes-opposees-jardin_VPVP", "Deux villes opposées, avec jardin", 1, "2-villes-opposees-jardin_VPVP.webp", "Le jardin des règles est recalé sur ton potager.", 0],
+  ["2-villes-en-angle-jardin_VPPV", "Deux villes voisines, avec jardin", 1, "2-villes-en-angle-jardin_VPPV.webp", "Le jardin des règles est recalé sur ton potager. Les deux villes sont séparées par la muraille en diagonale du coin.", 0],
+  ["ville-angle-blason-jardin_VVPP", "Ville en angle, blason, avec jardin", 1, "ville-angle-blason-jardin_VVPP.webp", "Le jardin des règles est recalé sur ton potager.", 0],
+  ["ville-angle-jardin_VVPP", "Ville en angle, avec jardin", 1, "ville-angle-jardin_VVPP.webp", "Le jardin des règles est recalé sur ton potager.", 0],
+  ["ville-3-cotes-jardin_VVPV", "Ville sur 3 côtés, avec jardin", 1, "ville-3-cotes-jardin_VVPV.webp", "Le jardin des règles est recalé sur ton potager.", 0],
+  ["route-droite-jardin_RPRP", "Route droite, avec jardin", 1, "route-droite-jardin_RPRP.webp", "Le jardin des règles est recalé sur ton potager.", 0],
+  ["route-courbe-jardin_PPRR", "Route courbe, avec jardin", 1, "route-courbe-jardin_PPRR.webp", "Le jardin des règles est recalé sur ton potager.", 0],
+  ["auberge-route-droite-jardin_PRPR", "Route droite et auberge, avec jardin", 1, "auberge-route-droite-jardin_PRPR.webp", "Avec les auberges. Le jardin des règles est recalé sur ton potager.", 0],
+  ["villes-4-cotes-jardin_VVVV", "Quatre villes autour d'un pré, avec jardin", 1, "villes-4-cotes-jardin_VVVV.webp", "Avec les auberges. Le jardin des règles est recalé sur ton potager.", 0],
+  ["riviere-courbe-jardin_APPA", "Rivière courbe, avec jardin", 1, "../../riviere/png/Meshy_AI_tile_farm_crop_river_island.png", "Variante au potager de la rivière courbe, dessinée tournée de 180° (remise à l'endroit ici). Le jardin des règles est recalé sur ton potager.", 2],
+];
+const g = document.getElementById('g');
+const edges = id => { const c = id.split('_').pop(); return `<span class="edge n">${c[0]}</span><span class="edge e">${c[1]}</span><span class="edge s">${c[2]}</span><span class="edge o">${c[3]}</span>`; };
+for (const [id, nom, n, png, note, quarts] of T) {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = `<div class="pair">
+      <div><div class="lbl">SVG</div><div class="tile"><img src="${id}.svg" alt="${nom} (SVG)">${edges(id)}</div></div>
+      <div><div class="lbl">PNG</div><div class="tile"><img src="png/${png}" alt="${nom} (PNG)" loading="lazy" style="${quarts ? `transform:rotate(${quarts * 90}deg)` : ""}">${edges(id)}</div></div>
+    </div>
+    <h2>×${n} ${nom}</h2><code>${id}.svg ↔ png/${png}</code>
+    ${note ? `<div class="note">${note}</div>` : `<div class="ok">Bords et blason identiques.</div>`}`;
+  g.appendChild(el);
+}
+const cb = document.getElementById('edges');
+const sync = () => document.body.classList.toggle('show-edges', cb.checked);
+cb.addEventListener('change', sync); sync();
+</script>
+</body>
+</html>
