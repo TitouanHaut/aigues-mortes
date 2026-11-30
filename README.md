@@ -28,7 +28,6 @@ Posez les tuiles, tracez les routes, élevez les remparts des villes et placez v
 - [Points techniques](#points-techniques)
 - [Lancer le projet](#lancer-le-projet)
 - [Structure du dépôt](#structure-du-dépôt)
-- [Feuille de route](#feuille-de-route)
 
 ## En bref
 
@@ -227,16 +226,6 @@ scripts/      Préparation des illustrations, tournoi d'IA
 SPEC.md       Spécification fonctionnelle et technique
 DESIGN.md     Direction artistique : couleurs, typographie, style des tuiles
 ```
-
-## Feuille de route
-
-- [x] Jeu de base complet, sauvegarde, IA à trois niveaux
-- [x] Table 3D, jeu au doigt, sons
-- [x] Jeu en ligne entre amis, comptes, XP et succès
-- [x] Cinq extensions
-- [ ] Illustrations peintes de l'extension *Marchands et bâtisseurs*
-- [ ] Parties publiques, avec un serveur qui garde la pioche secrète
-- [ ] Revoir une partie coup par coup
 
 ---
 
