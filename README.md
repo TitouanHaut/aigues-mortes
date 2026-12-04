@@ -197,13 +197,15 @@ npm install
 npm run dev
 ```
 
-Le jeu s'ouvre sur <http://127.0.0.1:5173>. Tout le jeu solo et sur le même écran fonctionne sans configuration.
+Le site vitrine s'ouvre sur <http://127.0.0.1:5173> et le jeu sur <http://127.0.0.1:5173/jouer/>. Tout le jeu solo et sur le même écran fonctionne sans configuration.
 
 **Jeu en ligne et comptes (facultatif)** : ils ont besoin d'un projet Supabase. Copiez `.env.example` en `.env` et remplissez-le :
 
 ```bash
 cp .env.example .env
 ```
+
+**Déploiement** : un seul projet Vercel sert les deux domaines. [`vercel.json`](vercel.json) sert le jeu à la racine de `app.aiguesmortes.fr` et redirige `aiguesmortes.fr/jouer/` vers ce sous-domaine. Les boutons « Jouer » du site vitrine suivent la variable `VITE_APP_URL` (`/jouer/` par défaut, `https://app.aiguesmortes.fr/` en production). Sur les autres adresses (aperçus Vercel, local), le jeu reste sous `/jouer/`.
 
 **Autres commandes**
 
@@ -214,6 +216,7 @@ cp .env.example .env
 | `npm run build` | Vérifie les types et construit la version de production dans `dist/` |
 | `npm run tournoi -- medium hard 16 400` | Fait s'affronter deux niveaux d'IA (niveaux, nombre de parties, temps de réflexion en ms) |
 | `python3 scripts/tuiles-png.py` | Prépare les tuiles illustrées pour le jeu (Python 3 et Pillow) |
+| `npx vite-node scripts/plateau-vitrine.ts -- 5 34` | Rejoue une partie IA et réécrit le plateau du site vitrine (graine, nombre de tours) |
 
 ## Structure du dépôt
 
@@ -223,6 +226,7 @@ src/
   ai/         IA (heuristique, Monte-Carlo) et Web Worker
   online/     Salons, synchronisation des coups, présence (Supabase)
   account/    Comptes, historique, XP et succès
+  vitrine/    Site vitrine (page d'accueil) : plateau qui se construit au défilement, GSAP
   ui/         Interface React : plateau 2D, menus, règle, sons
     three/    Table 3D : plateau, pioche, piste de score, pions
 design/

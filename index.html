@@ -3,15 +3,210 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aigues-Mortes</title>
-  <meta name="description" content="Jeu de pose de tuiles : routes, villes, abbayes et prés, contre l'ordinateur ou à plusieurs.">
+  <title>Aigues-Mortes · Jeu de pose de tuiles dans le navigateur</title>
+  <meta name="description" content="Posez les tuiles, tracez les routes, élevez les remparts. Un jeu de pose de tuiles médiéval, jouable dans le navigateur contre l'ordinateur ou entre amis.">
+  <meta property="og:title" content="Aigues-Mortes">
+  <meta property="og:description" content="Un jeu de pose de tuiles médiéval, jouable dans le navigateur : table 3D, IA, jeu en ligne et cinq extensions.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#eceee7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141915" media="(prefers-color-scheme: dark)">
+  <script>
+    // Animations au défilement, sauf si l'utilisateur préfère réduire les mouvements.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("anim");
+  </script>
+  <script>
+    // Les anciens liens (salon, confirmation de compte, éditeur d'ancres) visaient le jeu à la racine.
+    (function () {
+      var s = location.search, h = location.hash, app = "%VITE_APP_URL%";
+      if (/[?&](salon|ancres|ext|tuile)\b/.test(s) || /access_token|type=recovery|error_description/.test(h)) {
+        location.replace(app.replace(/\/?$/, "/") + s + h);
+      }
+    })();
+  </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20d%3D%22M50%206c-9.5%200-16%207-16%2015.5%200%205%202%209%205.5%2012C27%2035.5%2012%2038%206.5%2042.5c-4%203.3-2.6%209%202.6%2010%206.2%201.2%2014.6%201.3%2020.3%202.2-4.3%208.6-10.4%2022.6-13.4%2032.2-1.6%205%201%208.1%205.8%208.1h14.6c4%200%206-1.9%207.9-5.8L50%2075l5.7%2014.2c1.9%203.9%203.9%205.8%207.9%205.8h14.6c4.8%200%207.4-3.1%205.8-8.1-3-9.6-9.1-23.6-13.4-32.2%205.7-.9%2014.1-1%2020.3-2.2%205.2-1%206.6-6.7%202.6-10C88%2038%2073%2035.5%2060.5%2033.5c3.5-3%205.5-7%205.5-12C66%2013%2059.5%206%2050%206z%22%20fill%3D%22%233d7537%22/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans+SC:wght@500;700&display=swap">
 </head>
 <body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.tsx"></script>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="meeple" viewBox="0 0 100 100"><path d="M50 6c-9.5 0-16 7-16 15.5 0 5 2 9 5.5 12C27 35.5 12 38 6.5 42.5c-4 3.3-2.6 9 2.6 10 6.2 1.2 14.6 1.3 20.3 2.2-4.3 8.6-10.4 22.6-13.4 32.2-1.6 5 1 8.1 5.8 8.1h14.6c4 0 6-1.9 7.9-5.8L50 75l5.7 14.2c1.9 3.9 3.9 5.8 7.9 5.8h14.6c4.8 0 7.4-3.1 5.8-8.1-3-9.6-9.1-23.6-13.4-32.2 5.7-.9 14.1-1 20.3-2.2 5.2-1 6.6-6.7 2.6-10C88 38 73 35.5 60.5 33.5c3.5-3 5.5-7 5.5-12C66 13 59.5 6 50 6z"/></symbol>
+    <symbol id="abbot" viewBox="0 0 100 100"><path d="M50 3c8 4 14 12 13.5 23 7.5 4 10.5 13 11.5 24l8 39c.8 4-1.6 7-5.6 7H22.6c-4 0-6.4-3-5.6-7l8-39c1-11 4-20 11.5-24C36 15 42 7 50 3z"/></symbol>
+    <symbol id="shield" viewBox="0 0 20 24"><path d="M1 1h18v9c0 6.5-4 10.5-9 13C5 20.5 1 16.5 1 10z" fill="#fff" stroke="currentColor" stroke-width="1.6"/><path d="M10 1h9v9c0 6.5-4 10.5-9 13z" fill="currentColor"/></symbol>
+  </svg>
+
+  <header class="nav" id="nav">
+    <a class="nav-brand" href="#haut" aria-label="Aigues-Mortes, haut de page">
+      <svg class="nav-meeple" aria-hidden="true"><use href="#meeple"/></svg>
+      <span>Aigues-Mortes</span>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#tour">Comment jouer</a>
+      <a href="#extensions">Extensions</a>
+      <a href="#fonctionnalites">Fonctionnalités</a>
+    </nav>
+    <a class="btn btn-primary btn-small" href="%VITE_APP_URL%">Jouer</a>
+  </header>
+
+  <main id="haut">
+    <!-- Le plateau qui se construit au défilement -->
+    <section class="hero" id="hero" aria-labelledby="hero-titre">
+      <div class="hero-stage">
+        <div class="hero-board-wrap">
+          <div class="board" id="hero-board" role="img" aria-label="Un plateau de 35 tuiles tiré d'une vraie partie : une rivière, des routes, des villes fortifiées et des pions de trois joueurs."></div>
+        </div>
+        <div class="hero-copy" id="hero-copy">
+          <p class="eyebrow">Jeu de pose de tuiles · dans le navigateur</p>
+          <h1 id="hero-titre">Aigues-Mortes</h1>
+          <svg class="crenels" width="168" height="10" viewBox="0 0 168 10" aria-hidden="true"><path fill="currentColor" d="M0 10V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h12V10z"/></svg>
+          <p class="lede">Posez les tuiles une à une, tracez les routes, élevez les remparts des villes et placez vos pions là où ils rapporteront le plus.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="%VITE_APP_URL%">Jouer maintenant</a>
+            <a class="btn" href="#tour">Découvrir</a>
+          </div>
+        </div>
+        <p class="hero-caption" id="hero-caption">Trente-cinq tuiles, trois joueurs, une rivière.<br><span>Ce plateau vient d'une vraie partie jouée par l'IA du jeu.</span></p>
+        <div class="scroll-hint" id="scroll-hint" aria-hidden="true"><span></span></div>
+      </div>
+    </section>
+
+    <!-- Le tour de jeu -->
+    <section class="tour" id="tour" aria-labelledby="tour-titre">
+      <div class="tour-inner">
+        <div class="tour-text">
+          <h2 id="tour-titre" class="section-title"><svg aria-hidden="true"><use href="#meeple"/></svg>Un tour, trois gestes</h2>
+          <ol class="steps">
+            <li class="step" data-step="0">
+              <span class="step-num">1</span>
+              <div>
+                <h3>Poser une tuile <span class="badge">obligatoire</span></h3>
+                <p>Piochez, tournez, posez. Chaque bord doit prolonger son voisin : la route continue la route, le pré touche le pré, la muraille ferme la ville.</p>
+              </div>
+            </li>
+            <li class="step" data-step="1">
+              <span class="step-num">2</span>
+              <div>
+                <h3>Placer un pion <span class="badge badge-blue">facultatif</span></h3>
+                <p>Chevalier dans une ville, voyageur sur une route, moine dans une abbaye, paysan dans un pré. Sept pions seulement : chacun compte.</p>
+              </div>
+            </li>
+            <li class="step" data-step="2">
+              <span class="step-num">3</span>
+              <div>
+                <h3>Marquer les points <span class="badge">automatique</span></h3>
+                <p>Une ville se ferme ? Deux points par tuile, deux de plus par blason. Le pion revient dans votre réserve, prêt à repartir.</p>
+              </div>
+            </li>
+          </ol>
+        </div>
+        <div class="tour-scene" aria-hidden="true">
+          <div class="mini" id="mini"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Phrase révélée mot à mot -->
+    <section class="statement" aria-label="En quelques mots">
+      <p class="reveal-words" id="statement">Des routes qui serpentent, des villes qui grandissent, des abbayes au milieu des prés. Chaque tuile change la carte, et jamais deux parties ne se ressemblent.</p>
+      <dl class="stats">
+        <div><dt>types de tuiles</dt><dd data-count="95">95</dd></div>
+        <div><dt>extensions</dt><dd data-count="5">5</dd></div>
+        <div><dt>niveaux d'IA</dt><dd data-count="3">3</dd></div>
+        <div><dt>joueurs</dt><dd>2 à 6</dd></div>
+      </dl>
+    </section>
+
+    <!-- Les extensions en défilement horizontal -->
+    <section class="ext" id="extensions" aria-labelledby="ext-titre">
+      <div class="ext-head">
+        <h2 id="ext-titre" class="section-title"><svg aria-hidden="true"><use href="#meeple"/></svg>Cinq extensions</h2>
+        <p>Chacune avec ses tuiles et ses règles. Elles se combinent toutes entre elles.</p>
+      </div>
+      <div class="ext-track" id="ext-track"></div>
+    </section>
+
+    <!-- La table 3D qui grandit -->
+    <section class="screen" id="fonctionnalites" aria-labelledby="screen-titre">
+      <div class="screen-stage">
+        <div class="screen-copy">
+          <p class="eyebrow">Table en 3D</p>
+          <h2 id="screen-titre">Comme autour d'une vraie table.</h2>
+          <p>Plateau en bois, pioche, piste de score sur un rempart, pions qui sautent d'une case à l'autre. La caméra tourne à la souris, au clavier ou à deux doigts.</p>
+        </div>
+        <figure class="screen-frame" id="screen-frame">
+          <img src="/docs/captures/plateau-zoom.jpg" alt="Une partie sur la table 3D : rivière, villes fortifiées, pions et piste de score" width="1440" height="900" loading="lazy">
+        </figure>
+      </div>
+    </section>
+
+    <!-- Fonctionnalités en grille -->
+    <section class="bento" aria-label="Fonctionnalités">
+      <article class="card card-ai">
+        <p class="eyebrow">Contre l'ordinateur</p>
+        <h3>Trois IA, trois caractères.</h3>
+        <div class="levels" role="list">
+          <span role="listitem">Facile</span><span role="listitem">Moyenne</span><span role="listitem" class="on">Difficile</span>
+        </div>
+        <p>L'IA difficile simule la suite de la partie avant chaque coup, sur des pioches remélangées. Elle ne triche pas : elle sait ce qui reste dans la pioche, jamais dans quel ordre.</p>
+      </article>
+      <article class="card card-online">
+        <p class="eyebrow">En ligne</p>
+        <h3>Un code, et vos amis sont à table.</h3>
+        <div class="room-code" aria-label="Exemple de code de salon">
+          <span>K</span><span>7</span><span>Q</span><span>X</span>
+        </div>
+        <p>Présence en direct, reconnexion automatique, une IA qui prend la place d'un absent et la revanche en un clic.</p>
+      </article>
+      <article class="card card-players">
+        <p class="eyebrow">Sur le même écran</p>
+        <h3>Jusqu'à six joueurs.</h3>
+        <div class="meeples" aria-hidden="true"></div>
+        <p>Humains ou ordinateur, à chaque place le niveau de votre choix.</p>
+      </article>
+      <article class="card card-2d">
+        <p class="eyebrow">2D ou 3D</p>
+        <h3>La vue qui vous va.</h3>
+        <img src="/docs/captures/partie-2d.jpg" alt="La même partie en vue 2D" width="1440" height="900" loading="lazy">
+      </article>
+      <article class="card card-small">
+        <h3>Toujours sauvegardé.</h3>
+        <p>Fermez l'onglet, revenez demain : la partie reprend au coup près.</p>
+      </article>
+      <article class="card card-small">
+        <h3>Souris, clavier, doigt.</h3>
+        <p>Glisser, pincer, tourner. <kbd>R</kbd> pour tourner la tuile.</p>
+      </article>
+      <article class="card card-small">
+        <h3>Des sons de table.</h3>
+        <p>Synthétisés en direct, sans aucun fichier audio.</p>
+      </article>
+      <article class="card card-small">
+        <h3>Seize succès.</h3>
+        <p>Un compte facultatif garde l'historique, l'XP et les niveaux.</p>
+      </article>
+      <article class="card card-rules">
+        <p class="eyebrow">Règle intégrée</p>
+        <h3>Apprendre en jouant.</h3>
+        <p>Un onglet par extension, avec des exemples chiffrés calculés par le moteur du jeu lui-même.</p>
+        <img src="/docs/captures/regle.jpg" alt="La règle intégrée, un onglet par extension" width="1440" height="900" loading="lazy">
+      </article>
+    </section>
+
+    <!-- Appel final -->
+    <section class="final" aria-labelledby="final-titre">
+      <div class="final-tiles" id="final-tiles" aria-hidden="true"></div>
+      <h2 id="final-titre">À vous de poser<br>la première tuile.</h2>
+      <svg class="crenels" width="168" height="10" viewBox="0 0 168 10" aria-hidden="true"><path fill="currentColor" d="M0 10V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h6V0h6V4h12V10z"/></svg>
+      <p>Gratuit, dans le navigateur, sans installation.</p>
+      <a class="btn btn-primary btn-large" href="%VITE_APP_URL%">Jouer maintenant</a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Aigues-Mortes est un projet personnel. Son nom, son univers et ses illustrations sont originaux ; seules les mécaniques s'inspirent des jeux de pose de tuiles classiques. Il n'est affilié à aucun éditeur.</p>
+    <p>Code sous licence MIT · illustrations tous droits réservés.</p>
+  </footer>
+
+  <script type="module" src="/src/vitrine/main.ts"></script>
 </body>
 </html>

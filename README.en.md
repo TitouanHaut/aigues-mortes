@@ -198,13 +198,15 @@ npm install
 npm run dev
 ```
 
-The game opens at <http://127.0.0.1:5173>. Solo and same-screen play work with no configuration.
+The showcase site opens at <http://127.0.0.1:5173> and the game at <http://127.0.0.1:5173/jouer/>. Solo and same-screen play work with no configuration.
 
 **Online play and accounts (optional)**: they need a Supabase project. Copy `.env.example` to `.env` and fill it in:
 
 ```bash
 cp .env.example .env
 ```
+
+**Deployment**: a single Vercel project serves both domains. [`vercel.json`](vercel.json) serves the game at the root of `app.aiguesmortes.fr` and redirects `aiguesmortes.fr/jouer/` to that subdomain. The showcase's "Play" buttons follow the `VITE_APP_URL` variable (`/jouer/` by default, `https://app.aiguesmortes.fr/` in production). On any other address (Vercel previews, local), the game stays under `/jouer/`.
 
 **Other commands**
 
@@ -215,6 +217,7 @@ cp .env.example .env
 | `npm run build` | Checks types and builds the production version into `dist/` |
 | `npm run tournoi -- medium hard 16 400` | Pits two AI levels against each other (levels, number of games, thinking time in ms) |
 | `python3 scripts/tuiles-png.py` | Prepares the illustrated tiles for the game (Python 3 and Pillow) |
+| `npx vite-node scripts/plateau-vitrine.ts -- 5 34` | Replays an AI game and rewrites the showcase board (seed, number of turns) |
 
 ## Repository layout
 
@@ -224,6 +227,7 @@ src/
   ai/         AI (heuristic, Monte Carlo) and Web Worker
   online/     Rooms, move synchronization, presence (Supabase)
   account/    Accounts, history, XP and achievements
+  vitrine/    Showcase site (home page): board built on scroll, GSAP
   ui/         React interface: 2D board, menus, rules, sounds
     three/    3D table: board, draw pile, score track, pieces
 design/

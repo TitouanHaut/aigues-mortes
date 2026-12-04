@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "^/jouer(?:/(.*))?$",
+      "has": [{ "type": "host", "value": "app.aiguesmortes.fr" }],
+      "status": 308,
+      "headers": { "Location": "/$1" }
+    },
+    {
+      "src": "^/(?!assets/).*$",
+      "has": [{ "type": "host", "value": "app.aiguesmortes.fr" }],
+      "dest": "/jouer/index.html"
+    },
+    {
+      "src": "^/jouer(?:/(.*))?$",
+      "has": [{ "type": "host", "value": "(?:www\\.)?aiguesmortes\\.fr" }],
+      "status": 308,
+      "headers": { "Location": "https://app.aiguesmortes.fr/$1" }
+    },
+    { "handle": "filesystem" }
+  ]
+}
